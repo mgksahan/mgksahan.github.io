@@ -79,7 +79,26 @@ const setStatus = (patch: Partial<SyncStatus>) => {
 };
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 
-export const useTrack = () => useSyncExternalStore(subscribe, () => state);
+// Repeat tasks: ticking one creates the next (id r_<due>_<series>) straight away, but it should not show up until its day.
+// The data stays in the store and in the cloud (so sync, the phone widget and the other device are unaffected); only the view the
+// pages read hides a not-yet-due spawned task and its board card. Day changes are noticed by a timer in startSync.
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const isFutureRepeat = (t: Task, today = dayKey()) => !!t.repeat && !t.done && /^r_\d{4}-\d{2}-\d{2}_/.test(t.id) && t.due > today;
+let viewFor: { state: TrackState; day: string; view: TrackState } | null = null;
+function currentView(): TrackState {
+  const day = dayKey();
+  if (viewFor && viewFor.state === state && viewFor.day === day) return viewFor.view;
+  const hidden = new Set(Object.values(state.tasks).filter(t => isFutureRepeat(t, day)).map(t => t.id));
+  let view = state;
+  if (hidden.size) {
+    const tasks = Object.fromEntries(Object.entries(state.tasks).filter(([id]) => !hidden.has(id)));
+    const cards = Object.fromEntries(Object.entries(state.cards).filter(([, c]) => !(c.taskId && hidden.has(c.taskId))));
+    view = { ...state, tasks, cards };
+  }
+  viewFor = { state, day, view };
+  return view;
+}
+export const useTrack = () => useSyncExternalStore(subscribe, currentView);
 export const useTrackSync = () => useSyncExternalStore(subscribe, () => statusSnap);
 
 const sk = (kind: Kind, id: string) => `${kind}#${id}`;
@@ -506,12 +525,16 @@ export function startSync(): () => void {
     const running = !!state.timer.timer?.since;
     if (document.visibilityState === 'visible' && (running || beat % 6 === 0)) void syncNow();
   }, 5000);
-  const wake = () => { if (document.visibilityState === 'visible') void syncNow(); };
+  // When midnight passes, tomorrow's repeat tasks become visible: tell the pages to re-read
+  let day = dayKey();
+  const dayWatch = setInterval(() => { if (dayKey() !== day) { day = dayKey(); emit(); } }, 30000);
+  const wake = () => { if (document.visibilityState === 'visible') { if (dayKey() !== day) { day = dayKey(); emit(); } void syncNow(); } };
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('online', wake);
   return () => {
     started = false;
     clearInterval(poll);
+    clearInterval(dayWatch);
     document.removeEventListener('visibilitychange', wake);
     window.removeEventListener('online', wake);
     if (timer) clearTimeout(timer);
