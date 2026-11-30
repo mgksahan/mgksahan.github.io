@@ -150,7 +150,7 @@ const WAVE_REPS = [5, 4, 3, 2];
 const BUMP_LB: Record<string, number> = { 'Barbell Bench Press': 1.25, 'Barbell Squat': 2.5, 'Weighted Pull-Up': 1.25 };
 const BACKOFF = { sets: 3, reps: 6, pct: 0.85 };
 const DELOAD = { pct: 0.70, reps: 5, backoffSets: 2 };
-const SESSIONS_PER_WEEK = 2;
+export const SESSIONS_PER_WEEK = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // --- Helpers ---
