@@ -14,7 +14,7 @@ import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from 
 import {
   FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, MAIN_LIFTS, PLAN_START,
   getPowerbuildingRoutine, planMainLift, planAccessoryOptions, accessorySets, alternativesFor, restLabel,
-  nextDayIndex, lastAssignedDay, assignedSessions, missedDays, roundTo, toKg, localToday, workingSets,
+  nextDayIndex, lastAssignedDay, assignedSessions, missedDays, SESSIONS_PER_WEEK, roundTo, toKg, localToday, workingSets,
 } from '../lib/gymPlan';
 
 // Layout rule: left column = where you are (day, week, rank); right column = the session, in order.
@@ -526,9 +526,12 @@ export function GymPlanPage() {
 
   const plans = useMemo(() => reviewing ? [] : day.exercises.map(ex =>
     MAIN_LIFTS.includes(ex.name)
-      ? planMainLift(ex.name, planHistory[ex.name] || [], bodyWeightLb, weekOffset > 0)
+      ? planMainLift(ex.name, planHistory[ex.name] || [], bodyWeightLb,
+          // The plan already moves on to the next week once this lift's sessions for this week are logged,
+          // so next week's numbers need projecting only while this week is still open for the lift
+          weekOffset > 0 && (planHistory[ex.name] || []).filter(r => r.workout_date.slice(0, 10) >= thisWeek.start && r.workout_date.slice(0, 10) <= thisWeek.end).length < SESSIONS_PER_WEEK)
       : planAccessoryOptions(ex.name, planHistory, accessorySets(day.day_index, ex.name, ex.setcount), ex.timer, day.exercises.map(e => e.name))
-  ), [day, planHistory, bodyWeightLb, weekOffset, reviewing]);
+  ), [day, planHistory, bodyWeightLb, weekOffset, reviewing, thisWeek.start, thisWeek.end]);
 
   // What was logged for each of this day's exercises (or its swaps) during the viewed week
   const logged = useMemo<(Logged | null)[]>(() => !reviewing ? [] : day.exercises.map(ex => {
