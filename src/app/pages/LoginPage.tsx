@@ -10,6 +10,17 @@ import { toast } from 'sonner';
 import { cognitoService } from '../../cognitoService';
 import { ShieldCheck, Info, Fingerprint } from 'lucide-react';
 
+function tokenExpired(token?: string): boolean {
+  try {
+    const payload = token?.split('.')[1];
+    if (!payload) return false;
+    const exp = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).exp;
+    return typeof exp === 'number' && exp * 1000 < Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -52,7 +63,8 @@ export function LoginPage() {
   const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
-    if (user) {
+    // A saved user whose token has expired must not bounce us away, or the form never shows
+    if (user && !tokenExpired(user.token)) {
       navigate(nextPath);
     }
   }, [user, navigate, nextPath]);

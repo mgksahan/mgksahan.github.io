@@ -59,6 +59,7 @@ function SyncPill() {
   useEffect(() => subscribeSync(() => tick(n => n + 1)), []);
   const s = getSyncStatus();
   if (s.syncing) return <span className="flex items-center gap-1 text-xs text-zinc-400"><Loader2 size={13} className="animate-spin" /> Saving…</span>;
+  if (s.pending && s.error && /unauthori|expired|not authenticated/i.test(s.error)) return <a href="/login?next=/gym" className="flex items-center gap-1 text-xs text-amber-300"><CloudOff size={13} /> {s.pending} waiting to sync · log in again</a>;
   if (s.pending) return <button onClick={() => void flushLogs()} className="flex items-center gap-1 text-xs text-amber-300 cursor-pointer"><CloudOff size={13} /> {s.pending} waiting to sync{s.error ? ` · ${s.error}` : ''}</button>;
   return <span className="flex items-center gap-1 text-xs text-emerald-300"><Cloud size={13} /> Saved</span>;
 }
