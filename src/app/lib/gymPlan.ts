@@ -491,6 +491,19 @@ export function assignedSessions(history: Record<string, FitnessRow[]>): { date:
   return out;
 }
 
+// Program days that were skipped: a logged session that does not follow the previous one in the 1..5 cycle
+// leaves the days in between missed. Each is dated with the session that came after it.
+export function missedDays(sessions: { date: string; day: number }[], cycleLen = 5): { date: string; day: number }[] {
+  const out: { date: string; day: number }[] = [];
+  for (let i = 1; i < sessions.length; i++) {
+    const { day, date } = sessions[i];
+    for (let d = (sessions[i - 1].day % cycleLen) + 1, guard = 0; d !== day && guard < cycleLen; d = (d % cycleLen) + 1, guard++) {
+      out.push({ date, day: d });
+    }
+  }
+  return out;
+}
+
 export function lastAssignedDay(history: Record<string, FitnessRow[]>): { day: number; date: string | null } {
   const all = assignedSessions(history);
   const l = all[all.length - 1];

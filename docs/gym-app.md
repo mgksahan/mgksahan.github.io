@@ -84,7 +84,7 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - **Main lifts** (bench, squat, weighted pull-up): top set + back-offs on a 4-week wave; estimated max replayed
   from history; deload every 4th cycle or after two misses. **Accessories**: double progression, 8-12 reps.
   Barbell accessories snap to 5 lb. Back-offs never drive progression; the top set does.
-- **The timeline** (`SessionStrip`) is: logged sessions since the plan started, then the next sessions. Sessions
+- **The timeline** (`SessionStrip`) is: logged sessions since the plan started (skipped days between them, from `missedDays()`, show as red "Missed" cards and use up their slot in the week), then the next sessions. Sessions
   still due this calendar week use this week's numbers; later ones use the +1 week projection (the plan can
   only project one week ahead).
 - Swaps: either/or exercises are defined in `ALTERNATIVE_PAIRS` (`gymPlan.ts`); the page opens on the one done

@@ -14,7 +14,7 @@ import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from 
 import {
   FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, MAIN_LIFTS, PLAN_START,
   getPowerbuildingRoutine, planMainLift, planAccessoryOptions, accessorySets, alternativesFor, restLabel,
-  nextDayIndex, lastAssignedDay, assignedSessions, roundTo, toKg, localToday, workingSets,
+  nextDayIndex, lastAssignedDay, assignedSessions, missedDays, roundTo, toKg, localToday, workingSets,
 } from '../lib/gymPlan';
 
 // Layout rule: left column = where you are (day, week, rank); right column = the session, in order.
@@ -329,7 +329,7 @@ function RankCard({ ranks, bodyWeightLb }: { ranks: { name: string; est: number 
 
 // One perpetual timeline instead of a week toggle + day list: every session you have done (with its date),
 // then what is coming. Pick any card to see what you did, or the plan for it.
-interface StripItem { key: string; kind: 'done' | 'upcoming'; day: number; date?: string; offset: 0 | 1; k: number; weekNum: number; weekRange: string }
+interface StripItem { key: string; kind: 'done' | 'upcoming' | 'missed'; day: number; date?: string; offset: 0 | 1; k: number; weekNum: number; weekRange: string }
 
 function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; selectedKey: string; onSelect: (key: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -373,6 +373,13 @@ function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; se
                   {it.weekNum === thisWeekNum && <span className="text-cyan-300/80">this week</span>}
                 </div>
               )}
+              {it.kind === 'missed' ? (
+                <div data-key={it.key} className="shrink-0 w-[8.25rem] rounded-xl border border-dashed border-red-400/50 bg-red-500/[0.07] p-3 text-left">
+                  <span className="text-[11px] text-red-300 font-medium">Missed</span>
+                  <div className="mt-1.5 text-[13px] font-semibold text-red-200/90 leading-tight">{shortDayName(day.name)}</div>
+                  <div className="mt-1 text-[11px] text-red-300/70">Day {it.day}</div>
+                </div>
+              ) : (
               <button
                 data-key={it.key}
                 onClick={() => { onSelect(it.key); centre(it.key, true); }}
@@ -389,6 +396,7 @@ function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; se
                 <div className="mt-1.5 text-[13px] font-semibold text-white leading-tight">{shortDayName(day.name)}</div>
                 <div className="mt-1 text-[11px] text-zinc-500">Day {it.day}{projected ? ' · projected' : ''}</div>
               </button>
+              )}
             </div>
           );
         })}
@@ -488,12 +496,17 @@ export function GymPlanPage() {
   // this week's numbers; the ones after that use next week's projection.
   const thisWeek = weekInfo(0);
   const strip = useMemo<StripItem[]>(() => {
-    const items: StripItem[] = sessions.map(x => {
+    // A skipped day takes its slot in the week: it shows as missed and is not due again this week
+    const missed = missedDays(sessions, routine.days.length);
+    const items: StripItem[] = [];
+    sessions.forEach((x, i) => {
       const w = weekOf(mondayOf(x.date));
-      return { key: `p:${x.date}:${x.day}`, kind: 'done', day: x.day, date: x.date, offset: 0, k: -1, weekNum: w.num, weekRange: w.range };
+      missed.filter(m => m.date === x.date && i > 0).forEach(m => items.push({ key: `m:${m.date}:${m.day}`, kind: 'missed', day: m.day, date: m.date, offset: 0, k: -1, weekNum: w.num, weekRange: w.range }));
+      items.push({ key: `p:${x.date}:${x.day}`, kind: 'done', day: x.day, date: x.date, offset: 0, k: -1, weekNum: w.num, weekRange: w.range });
     });
-    const doneThisWeek = sessions.filter(x => x.date >= thisWeek.start && x.date <= thisWeek.end).length;
-    const remaining = Math.max(0, routine.days.length - doneThisWeek);
+    const inThisWeek = (d: string) => d >= thisWeek.start && d <= thisWeek.end;
+    const usedThisWeek = sessions.filter(x => inThisWeek(x.date)).length + missed.filter(m => inThisWeek(m.date)).length;
+    const remaining = Math.max(0, routine.days.length - usedThisWeek);
     for (let k = 0; k < remaining + routine.days.length; k++) {
       const offset: 0 | 1 = k < remaining ? 0 : 1;
       const w = weekInfo(offset);
