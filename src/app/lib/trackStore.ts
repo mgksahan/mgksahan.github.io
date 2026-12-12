@@ -175,16 +175,18 @@ export function setActivityCat(ref: { taskId?: string | null; note?: string }, c
 
 // Tick a task off (or reopen it) and move its board card to match: done -> top of the Done lane, reopened -> Next up
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// The next due date after today (and after the current one), keeping the rhythm: a weekly task stays on its weekday
+// The next due date keeping the rhythm (a weekly task stays on its weekday): after the current one, and after today unless the
+// task is overdue, in which case the next on-rhythm day from today on (so ticking a stale daily brings up today's, not tomorrow's)
 export function nextDue(due: string, repeat: Repeat): string {
   const [y, m, d] = (due || ymd(new Date())).split('-').map(Number);
   const todayKey = ymd(new Date());
+  const floor = due && due < todayKey ? ymd(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)) : todayKey;
   let cur = new Date(y, m - 1, d), i = 0;
   do {
     i++;
     if (repeat === 'monthly') cur = new Date(y, m - 1 + i, Math.min(d, new Date(y, m + i, 0).getDate()));
     else cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + (repeat === 'weekly' ? 7 : 1));
-  } while ((ymd(cur) <= todayKey || (repeat === 'weekdays' && [0, 6].includes(cur.getDay()))) && i < 400);
+  } while ((ymd(cur) <= floor || (repeat === 'weekdays' && [0, 6].includes(cur.getDay()))) && i < 400);
   return ymd(cur);
 }
 // The id comes from the series and the date, so two devices ticking the same task make the same next one
@@ -220,6 +222,8 @@ export function pruneTinyEntries() {
 }
 
 export function removeTask(id: string) {
+  const gone = state.tasks[id];
+  if (gone && gone.repeat && !gone.done) spawnNext(gone);   // X on a repeating task skips it: the next one comes up (turn Repeat off to end the series)
   const { [id]: _gone, ...rest } = state.tasks;
   const at = now();
   state = { ...state, tasks: rest };
