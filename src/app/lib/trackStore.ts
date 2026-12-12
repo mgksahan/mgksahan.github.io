@@ -8,10 +8,11 @@ import { apiService } from '../../apiService';
 
 export type Cat = 'work' | 'learn' | 'life';
 // A subtask is a normal task with epicId set to its epic card (it shows on the Tasks page and Calendar like any task, grouped under the epic on the Board). ord keeps their order inside the epic.
-// Recurring task: ticking it done creates the next one (same title, category and epic) with the due date moved on
+// Recurring: a series (settings.series) is the template; each day it is due, one task is made for that day (id r_<day>_<series>).
+// An open one from an earlier day is closed as "not done" (done + missed), so nothing piles up. See ensureRecurring().
 export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export const REPEATS: Record<Repeat, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', monthly: 'Every month' };
-export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; updatedAt: number }   // points come from tracked time (1 per 10 min), pts is unused
+export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)   // points come from tracked time (1 per 10 min), pts is unused
 // Board: sticky-note cards in swim lanes. A card can be linked to a task so it shows on the task list.
 // Legacy: subtasks used to live inside the card. migrateSubs() turns them into tasks and clears this.
 export interface Sub { id: string; text: string; done: boolean; taskId?: string | null }
@@ -27,7 +28,8 @@ export interface TimerDoc {
   pausedBy?: string;                               // set by the phone app when it pauses the timer
   updatedAt: number;
 }
-export interface SettingsDoc { focus: number; brk: number; days: Record<string, number>; lanes?: Lane[]; updatedAt: number }
+export interface Series { id: string; title: string; cat: Cat; repeat: Repeat; start: string; paused?: boolean; epicId?: string }
+export interface SettingsDoc { focus: number; brk: number; days: Record<string, number>; lanes?: Lane[]; series?: Series[]; seriesInit?: boolean; updatedAt: number }
 // An outing: a stretch of time away from home, reported by the phone app (geofence or Timeline import).
 // 'new' waits in the Tasks tab inbox; 'used' became time on a task; 'dismissed' was ignored.
 export interface Outing { id: string; start: number; end: number; source: string; status: 'new' | 'used' | 'dismissed'; updatedAt: number }
@@ -175,33 +177,12 @@ export function setActivityCat(ref: { taskId?: string | null; note?: string }, c
 
 // Tick a task off (or reopen it) and move its board card to match: done -> top of the Done lane, reopened -> Next up
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// The next due date keeping the rhythm (a weekly task stays on its weekday): after the current one, and after today unless the
-// task is overdue, in which case the next on-rhythm day from today on (so ticking a stale daily brings up today's, not tomorrow's)
-export function nextDue(due: string, repeat: Repeat): string {
-  const [y, m, d] = (due || ymd(new Date())).split('-').map(Number);
-  const todayKey = ymd(new Date());
-  const floor = due && due < todayKey ? ymd(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)) : todayKey;
-  let cur = new Date(y, m - 1, d), i = 0;
-  do {
-    i++;
-    if (repeat === 'monthly') cur = new Date(y, m - 1 + i, Math.min(d, new Date(y, m + i, 0).getDate()));
-    else cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + (repeat === 'weekly' ? 7 : 1));
-  } while ((ymd(cur) <= floor || (repeat === 'weekdays' && [0, 6].includes(cur.getDay()))) && i < 400);
-  return ymd(cur);
-}
-// The id comes from the series and the date, so two devices ticking the same task make the same next one
-function spawnNext(t: Task) {
-  if (!t.repeat) return;
-  const due = nextDue(t.due, t.repeat);
-  const id = `r_${due}_${t.id.replace(/^r_\d{4}-\d{2}-\d{2}_/, '')}`;
-  if (state.tasks[id] || dead[sk('task', id)]) return;
-  saveTask({ id, title: t.title, cat: t.cat, pts: t.pts, due, done: false, epicId: t.epicId, ord: t.epicId ? now() : undefined, repeat: t.repeat });
-}
-
-export function toggleTaskDone(t: Task) {
-  const done = !t.done;
-  saveTask({ ...t, done, doneAt: done ? now() : null });
-  if (done) spawnNext(t);
+// A past day marked not done becomes done when ticked (you did it after all); it cannot be reopened, it would only be closed again
+export function toggleTaskDone(t: Task) { if (t.missed && t.repeat && t.due && t.due < dayKey()) setTaskDone(t, true); else setTaskDone(t, !t.done); }
+// Close a task as not done (a recurring day you skipped). It counts as closed everywhere but is not counted as done.
+export function markNotDone(t: Task) { setTaskDone(t, true, true); }
+function setTaskDone(t: Task, done: boolean, missed = false) {
+  saveTask({ ...t, done, doneAt: done ? now() : null, missed: missed || undefined });
   const laneIds = (state.settings.lanes?.length ? state.settings.lanes : DEFAULT_LANES).map(l => l.id);
   const doneLane = laneIds.includes('done') ? 'done' : laneIds[laneIds.length - 1];
   const todoLane = laneIds.includes('next') ? 'next' : laneIds[0];
@@ -212,6 +193,82 @@ export function toggleTaskDone(t: Task) {
     else if (!done && c.lane === doneLane) saveCard({ ...c, lane: todoLane, pos: Math.max(0, ...inLane(todoLane)) + 1 });
   }
 }
+// ---- recurring series ----
+const parseDay = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+export const seriesIdOf = (t: Task) => (t.repeat ? t.id.replace(/^r_\d{4}-\d{2}-\d{2}_/, '') : undefined);
+export const seriesList = () => state.settings.series ?? [];
+// Is the series due on this day? Weekly keeps the start's weekday, monthly its day of the month (clamped to short months).
+export function onRhythm(sr: Series, day: string): boolean {
+  if (day < sr.start) return false;
+  const d = parseDay(day), st = parseDay(sr.start);
+  if (sr.repeat === 'weekdays') return d.getDay() > 0 && d.getDay() < 6;
+  if (sr.repeat === 'weekly') return d.getDay() === st.getDay();
+  if (sr.repeat === 'monthly') return d.getDate() === Math.min(st.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate());
+  return true;
+}
+const instanceOf = (sid: string, day: string) => Object.values(state.tasks).find(t => t.due === day && seriesIdOf(t) === sid);
+function putSeries(list: Series[]) { saveSettings({ series: list }); }
+export function addSeries(x: Omit<Series, 'id'>, id = uid()) {
+  putSeries([...seriesList().filter(z => z.id !== id), { ...x, id }]);
+  ensureRecurring();
+}
+// Edit a series; open days that belong to it follow (name, category, rhythm). Past days keep what they were.
+export function updateSeries(id: string, patch: Partial<Omit<Series, 'id'>>) {
+  const sr = seriesList().find(z => z.id === id); if (!sr) return;
+  const next = { ...sr, ...patch };
+  putSeries(seriesList().map(z => (z.id === id ? next : z)));
+  for (const t of Object.values(state.tasks)) {
+    if (t.done || seriesIdOf(t) !== id) continue;
+    if (t.title !== next.title) renameTask(t.id, next.title);
+    const cur = state.tasks[t.id];
+    if (cur && (cur.cat !== next.cat || cur.repeat !== next.repeat)) { saveTask({ ...cur, cat: next.cat, repeat: next.repeat }); for (const c of Object.values(state.cards)) if (c.taskId === t.id && c.cat !== next.cat) saveCard({ ...c, cat: next.cat }); }
+  }
+  ensureRecurring();
+}
+// Delete a series: its open day goes too; finished and not-done days stay as history
+export function deleteSeries(id: string) {
+  putSeries(seriesList().filter(z => z.id !== id));
+  for (const t of Object.values(state.tasks)) if (!t.done && seriesIdOf(t) === id) removeTask(t.id);
+}
+// The Repeat chip on a task row or card: turn a task into a series (it becomes the first day), change the rhythm, or stop it
+export function setTaskRepeat(t: Task, repeat: Repeat | undefined) {
+  const sid = seriesIdOf(t) ?? t.id;
+  const exists = seriesList().some(z => z.id === sid);
+  if (!repeat) { if (exists) putSeries(seriesList().filter(z => z.id !== sid)); saveTask({ ...t, repeat: undefined }); return; }
+  if (exists) { updateSeries(sid, { repeat }); return; }
+  const day = dayKey(), due = t.due && t.due >= day ? t.due : day;
+  saveTask({ ...t, repeat, due });
+  addSeries({ title: t.title, cat: t.cat, repeat, start: due, epicId: t.epicId }, sid);
+}
+// Old data: series used to live only in their tasks. Build the list once from every task that repeats.
+function initSeries() {
+  if (state.settings.seriesInit) return;
+  const found: Record<string, Series> = {};
+  const byDue = Object.values(state.tasks).filter(t => t.repeat).sort((a, b) => (a.due || '').localeCompare(b.due || ''));
+  for (const t of byDue) {
+    const sid = seriesIdOf(t)!;
+    const prev = found[sid];
+    found[sid] = { id: sid, title: t.title, cat: t.cat, repeat: t.repeat!, start: prev?.start || t.due || dayKey(), epicId: t.epicId };
+  }
+  const have = new Set(seriesList().map(z => z.id));
+  saveSettings({ series: [...seriesList(), ...Object.values(found).filter(z => !have.has(z.id))], seriesInit: true });
+}
+// Runs after every sync (only once the cloud copy has been read, so deletes from other devices are known): close stale
+// open days as not done, then make today's task for each series due today. Ids come from the day, so devices agree.
+export function ensureRecurring() {
+  if (!pruned) return;
+  initSeries();
+  const day = dayKey();
+  for (const t of Object.values(state.tasks)) if (t.repeat && !t.done && t.due && t.due < day && seriesIdOf(t)) markNotDone(t);
+  for (const sr of seriesList()) {
+    if (sr.paused || !onRhythm(sr, day)) continue;
+    const id = `r_${day}_${sr.id}`;
+    if (dead[sk('task', id)] || instanceOf(sr.id, day)) continue;
+    const epicId = sr.epicId && state.cards[sr.epicId] ? sr.epicId : undefined;
+    saveTask({ id, title: sr.title, cat: sr.cat, pts: 10, due: day, done: false, repeat: sr.repeat, epicId, ord: epicId ? now() : undefined });
+  }
+}
+
 // Time shorter than this is an accidental start/stop: it is not saved, and not listed in Stats
 export const MIN_ENTRY_MS = 30000;
 export const MIN_LISTED_MS = 60000;
@@ -222,8 +279,6 @@ export function pruneTinyEntries() {
 }
 
 export function removeTask(id: string) {
-  const gone = state.tasks[id];
-  if (gone && gone.repeat && !gone.done) spawnNext(gone);   // X on a repeating task skips it: the next one comes up (turn Repeat off to end the series)
   const { [id]: _gone, ...rest } = state.tasks;
   const at = now();
   state = { ...state, tasks: rest };
@@ -410,7 +465,7 @@ export function adoptTasks(laneIds: string[]) {
   cards.forEach(c => { tail[c.lane] = Math.max(tail[c.lane] ?? 0, c.pos); });
   const todo = laneIds.includes('next') ? 'next' : laneIds[0];
   const done = laneIds.includes('done') ? 'done' : laneIds[laneIds.length - 1];
-  const fresh = Object.values(state.tasks).filter(t => !taken.has(t.id) && !(t.epicId && state.cards[t.epicId]) && !state.cards['c_' + t.id] && !dead[sk('card', 'c_' + t.id)]);   // subtasks live inside their epic
+  const fresh = Object.values(state.tasks).filter(t => !t.missed && !taken.has(t.id) && !(t.epicId && state.cards[t.epicId]) && !state.cards['c_' + t.id] && !dead[sk('card', 'c_' + t.id)]);   // subtasks live inside their epic
   fresh.sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : a.done ? (b.doneAt || 0) - (a.doneAt || 0) : (a.due || '9').localeCompare(b.due || '9')));
   for (const t of fresh) {
     const lane = t.done ? done : todo;
@@ -510,6 +565,7 @@ export async function syncNow(): Promise<void> {
     }
     applyRemote(await apiService.fetchTrack());
     if (!pruned) { pruned = true; pruneTinyEntries(); migrateSubs(); }
+    ensureRecurring();
     setStatus({ syncing: false, lastSync: now() });
   } catch (e: any) {
     setStatus({ syncing: false, error: navigator.onLine ? (e?.message || 'Sync failed') : 'Offline' });
@@ -529,9 +585,9 @@ export function startSync(): () => void {
     const running = !!state.timer.timer?.since;
     if (document.visibilityState === 'visible' && (running || beat % 6 === 0)) void syncNow();
   }, 5000);
-  // When midnight passes, tomorrow's repeat tasks become visible: tell the pages to re-read
+  // When midnight passes: re-read (hidden future repeats show) and sync, which closes yesterday's open days and makes today's
   let day = dayKey();
-  const dayWatch = setInterval(() => { if (dayKey() !== day) { day = dayKey(); emit(); } }, 30000);
+  const dayWatch = setInterval(() => { if (dayKey() !== day) { day = dayKey(); emit(); void syncNow(); } }, 30000);
   const wake = () => { if (document.visibilityState === 'visible') { if (dayKey() !== day) { day = dayKey(); emit(); } void syncNow(); } };
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('online', wake);
