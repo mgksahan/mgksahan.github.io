@@ -5,9 +5,10 @@ import { motion } from 'motion/react';
 import { Play, Pause, Square, X, Check, Minimize2, Maximize2, Timer, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BoardTab } from './TrackBoard';
+import { RecurringTab } from './TrackRecurring';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
-  saveTask, REPEATS, Repeat, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
+  saveTask, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
 } from '../lib/trackStore';
 
 // Time tracker at /track (owner only). Tasks with points, a calendar, and a running timer, all tagged
@@ -121,16 +122,16 @@ export function Tracker() {
   sRef.current = s;
 
   const [, setNow] = useState(Date.now());
-  const [tab, setTab] = useState<'tasks' | 'board' | 'cal' | 'stats'>('tasks');
+  const [tab, setTab] = useState<'tasks' | 'rep' | 'board' | 'cal' | 'stats'>('tasks');
   // `view` is the tab on screen: it follows `tab` only after the old content has faded out, so the layout never jumps mid-fade
-  const [view, setView] = useState<'tasks' | 'board' | 'cal' | 'stats'>('tasks');
+  const [view, setView] = useState<'tasks' | 'rep' | 'board' | 'cal' | 'stats'>('tasks');
   const [leaving, setLeaving] = useState(false);     // old content is fading out
   const viewRef = useRef(view); viewRef.current = view;
   const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (swapTimer.current) clearTimeout(swapTimer.current); }, []);
   // Switch tab: fade the old content out, swap, fade the new one in. The content is never unmounted mid-way,
   // and every click resets the timer, so clicking fast always ends on the last tab you clicked.
-  const goTab = (k: 'tasks' | 'board' | 'cal' | 'stats') => {
+  const goTab = (k: 'tasks' | 'rep' | 'board' | 'cal' | 'stats') => {
     setTab(k);
     if (swapTimer.current) clearTimeout(swapTimer.current);
     if (k === viewRef.current) { setLeaving(false); return; }          // back to what is already on screen
@@ -322,7 +323,7 @@ export function Tracker() {
   // Level points come from time tracked only: 1 point per 10 minutes. Finishing a task does not add points.
   const points = Math.floor(entries.reduce((a, e) => a + entryMs(e), 0) / 600000);
   const level = Math.floor(points / 100) + 1, into = points % 100;
-  const doneToday = tasks.filter(t => t.done && t.doneAt && dkey(new Date(t.doneAt)) === today()).length;
+  const doneToday = tasks.filter(t => t.done && !t.missed && t.doneAt && dkey(new Date(t.doneAt)) === today()).length;
 
   const toggleMini = () => setMini(m => { const n = !m; try { localStorage.setItem('track_mini', n ? '1' : '0'); } catch { /* ignore */ } return n; });
   // Ticking a task done while the timer is on it (running or paused) stops the timer and saves the time to that task
@@ -501,7 +502,7 @@ export function Tracker() {
         <main className={`min-w-0 w-full lg:flex-1 lg:min-h-0 flex flex-col ${card}`}>
           {board && alertBox && <div className="mb-3 max-w-[520px]">{alertBox}</div>}
           <div className="flex gap-1 mb-4 border-b border-white/10 items-center shrink-0" role="tablist">
-            {([['tasks', 'Tasks'], ['board', 'Board'], ['cal', 'Calendar'], ['stats', 'Stats']] as const).map(([k, l]) => (
+            {([['tasks', 'Tasks'], ['rep', 'Recurring'], ['board', 'Board'], ['cal', 'Calendar'], ['stats', 'Stats']] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => goTab(k)}
                 className={`relative px-3.5 py-2 text-sm font-semibold -mb-px border-b-2 border-transparent transition-colors ${tab === k ? 'text-white!' : 'text-zinc-500! hover:text-zinc-300!'}`}>
                 {l}{tab === k && <motion.span layoutId="tabline" className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-cyan-300" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
@@ -519,6 +520,7 @@ export function Tracker() {
           <motion.div key={view} className={`lg:flex-1 lg:min-h-0 ${view === 'board' ? 'lg:flex lg:flex-col' : 'lg:overflow-y-auto lg:pr-1 app-scroll'}`} initial={{ opacity: 0, y: 10 }} animate={leaving ? { opacity: 0, y: -8 } : { opacity: 1, y: 0 }}
             transition={{ duration: leaving ? 0.14 : shifting ? 0.2 : 0.14, delay: leaving ? 0 : shifting ? 0.2 : 0, ease: 'easeOut' }}>
             {view === 'tasks' && <TasksTab tasks={tasks} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} />}
+            {view === 'rep' && <RecurringTab tasks={tasks} onToggle={toggleDone} />}
             {view === 'board' && <BoardTab onTrack={trackBoard} onToggleTask={toggleDone} trackingId={seg?.taskId ?? null} running={running} />}
             {view === 'cal' && <CalendarTab tasks={tasks} cards={s.cards} entries={entries} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} />}
             {view === 'stats' && <StatsTab s={s} tasks={tasks} entries={entries} labelOf={labelOf} />}
@@ -554,9 +556,9 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
   const due = t.due ? (t.due === today() ? 'Due today' : `Due ${t.due.slice(5)}`) : 'No due date';
   return (
     <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.07] last:border-b-0">
-      <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'}
-        className={`h-[22px] w-[22px] shrink-0 rounded-[7px] border-2 grid place-items-center ${CATS[t.cat].ring} ${t.done ? CATS[t.cat].bar + ' text-black!' : ''}`}>
-        {t.done && <Check size={14} strokeWidth={3} />}
+      <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'} title={t.missed ? 'Not done. Click to reopen' : undefined}
+        className={`h-[22px] w-[22px] shrink-0 rounded-[7px] border-2 grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : ''}`}>
+        {t.missed ? <X size={13} strokeWidth={3} /> : t.done && <Check size={14} strokeWidth={3} />}
       </button>
       <div className="flex-1 min-w-0">
         {editTitle
@@ -567,13 +569,15 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
           <button onClick={() => setActivityCat({ taskId: t.id }, NEXT_CAT[t.cat])} title="Change category (also changes its time entries)" className="inline-flex items-center gap-1.5 text-xs text-zinc-500! hover:text-white!"><span className={`h-2 w-2 rounded-full ${CATS[t.cat].dot}`} />{CATS[t.cat].label}</button>
           {epic && <span className="inline-flex items-center gap-1 text-cyan-300/80" title="This is a subtask of an epic"><Layers size={11} />{epic}</span>}
           {due && <span>{due}</span>}
-          {!t.done && <button onClick={() => { const k = Object.keys(REPEATS) as Repeat[]; const i = t.repeat ? k.indexOf(t.repeat) : -1; saveTask({ ...t, repeat: i + 1 < k.length ? k[i + 1] : undefined }); }} title="Repeat: click to cycle. Ticking it done creates the next one." className={`inline-flex items-center gap-1 text-xs hover:text-white! ${t.repeat ? 'text-cyan-300/80!' : 'text-zinc-500!'}`}><Repeat2 size={11} />{t.repeat ? REPEATS[t.repeat] : 'Repeat'}</button>}
+          {t.missed && <span className="text-red-300/80">Not done</span>}
+          {!t.done && <button onClick={() => { const k = Object.keys(REPEATS) as Repeat[]; const i = t.repeat ? k.indexOf(t.repeat) : -1; setTaskRepeat(t, i + 1 < k.length ? k[i + 1] : undefined); }} title="Repeat: click to cycle (manage them in the Recurring tab). A new one is made each day it is due." className={`inline-flex items-center gap-1 text-xs hover:text-white! ${t.repeat ? 'text-cyan-300/80!' : 'text-zinc-500!'}`}><Repeat2 size={11} />{t.repeat ? REPEATS[t.repeat] : 'Repeat'}</button>}
           {t.done && t.repeat && <span className="inline-flex items-center gap-1 text-cyan-300/80"><Repeat2 size={11} />{REPEATS[t.repeat]}</span>}
           {logged > 0 && <span>{fmtDur(logged)} logged</span>}
         </div>
       </div>
       <span title="Points: 1 per 10 minutes tracked on this task" className={`font-mono text-[13px] font-bold whitespace-nowrap ${pts > 0 ? 'text-cyan-300' : 'text-zinc-600'}`}>+{pts}</span>
       {!t.done && !t.epicId && <button onClick={() => convertTaskToEpic(t.id)} className="rounded-lg border border-white/10 p-1.5 text-zinc-500! hover:text-cyan-300! hover:border-cyan-300/50" title="Turn into an epic (it moves to the Board; its subtasks list here under it)" aria-label="Turn into an epic"><Layers size={13} /></button>}
+      {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className="rounded-lg border border-white/10 px-2 py-1 text-xs text-zinc-500! hover:text-red-300! hover:border-red-400/50" title="Close it as not done today">Not done</button>}
       {!t.done && <button onClick={() => onTrack(t)} className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-400! hover:text-cyan-300! hover:border-cyan-300/50" title="Switch the timer to this task">Track</button>}
       <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${t.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(t.id); }} aria-label="Delete task" className="text-zinc-500! hover:text-red-400! p-1"><X size={14} /></button>
     </div>
@@ -604,7 +608,8 @@ function TasksTab({ tasks, activityTotals, onToggle, onTrack, epicOf }: { tasks:
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    saveTask({ id: uid(), title: title.trim(), cat, pts: 10, due: noDue ? '' : due, done: false, repeat: repeat || undefined });
+    if (repeat) addSeries({ title: title.trim(), cat, repeat, start: noDue || due < today() ? today() : due });
+    else saveTask({ id: uid(), title: title.trim(), cat, pts: 10, due: noDue ? '' : due, done: false });
     setTitle(''); setRepeat('');
   };
   return (
@@ -806,7 +811,7 @@ function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks: Task[]
   const max = Math.max(3600000, ...days.map(k => per[k].work + per[k].learn + per[k].life));
   const list = Object.values(acts).filter(a => a.ms >= MIN_LISTED_MS).sort((a, b) => b.ms - a.ms).slice(0, 10);   // under a minute would read as 0m
   const top = list[0]?.ms || 1;
-  const doneTasks = tasks.filter(t => t.done && t.doneAt && days.includes(dkey(new Date(t.doneAt))));
+  const doneTasks = tasks.filter(t => t.done && !t.missed && t.doneAt && days.includes(dkey(new Date(t.doneAt))));
   const blocks = days.reduce((a, k) => a + (s.settings.days[k] || 0), 0);
   const dn = (k: string) => new Date(k + 'T00:00').toLocaleString(undefined, { weekday: 'short' }).slice(0, range > 7 ? 1 : 3);
   const showDn = range <= 31;
