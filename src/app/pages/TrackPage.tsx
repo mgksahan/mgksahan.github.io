@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { Play, Pause, Square, X, Check, Minimize2, Maximize2, Timer, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2 } from 'lucide-react';
+import { Play, Pause, Square, X, Check, Minimize2, Maximize2, Timer, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BoardTab } from './TrackBoard';
 import { RecurringTab } from './TrackRecurring';
@@ -136,7 +136,7 @@ export function Tracker() {
     if (swapTimer.current) clearTimeout(swapTimer.current);
     if (k === viewRef.current) { setLeaving(false); return; }          // back to what is already on screen
     setLeaving(true);
-    swapTimer.current = setTimeout(() => { setShifting((k === 'board') !== (viewRef.current === 'board')); setView(k); setLeaving(false); }, 140);
+    swapTimer.current = setTimeout(() => { const full = (v: string) => v === 'board' || v === 'cal'; setShifting(full(k) !== full(viewRef.current)); setView(k); setLeaving(false); }, 140);
   };
   const [shifting, setShifting] = useState(false);   // the layout is about to change: let the card finish growing before its content fades in
   const wide = useWide();
@@ -373,7 +373,8 @@ export function Tracker() {
   };
   const stopFloating = () => { closePip(); setFloatOn(false); try { localStorage.setItem('track_float', '0'); } catch { /* ignore */ } };
 
-  const board = view === 'board' && !mini;
+  // Board and Calendar use the whole width: the timer column slides away and a compact timer sits in the tab bar
+  const board = (view === 'board' || view === 'cal') && !mini;
   const alertBox = alert && (
       <div role="alert" className={`rounded-lg border p-3 flex flex-col gap-2 text-sm ${alert.level === 3 ? 'border-red-400 bg-red-400/15' : alert.level === 2 ? 'border-amber-400 bg-amber-400/10' : 'border-cyan-300/60 bg-cyan-300/10'}`}>
         <b className="text-white">{alert.title}</b>
@@ -392,7 +393,7 @@ export function Tracker() {
   );
 
   return (
-    <div className={`track-app flex-1 min-h-0 w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-5 items-start lg:items-stretch lg:gap-0 max-lg:overflow-y-auto lg:overflow-hidden transition-[max-width] duration-[320ms] ease-in-out ${mini ? 'max-w-[340px] !p-4' : board ? 'max-w-[2400px]' : 'max-w-[1180px]'}`}>
+    <div className={`track-app flex-1 min-h-0 w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-5 items-start lg:items-stretch lg:gap-0 max-lg:overflow-y-auto lg:overflow-hidden transition-[max-width] duration-[320ms] ease-in-out ${mini ? 'max-w-[340px] !p-4' : view === 'board' ? 'max-w-[2400px]' : view === 'cal' ? 'max-w-[1600px]' : 'max-w-[1180px]'}`}>
       {pip && createPortal(
         <div style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -525,7 +526,7 @@ export function Tracker() {
             {view === 'tasks' && <TasksTab tasks={tasks} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} />}
             {view === 'rep' && <RecurringTab tasks={tasks} onToggle={toggleDone} />}
             {view === 'board' && <BoardTab onTrack={trackBoard} onToggleTask={toggleDone} trackingId={seg?.taskId ?? null} running={running} />}
-            {view === 'cal' && <CalendarTab tasks={tasks} cards={s.cards} entries={entries} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} />}
+            {view === 'cal' && <CalendarTab tasks={tasks} cards={s.cards} entries={entries} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} labelOf={labelOf} />}
             {view === 'stats' && <StatsTab s={s} tasks={tasks} entries={entries} labelOf={labelOf} />}
           </motion.div>
         </main>
@@ -684,81 +685,166 @@ function OutingRow({ o, open }: { o: Outing; open: Task[] }) {
 }
 
 // ---------- calendar ----------
-function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, onTrack, epicOf }: { tasks: Task[]; cards: Record<string, Card>; entries: Entry[]; activityTotals: TotalsFn; onToggle: (t: Task) => void; onTrack: (t: Task) => void; epicOf: (t: Task) => string | undefined }) {
+// Calendar: full width (the timer column slides away, like the Board). Month grid on the left with task names and tracked
+// time per day; the selected day on the right. ‹ › (or the arrow keys) step one day; the month follows.
+export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, onTrack, epicOf, labelOf }: { tasks: Task[]; cards: Record<string, Card>; entries: Entry[]; activityTotals: TotalsFn; onToggle: (t: Task) => void; onTrack: (t: Task) => void; epicOf: (t: Task) => string | undefined; labelOf: (id: string | null | undefined, note: string | undefined) => string }) {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selDay, setSelDay] = useState(today());
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState<Cat>('work');
   const y = month.getFullYear(), mo = month.getMonth();
   const first = new Date(y, mo, 1), start = new Date(y, mo, 1 - ((first.getDay() + 6) % 7));
-  const byDay: Record<string, { t: Task[]; ep: Card[]; ms: number }> = {};
-  const slot = (k: string) => (byDay[k] ||= { t: [], ep: [], ms: 0 });
+  type Day = { t: Task[]; ep: Card[]; ms: number; c: Record<Cat, number> };
+  const byDay: Record<string, Day> = {};
+  const slot = (k: string) => (byDay[k] ||= { t: [], ep: [], ms: 0, c: { work: 0, learn: 0, life: 0 } });
   tasks.forEach(t => { if (t.due) slot(t.due).t.push(t); });
-  // An epic with its own due date shows on that day too (open epics only; a finished one is no longer "due")
   Object.values(cards).forEach(c => { if (c.due && !c.done && isEpic(c)) slot(c.due).ep.push(c); });
-  entries.forEach(e => { slot(dkey(new Date(e.start))).ms += entryMs(e); });
+  entries.forEach(e => { const d = slot(dkey(new Date(e.start))); d.ms += entryMs(e); d.c[e.cat] += entryMs(e); });
+  const order = (a: Task, b: Task) => Number(a.done) - Number(b.done) || a.title.localeCompare(b.title);
   const cells = Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-  const info = byDay[selDay] || { t: [], ep: [], ms: 0 };
+  const info = byDay[selDay] || { t: [], ep: [], ms: 0, c: { work: 0, learn: 0, life: 0 } };
   const dayEntries = entries.filter(e => dkey(new Date(e.start)) === selDay).sort((a, b) => a.start - b.start);
   const hm = (v: number) => { const d = new Date(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const nav = (v: number) => {
-    if (v === 0) { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelDay(today()); }
-    else setMonth(new Date(y, mo + v, 1));
-  };
+  const parseDay = (k: string) => { const [yy, mm, dd] = k.split('-').map(Number); return new Date(yy, mm - 1, dd); };
+  const pick = (k: string) => { setSelDay(k); const d = parseDay(k); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
+  const step = (n: number) => { const d = parseDay(selDay); pick(dkey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))); };
+  const stepRef = useRef(step); stepRef.current = step;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepRef.current(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepRef.current(1); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); stepRef.current(-7); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); stepRef.current(7); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     saveTask({ id: uid(), title: title.trim(), cat, pts: 10, due: selDay, done: false });
     setTitle('');
   };
-  const nb = 'rounded-lg border border-white/10 px-2.5 py-1 text-[13px] text-zinc-400! hover:text-white!';
+  const td = today();
+  const yest = dkey(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1));
+  const selD = parseDay(selDay);
+  const selName = selDay === td ? 'Today' : selDay === yest ? 'Yesterday' : selD.toLocaleDateString(undefined, { weekday: 'long' });
+  const nb = 'rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white! hover:border-white/25';
+  const openN = info.t.filter(t => !t.done).length;
   return (
-    <div>
-      <div className="flex items-center justify-between mb-2.5">
-        <h2 className="text-lg font-semibold text-white" style={{ margin: 0 }}>{month.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</h2>
-        <div className="flex gap-1.5"><button className={nb} onClick={() => nav(-1)}>Prev</button><button className={nb} onClick={() => nav(0)}>Today</button><button className={nb} onClick={() => nav(1)}>Next</button></div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="grid grid-cols-7 gap-1 min-w-0">
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="text-[11px] uppercase tracking-[0.08em] text-zinc-500 text-center py-1">{d}</div>)}
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] items-start">
+      {/* month */}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 mb-3">
+          <h2 className="text-lg font-semibold text-white mr-auto" style={{ margin: 0 }}>{month.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</h2>
+          <button className={nb} onClick={() => setMonth(new Date(y, mo - 1, 1))} aria-label="Previous month"><ChevronLeft size={16} /></button>
+          <button className="rounded-lg border border-white/10 px-2.5 py-1 text-[13px] text-zinc-300! hover:text-white!" onClick={() => pick(td)}>Today</button>
+          <button className={nb} onClick={() => setMonth(new Date(y, mo + 1, 1))} aria-label="Next month"><ChevronRight size={16} /></button>
+        </div>
+        <div className="grid grid-cols-7 gap-1 content-start">
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="text-[11px] uppercase tracking-[0.08em] text-zinc-500 text-center pb-1">{d}</div>)}
           {cells.map(d => {
-            const k = dkey(d), i = byDay[k] || { t: [], ep: [], ms: 0 };
+            const k = dkey(d), i = byDay[k];
+            const items = [...(i?.ep ?? []).map(c => ({ id: c.id, title: c.text.split('\n')[0], cat: c.cat, done: false, missed: false, epic: true })),
+              ...(i?.t ?? []).sort(order).map(t => ({ id: t.id, title: t.title, cat: t.cat, done: t.done, missed: !!t.missed, epic: false }))];
+            const more = items.length - 3;
+            const sel = k === selDay, isToday = k === td;
             return (
-              <button key={k} onClick={() => setSelDay(k)} aria-pressed={k === selDay}
-                className={`min-h-[56px] md:min-h-[74px] min-w-0 rounded-lg border p-1.5 flex flex-col gap-1 text-left ${k === selDay ? 'border-cyan-300 bg-[#1b1d22]' : 'border-transparent bg-white/5'} ${d.getMonth() !== mo ? 'opacity-40' : ''}`}>
-                <span className={`text-xs font-semibold self-start ${k === today() ? 'bg-cyan-300 text-black rounded-full px-1.5' : 'text-zinc-200'}`}>{d.getDate()}</span>
-                <span className="flex gap-[3px] flex-wrap">
-                  {i.ep.map(c => <span key={c.id} title={`Epic: ${c.text.split('\n')[0]}`} className={`h-[8px] w-[8px] rotate-45 rounded-[2px] ${CATS[c.cat].dot}`} />)}
-                  {i.t.slice(0, 6).map(t => <span key={t.id} className={`h-[7px] w-[7px] rounded-full ${CATS[t.cat].dot} ${t.done ? 'opacity-40' : ''}`} />)}
+              <button key={k} onClick={() => pick(k)} aria-pressed={sel} aria-label={d.toDateString()}
+                className={`h-[64px] md:h-[104px] min-w-0 rounded-lg border p-1.5 flex flex-col gap-[3px] text-left overflow-hidden transition-colors ${sel ? 'border-cyan-300 bg-cyan-300/[0.06]' : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'} ${d.getMonth() !== mo ? 'opacity-35' : ''}`}>
+                <span className="flex items-center justify-between gap-1">
+                  <span className={`text-xs font-semibold leading-5 ${isToday ? 'bg-cyan-300 text-black rounded-full px-1.5' : 'text-zinc-200'}`}>{d.getDate()}</span>
+                  {!!i?.ms && <span className="font-mono text-[10px] text-zinc-400">{fmtDur(i.ms)}</span>}
                 </span>
-                {i.ms > 0 && <span className="hidden md:block mt-auto font-mono text-[11px] text-zinc-500">{fmtDur(i.ms)}</span>}
+                {/* phones: dots; wider: names */}
+                <span className="flex md:hidden gap-[3px] flex-wrap">{items.slice(0, 6).map(x => <span key={x.id} className={`h-[6px] w-[6px] rounded-full ${CATS[x.cat].dot} ${x.done ? 'opacity-40' : ''}`} />)}</span>
+                {items.slice(0, 3).map(x => (
+                  <span key={x.id} className="hidden md:flex items-center gap-1 min-w-0 text-[11px] leading-[14px]">
+                    <span className={`shrink-0 h-[6px] w-[6px] ${x.epic ? 'rotate-45 rounded-[1px]' : 'rounded-full'} ${x.missed ? 'bg-red-400/70' : CATS[x.cat].dot} ${x.done && !x.missed ? 'opacity-40' : ''}`} />
+                    <span className={`truncate ${x.missed ? 'text-red-300/70' : x.done ? 'line-through text-zinc-500' : 'text-zinc-200'}`}>{x.title}</span>
+                  </span>
+                ))}
+                {more > 0 && <span className="hidden md:block text-[10px] text-zinc-500">+{more} more</span>}
+                {!!i?.ms && <span className="mt-auto flex h-[3px] rounded-full overflow-hidden bg-white/10">{CAT_KEYS.map(c => <span key={c} className={CATS[c].bar} style={{ width: `${i.c[c] / i.ms * 100}%` }} />)}</span>}
               </button>
             );
           })}
         </div>
-        <div className="min-w-0">
-          <div className={label}>{selDay}</div>
-          <h2 className="text-lg font-semibold text-white" style={{ margin: '4px 0 0' }}>{info.ms ? `${fmtDur(info.ms)} tracked` : 'Nothing tracked'}</h2>
-          <form onSubmit={add} className="flex flex-col gap-2 my-3">
-            <div className="flex gap-2"><input className={field} placeholder="Add a task for this day" autoComplete="off" required value={title} onChange={e => setTitle(e.target.value)} />
-              </div>
-            <div className="flex items-center gap-2 flex-wrap"><CatChips value={cat} onChange={setCat} /><button className={`${btnPrimary} ml-auto`}>Add</button></div>
-          </form>
-          {info.ep.map(c => <EpicDueRow key={c.id} c={c} subs={tasks.filter(t => t.epicId === c.id)} onToggle={onToggle} />)}
-          {info.t.length || info.ep.length ? info.t.map(t => <TaskRow key={t.id} t={t} totals={activityTotals} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />) : <div className="text-zinc-500 py-2">No tasks due on this day.</div>}
-          {dayEntries.length > 0 && <>
-            <div className={`${label} mt-4`}>Time entries</div>
-            {dayEntries.map(e => (
-              <div key={e.id} className="flex items-center gap-2.5 py-2 border-b border-white/[0.07] text-sm">
-                <button onClick={() => saveEntry({ ...e, cat: NEXT_CAT[e.cat] })} title={`${CATS[e.cat].label}: click to change this entry`} aria-label={`Category: ${CATS[e.cat].label}`} className="p-1 -m-1 shrink-0"><span className={`block h-2 w-2 rounded-full ${CATS[e.cat].dot}`} /></button>
-                <span className="min-w-0 break-words text-zinc-200">{e.note || CATS[e.cat].label}</span>
-                <span className="ml-auto font-mono text-[13px] text-zinc-300 whitespace-nowrap">{hm(e.start)} · {fmtDur(entryMs(e))}</span>
-                <button onClick={() => removeEntry(e.id)} aria-label="Delete entry" className="text-zinc-500! hover:text-red-400! p-1"><X size={14} /></button>
-              </div>
-            ))}
-          </>}
+        <div className="hidden lg:block text-[11px] text-zinc-600 mt-2">Arrow keys move the day (↑ ↓ a week).</div>
+      </div>
+
+      {/* selected day */}
+      <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+        <div className="flex items-center gap-2">
+          <button className={nb} onClick={() => step(-1)} aria-label="Previous day"><ChevronLeft size={16} /></button>
+          <div className="flex-1 min-w-0 text-center">
+            <div className="text-white font-semibold leading-tight">{selName}</div>
+            <div className="text-[12px] text-zinc-500">{selD.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+          </div>
+          <button className={nb} onClick={() => step(1)} aria-label="Next day"><ChevronRight size={16} /></button>
+        </div>
+
+        <div className="mt-4 flex items-baseline justify-between">
+          <span className="text-2xl font-semibold text-white">{info.ms ? fmtDur(info.ms) : '0m'}</span>
+          <span className="text-[12px] text-zinc-500">tracked</span>
+        </div>
+        <div className="flex h-2 rounded-full overflow-hidden bg-white/10 mt-1.5">{info.ms > 0 && CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ width: `${info.c[c] / info.ms * 100}%` }} />)}</div>
+        {info.ms > 0 && <div className="flex gap-3 mt-1.5 text-[12px] text-zinc-400">{CAT_KEYS.filter(c => info.c[c]).map(c => <span key={c} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[c].dot}`} />{fmtDur(info.c[c])}</span>)}</div>}
+
+        <div className={`${label} mt-5 mb-1`}>Tasks{info.t.length ? ` · ${openN} open` : ''}</div>
+        {info.ep.map(c => <EpicDueRow key={c.id} c={c} subs={tasks.filter(t => t.epicId === c.id)} onToggle={onToggle} />)}
+        {info.t.length ? [...info.t].sort(order).map(t => <DayTask key={t.id} t={t} logged={activityTotals(t.id).all} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />)
+          : !info.ep.length && <div className="text-zinc-500 text-sm py-1.5">Nothing due.</div>}
+        <form onSubmit={add} className="flex items-center gap-2 mt-2.5">
+          <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/10 p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
+          <input className={`${field} !py-1.5`} placeholder="Add a task for this day" autoComplete="off" required value={title} onChange={e => setTitle(e.target.value)} />
+          <button className={`${btnPrimary} !px-3 !py-1.5`}>Add</button>
+        </form>
+
+        <div className={`${label} mt-5 mb-1`}>Time entries{dayEntries.length ? ` · ${dayEntries.length}` : ''}</div>
+        {dayEntries.length ? dayEntries.map(e => (
+          <div key={e.id} className="flex items-center gap-2.5 py-1.5 text-sm group">
+            <button onClick={() => saveEntry({ ...e, cat: NEXT_CAT[e.cat] })} title={`${CATS[e.cat].label}: click to change this entry`} aria-label={`Category: ${CATS[e.cat].label}`} className={`shrink-0 w-1 self-stretch rounded-full ${CATS[e.cat].bar}`} />
+            <span className="font-mono text-[12px] text-zinc-500 whitespace-nowrap">{hm(e.start)}–{hm(e.end)}</span>
+            <span className="min-w-0 flex-1 truncate text-zinc-200" title={labelOf(e.taskId, e.note)}>{labelOf(e.taskId, e.note)}</span>
+            <span className="font-mono text-[12px] text-zinc-300 whitespace-nowrap">{fmtDur(entryMs(e))}</span>
+            <button onClick={() => removeEntry(e.id)} aria-label="Delete entry" className="text-zinc-600! hover:text-red-400! p-0.5 opacity-60 group-hover:opacity-100"><X size={13} /></button>
+          </div>
+        )) : <div className="text-zinc-500 text-sm py-1.5">No time tracked.</div>}
+      </div>
+    </div>
+  );
+}
+
+// A task in the Calendar's day panel: same actions as a task row, laid out for a narrow column
+function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: number; onToggle: (t: Task) => void; onTrack: (t: Task) => void; epic?: string }) {
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState(t.title);
+  const a = 'text-[11px] text-zinc-500! hover:text-white!';
+  return (
+    <div className="flex items-start gap-2.5 py-2 border-b border-white/[0.07] last:border-b-0">
+      <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'} title={t.missed ? 'Not done. Click to change' : undefined}
+        className={`mt-0.5 h-[20px] w-[20px] shrink-0 rounded-[6px] border-2 grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : ''}`}>
+        {t.missed ? <X size={12} strokeWidth={3} /> : t.done && <Check size={13} strokeWidth={3} />}
+      </button>
+      <div className="flex-1 min-w-0">
+        {edit
+          ? <input autoFocus aria-label="Task name" className={`${field} !py-0.5`} value={val} onChange={e => setVal(e.target.value)}
+              onBlur={() => { setEdit(false); renameTask(t.id, val); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setVal(t.title); setEdit(false); } }} />
+          : <div onClick={() => { setVal(t.title); setEdit(true); }} title="Click to rename" className={`text-sm break-words cursor-text ${t.missed ? 'text-zinc-400' : t.done ? 'line-through text-zinc-500' : 'text-white'}`}>{t.title}</div>}
+        <div className="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap mt-0.5 text-[11px] text-zinc-500">
+          <button onClick={() => setActivityCat({ taskId: t.id }, NEXT_CAT[t.cat])} title="Change category" className={`inline-flex items-center gap-1 ${a}`}><span className={`h-1.5 w-1.5 rounded-full ${CATS[t.cat].dot}`} />{CATS[t.cat].label}</button>
+          {epic && <span className="inline-flex items-center gap-1 text-cyan-300/80"><Layers size={10} />{epic}</span>}
+          {t.repeat && <span className="inline-flex items-center gap-1 text-cyan-300/70"><Repeat2 size={10} />{REPEATS[t.repeat]}</span>}
+          {t.missed && <span className="text-red-300/80">Not done</span>}
+          {logged > 0 && <span>{fmtDur(logged)}</span>}
+          {!t.done && <button onClick={() => onTrack(t)} className={`${a} hover:text-cyan-300!`}>Track</button>}
+          {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className={`${a} hover:text-red-300!`}>Not done</button>}
         </div>
       </div>
+      <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${t.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(t.id); }} aria-label="Delete task" className="text-zinc-600! hover:text-red-400! p-0.5"><X size={13} /></button>
     </div>
   );
 }
@@ -779,16 +865,30 @@ function EpicDueRow({ c, subs, onToggle }: { c: Card; subs: Task[]; onToggle: (t
 }
 
 // ---------- stats ----------
-function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks: Task[]; entries: Entry[]; labelOf: (id: string | null | undefined, note: string | undefined) => string }) {
-  // Default is today. Presets look back N days from today; Custom takes any from/to dates.
+export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks: Task[]; entries: Entry[]; labelOf: (id: string | null | undefined, note: string | undefined) => string }) {
+  // Default is one day (today). Day and the 7/14/30 presets end on `anchor`; ‹ › (or the arrow keys) move it back and forward
+  // by one day or one whole period. Custom takes any from/to dates.
   const [mode, setMode] = useState<'today' | 7 | 14 | 30 | 'custom'>('today');
+  const [anchor, setAnchor] = useState(today());
   const [from, setFrom] = useState(() => { const d = new Date(); return dkey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 6)); });
   const [to, setTo] = useState(today());
   const nowD = new Date();
   const span = mode === 'today' ? 1 : mode === 'custom' ? 0 : mode;
   const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-  let startD = span ? new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() - (span - 1)) : parse(from || to || today());
-  let endD = span ? new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate()) : parse(to || from || today());
+  const anc = parse(anchor);
+  let startD = span ? new Date(anc.getFullYear(), anc.getMonth(), anc.getDate() - (span - 1)) : parse(from || to || today());
+  let endD = span ? anc : parse(to || from || today());
+  const shift = (n: number) => { if (!span) return; const d = new Date(anc.getFullYear(), anc.getMonth(), anc.getDate() + n * span); const k = dkey(d); setAnchor(k > today() ? today() : k); };
+  const shiftRef = useRef(shift); shiftRef.current = shift;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); shiftRef.current(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); shiftRef.current(1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   if (startD > endD) [startD, endD] = [endD, startD];
   const count = Math.min(366, Math.round((endD.getTime() - startD.getTime()) / 86400000) + 1);
   const days = Array.from({ length: count }, (_, i) => dkey(new Date(startD.getFullYear(), startD.getMonth(), startD.getDate() + i)));
@@ -819,12 +919,26 @@ function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks: Task[]
   const dn = (k: string) => new Date(k + 'T00:00').toLocaleString(undefined, { weekday: 'short' }).slice(0, range > 7 ? 1 : 3);
   const showDn = range <= 31;
   const h2 = 'text-lg font-semibold text-white';
+  const yest = dkey(new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() - 1));
+  const short = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const rangeName = span === 1 ? (anchor === today() ? 'Today' : anchor === yest ? 'Yesterday' : anc.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }))
+    : `${short(startD)} – ${short(endD)}${anchor === today() ? ' (to today)' : ''}`;
+  const nb = 'rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white! hover:border-white/25 disabled:opacity-30 disabled:pointer-events-none';
   return (
     <div>
       <div className="flex gap-1.5 mb-3 flex-wrap items-center">
-        {([['today', 'Today'], [7, '7 days'], [14, '14 days'], [30, '30 days'], ['custom', 'Custom']] as const).map(([v, l]) => <button key={v} onClick={() => setMode(v)} aria-pressed={mode === v}
+        {([['today', 'Day'], [7, '7 days'], [14, '14 days'], [30, '30 days'], ['custom', 'Custom']] as const).map(([v, l]) => <button key={v} onClick={() => { setMode(v); setAnchor(today()); }} aria-pressed={mode === v}
           className={`rounded-full border px-3 py-1 text-[13px] ${mode === v ? 'border-cyan-300 bg-cyan-300/15 text-white! font-semibold' : 'border-white/10 text-zinc-300!'}`}>{l}</button>)}
       </div>
+      {span > 0 && (
+        <div className="flex items-center gap-2 mb-4">
+          <button className={nb} onClick={() => shift(-1)} aria-label={span === 1 ? 'Previous day' : 'Previous period'}><ChevronLeft size={16} /></button>
+          <div className="min-w-[180px] text-center text-white font-semibold">{rangeName}</div>
+          <button className={nb} onClick={() => shift(1)} disabled={anchor >= today()} aria-label={span === 1 ? 'Next day' : 'Next period'}><ChevronRight size={16} /></button>
+          {anchor !== today() && <button onClick={() => setAnchor(today())} className="rounded-lg border border-white/10 px-2.5 py-1 text-[13px] text-zinc-300! hover:text-white!">Today</button>}
+          <span className="hidden lg:inline ml-auto text-[11px] text-zinc-600">← → to step</span>
+        </div>
+      )}
       {mode === 'custom' && (
         <div className="flex gap-2 items-center flex-wrap mb-3 text-[13px] text-zinc-400">
           <input className={`${field} !w-auto`} type="date" aria-label="From date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} />
@@ -861,12 +975,12 @@ function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks: Task[]
         {days.map(k => {
           const p = per[k], t = p.work + p.learn + p.life;
           return (
-            <div key={k} className="flex-1 min-w-0 h-full flex flex-col justify-end gap-1" title={`${k}: ${fmtDur(t)}`}>
+            <button key={k} onClick={() => { setAnchor(k); setMode('today'); }} className="flex-1 min-w-0 h-full flex flex-col justify-end gap-1 hover:opacity-80" title={`${k}: ${fmtDur(t)}. Click to see this day`}>
               <div className="flex flex-col-reverse rounded-[5px] overflow-hidden bg-white/10" style={{ height: `${t / max * 100}%` }}>
                 {CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ height: `${p[c] / Math.max(1, t) * 100}%` }} />)}
               </div>
               <div className="text-[11px] text-zinc-500 text-center">{showDn ? dn(k) : ''}</div>
-            </div>
+            </button>
           );
         })}
       </div>
