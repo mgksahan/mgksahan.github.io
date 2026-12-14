@@ -20,7 +20,7 @@ export interface Card { id: string; text: string; lane: string; pos: number; cat
 export interface Lane { id: string; name: string }
 export const DEFAULT_LANES: Lane[] = [{ id: 'ideas', name: 'Ideas' }, { id: 'next', name: 'Next up' }, { id: 'doing', name: 'Doing' }, { id: 'done', name: 'Done' }];
 export interface Entry { id: string; start: number; end: number; cat: Cat; taskId?: string | null; note: string; updatedAt: number }
-export interface Segment { acc: number; since: number | null; cat: Cat; taskId: string | null; note: string }
+export interface Segment { acc: number; since: number | null; cat: Cat; taskId: string | null; note: string; pausedAt?: number }   // pausedAt: when it was paused, so a stop days later saves the time where it happened
 export interface TimerDoc {
   timer: Segment | null;
   block: { acc: number; since: number | null };   // continuous run time in the current focus block
