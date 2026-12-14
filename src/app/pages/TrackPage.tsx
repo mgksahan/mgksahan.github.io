@@ -230,8 +230,11 @@ export function Tracker() {
   // ---- timer actions ----
   const commitSeg = (sg: Segment | null) => {
     if (!sg) return;
-    const ms = elapsed(sg, Date.now());
-    if (ms >= MIN_ENTRY_MS) { const end = Date.now(); saveEntry({ id: uid(), start: end - ms, end, cat: sg.cat, taskId: sg.taskId || null, note: labelOf(sg.taskId, sg.note) }); }
+    // A paused stretch ends when it was paused, not when Stop is pressed (days later it would land on the wrong day).
+    // Older pauses (and the phone's) have no pausedAt: the timer doc was last written then, so use that.
+    const end = sg.since ? Date.now() : Math.min(Date.now(), sg.pausedAt ?? (sRef.current.timer.updatedAt || Date.now()));
+    const ms = elapsed(sg, end);
+    if (ms >= MIN_ENTRY_MS) { saveEntry({ id: uid(), start: end - ms, end, cat: sg.cat, taskId: sg.taskId || null, note: labelOf(sg.taskId, sg.note) }); }
   };
   // Pivot to another activity. If the timer was running, the new activity starts running right away.
   const switchTo = (next: Sel, start = false) => {
@@ -248,9 +251,9 @@ export function Tracker() {
       const note = (noteText.trim() || labelOf(sel.taskId, '')).trim();
       saveTimer({ timer: { acc: 0, since: Date.now(), cat: sel.cat, taskId: sel.taskId, note: sel.taskId ? labelOf(sel.taskId, '') : note }, block: blockRun(timerDoc.block, true), brk: null });
     } else if (seg.since) {
-      saveTimer({ timer: { ...seg, acc: seg.acc + Date.now() - seg.since, since: null }, block: blockRun(timerDoc.block, false) });
+      saveTimer({ timer: { ...seg, acc: seg.acc + Date.now() - seg.since, since: null, pausedAt: Date.now() }, block: blockRun(timerDoc.block, false) });
     } else {
-      saveTimer({ timer: { ...seg, since: Date.now() }, block: blockRun(timerDoc.block, true), brk: null });
+      saveTimer({ timer: { ...seg, since: Date.now(), pausedAt: undefined }, block: blockRun(timerDoc.block, true), brk: null });
     }
   };
   const stop = () => {
@@ -272,7 +275,7 @@ export function Tracker() {
   };
   const takeBreak = () => {
     unlock();
-    saveTimer({ timer: seg && seg.since ? { ...seg, acc: seg.acc + Date.now() - seg.since, since: null } : seg, block: { acc: 0, since: null }, brk: { until: Date.now() + s.settings.brk * 60000 } });
+    saveTimer({ timer: seg && seg.since ? { ...seg, acc: seg.acc + Date.now() - seg.since, since: null, pausedAt: Date.now() } : seg, block: { acc: 0, since: null }, brk: { until: Date.now() + s.settings.brk * 60000 } });
     setAlert(null);
   };
   const resumeFromBreak = () => {
