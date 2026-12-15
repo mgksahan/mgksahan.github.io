@@ -7,8 +7,8 @@
     { "src": "/track_icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/track_icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "start_url": "/track/",
-  "scope": "/track/",
+  "start_url": "/app/time",
+  "scope": "/app/",
   "background_color": "#0d0e10",
   "theme_color": "#0d0e10",
   "display": "standalone"

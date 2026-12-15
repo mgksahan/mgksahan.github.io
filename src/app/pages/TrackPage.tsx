@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Play, Pause, Square, X, Check, Minimize2, Maximize2, Timer, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -11,7 +11,7 @@ import {
   saveTask, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
 } from '../lib/trackStore';
 
-// Time tracker at /track (owner only). Tasks with points, a calendar, and a running timer, all tagged
+// Time tracker at /app/time (owner only; /track redirects here). Tasks with points, a calendar, and a running timer, all tagged
 // Work / Learning / Personal. Time adds up per activity. Optional focus blocks remind you when a block ends
 // while the clock keeps counting. Data syncs through lib/trackStore.ts.
 
@@ -102,7 +102,7 @@ export function TrackPage() {
   useEffect(() => { if (isAdmin) return startSync(); }, [isAdmin]);
 
   if (isLoading) return <div className="flex-1 flex items-center justify-center text-zinc-400">Loading...</div>;
-  if (!isAdmin) return <Navigate to="/login?next=/track" replace />;
+  if (!isAdmin) return <Navigate to="/login?next=/app/time" replace />;
   return <Tracker />;
 }
 
@@ -413,7 +413,7 @@ export function Tracker() {
       <div className={`flex flex-col gap-3.5 min-w-0 w-full ${mini ? '' : 'lg:w-[360px]'}`}>
         <div className={`${card} flex flex-col gap-3`}>
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}><Timer size={18} className="text-cyan-300" aria-hidden />Time Tracker</h1>
+            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<Timer size={18} className="text-cyan-300" aria-hidden />Time Tracker</h1>
             <div className="flex items-center gap-2">
               <SyncPill sync={sync} />
               {installEvt && (

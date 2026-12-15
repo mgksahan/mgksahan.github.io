@@ -26,7 +26,7 @@ export function RootLayout() {
     const isGym = location.pathname.startsWith('/gym');
     const isFitness = location.pathname.startsWith('/fitness');
     const isDiary = location.pathname.startsWith('/diary');
-    const isTrackPage = location.pathname.startsWith('/track');
+    const isTrackPage = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/track');
     let manifest = document.querySelector("link[rel='manifest']") as HTMLLinkElement | null;
 
     const setDefaultFavicons = () => {
@@ -116,7 +116,7 @@ export function RootLayout() {
           .then((reg) => console.log('Fitness PWA SW registered:', reg.scope))
           .catch((err) => console.error('Fitness PWA SW registration failed:', err));
       } else if (isTrackPage) {
-        navigator.serviceWorker.register('/sw.js', { scope: '/track/' })
+        navigator.serviceWorker.register('/sw.js', { scope: '/app/' })
           .then((reg) => console.log('Track PWA SW registered:', reg.scope))
           .catch((err) => console.error('Track PWA SW registration failed:', err));
       } else if (isDiary) {
@@ -129,7 +129,8 @@ export function RootLayout() {
 
   const isHome = location.pathname === '/';
   const isGym = location.pathname.startsWith('/gym');
-  const isTrack = location.pathname.startsWith('/track');
+  const isTrack = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/track');
+  const isApp = location.pathname === '/app' || location.pathname.startsWith('/app/');
   useEffect(() => {
     document.documentElement.classList.toggle('track-route', isTrack);
     return () => document.documentElement.classList.remove('track-route');
@@ -154,7 +155,7 @@ export function RootLayout() {
     );
   }
 
-  if (isGym || isStandalone) {
+  if (isGym || isApp || isStandalone) {
     return (
       <div className="min-h-screen bg-background text-foreground flex flex-col">
         <main className="flex-1 flex flex-col">
