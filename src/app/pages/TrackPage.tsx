@@ -813,8 +813,66 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
             <button onClick={() => removeEntry(e.id)} aria-label="Delete entry" className="text-zinc-600! hover:text-red-400! p-0.5 opacity-60 group-hover:opacity-100"><X size={13} /></button>
           </div>
         )) : <div className="text-zinc-500 text-sm py-1.5">No time tracked.</div>}
+        <AddTime key={selDay} day={selDay} tasks={tasks} dayEntries={dayEntries} />
       </div>
     </div>
+  );
+}
+
+// Add time you forgot to track: start and end on the selected day (an end before the start runs past midnight),
+// on a task or a typed label. Saved like any timer stretch, so Stats and the task totals include it.
+function AddTime({ day, tasks, dayEntries }: { day: string; tasks: Task[]; dayEntries: Entry[] }) {
+  const [open, setOpen] = useState(false);
+  const last = dayEntries.at(-1);
+  const hm = (v: number) => { const d = new Date(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const [from, setFrom] = useState(() => (last ? hm(last.end) : '09:00'));
+  const [to, setTo] = useState('');
+  const [taskId, setTaskId] = useState('');
+  const [note, setNote] = useState('');
+  const [cat, setCat] = useState<Cat>('work');
+  const [y, m, d] = day.split('-').map(Number);
+  const at = (t: string) => { const [h, mi] = t.split(':').map(Number); return new Date(y, m - 1, d, h, mi).getTime(); };
+  const start = from ? at(from) : NaN;
+  let end = to ? at(to) : NaN;
+  if (end <= start) end += 86400000;                       // e.g. 23:30 -> 00:15 ends the next day
+  const ms = end - start;
+  const task = tasks.find(t => t.id === taskId);
+  const overlap = Number.isFinite(ms) && dayEntries.some(e => e.start < end && e.end > start);
+  const ok = Number.isFinite(ms) && ms >= 60000 && ms <= 16 * 3600000 && (!!task || !!note.trim());
+  const dueHere = tasks.filter(t => t.due === day);
+  const openOther = tasks.filter(t => !t.done && t.due !== day);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    saveEntry({ id: uid(), start, end, cat: task ? task.cat : cat, taskId: task ? task.id : null, note: task ? task.title : note.trim().slice(0, 120) });
+    setFrom(to); setTo(''); setNote('');
+  };
+  if (!open) return <button onClick={() => setOpen(true)} className="mt-2 inline-flex items-center gap-1 text-[13px] text-cyan-300! hover:text-cyan-200!">+ Add time you forgot to track</button>;
+  const tf = `${field} !w-auto !py-1.5 font-mono`;
+  return (
+    <form onSubmit={save} className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3 flex flex-col gap-2">
+      <div className="flex items-center gap-2 flex-wrap text-[13px] text-zinc-400">
+        <input type="time" aria-label="Start" className={tf} value={from} onChange={e => setFrom(e.target.value)} required />
+        <span>to</span>
+        <input type="time" aria-label="End" className={tf} value={to} onChange={e => setTo(e.target.value)} required autoFocus />
+        <span className="ml-auto font-mono text-zinc-300">{Number.isFinite(ms) && ms > 0 ? fmtDur(ms) : ''}</span>
+      </div>
+      <select className={`${field} !py-1.5`} aria-label="Activity" value={taskId} onChange={e => setTaskId(e.target.value)}>
+        <option value="">Typed label…</option>
+        {dueHere.length > 0 && <optgroup label="Due this day">{dueHere.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>}
+        {openOther.length > 0 && <optgroup label="Open tasks">{openOther.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>}
+      </select>
+      {!task && <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/10 p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
+        <input className={`${field} !py-1.5`} placeholder="What was it? e.g. Cooking" value={note} onChange={e => setNote(e.target.value)} />
+      </div>}
+      {overlap && <div className="text-[12px] text-amber-300/90">Overlaps time already on this day.</div>}
+      {Number.isFinite(ms) && ms > 16 * 3600000 && <div className="text-[12px] text-amber-300/90">Longer than 16 hours: check the times.</div>}
+      <div className="flex gap-2 justify-end">
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/10 px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white!">Close</button>
+        <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>Add time</button>
+      </div>
+    </form>
   );
 }
 
