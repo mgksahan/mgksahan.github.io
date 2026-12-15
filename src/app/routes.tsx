@@ -10,6 +10,7 @@ import { GymPage } from "./pages/GymPage";
 import { GymPlanPage } from "./pages/GymPlanPage";
 import { TrackPage } from "./pages/TrackPage";
 import { HubPage } from "./pages/HubPage";
+import { FoodApp } from "./pages/food/FoodApp";
 
 // Old /track URLs (bookmarks, installed app) move to /app/time, keeping any query and hash.
 function TrackRedirect() {
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: "gym/tracker", Component: GymPage },
       { path: "app", Component: HubPage },
       { path: "app/time", Component: TrackPage },
+      { path: "app/food", Component: FoodApp },
       { path: "track/*", Component: TrackRedirect },
       { path: "diary", Component: DiaryPage },
       { path: "diary/write", Component: WritePage },
