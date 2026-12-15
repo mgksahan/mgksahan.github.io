@@ -1,0 +1,90 @@
+import { useMemo, useState } from 'react';
+import { FoodEntry } from '../../lib/trackStore';
+import { Targets, Weigh, addDays, dailyTotals, todayKey } from '../../lib/food';
+import { card, fmtN, fmtDay, h2Style } from './ui';
+
+// Three single-series charts (one y-scale each): kcal bars vs target, protein line vs target, body weight.
+// Tap or hover a day to read its values.
+
+export function TrendsView({ entries, weights, targets }: { entries: FoodEntry[]; weights: Weigh[]; targets: Targets }) {
+  const [range, setRange] = useState<7 | 30>(7);
+  const today = todayKey();
+  const days = useMemo(() => Array.from({ length: range }, (_, i) => addDays(today, i - range + 1)), [range, today]);
+  const totals = useMemo(() => dailyTotals(entries), [entries]);
+  const wBy = useMemo(() => Object.fromEntries(weights.map(w => [w.date, w.kg])), [weights]);
+  const kcal = days.map(d => totals[d]?.kcal ?? null);
+  const prot = days.map(d => totals[d]?.protein ?? null);
+  const wt = days.map(d => wBy[d] ?? null);
+  const logged = kcal.filter((v): v is number => v !== null);
+  const avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <div className="inline-flex border border-white/10 rounded-lg p-0.5 gap-0.5">
+          {([7, 30] as const).map(r => (
+            <button key={r} onClick={() => setRange(r)} className={`whitespace-nowrap rounded-md px-3 py-1 text-[12px] font-semibold ${range === r ? 'bg-cyan-300 text-black!' : 'text-zinc-400!'}`}>{r} days</button>
+          ))}
+        </div>
+        <span className="ml-auto text-[12px] text-zinc-400 tabular-nums">{avg !== null ? `avg ${fmtN(avg)} kcal over ${logged.length} logged day${logged.length === 1 ? '' : 's'}` : 'nothing logged yet'}</span>
+      </div>
+      <Chart title="Calories" unit="kcal" days={days} vals={kcal} target={targets.kcal} kind="bar" color="#67e8f9" />
+      <Chart title="Protein" unit="g" days={days} vals={prot} target={targets.protein} kind="line" color="#67e8f9" />
+      <Chart title="Body weight" unit="kg" days={days} vals={wt} target={null} kind="line" color="#a5b4fc" decimals={1} empty="No weigh-ins in this range" />
+    </div>
+  );
+}
+
+interface ChartProps { title: string; unit: string; days: string[]; vals: (number | null)[]; target: number | null; kind: 'bar' | 'line'; color: string; decimals?: number; empty?: string }
+
+function Chart({ title, unit, days, vals, target, kind, color, decimals = 0, empty = 'Nothing logged in this range' }: ChartProps) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 320, H = 120, padL = 34, padR = 6, padT = 8, padB = 18;
+  const nums = vals.filter((v): v is number => v !== null);
+  const fmt = (v: number) => (decimals ? v.toFixed(decimals) : fmtN(v));
+  let lo = 0, hi = Math.max(1, ...nums, target ?? 0) * 1.08;
+  if (kind === 'line' && !target && nums.length) {      // weight: zoom to the data
+    const mn = Math.min(...nums), mx = Math.max(...nums), pad = Math.max(0.5, (mx - mn) * 0.2);
+    lo = mn - pad; hi = mx + pad;
+  }
+  const n = days.length, step = (W - padL - padR) / n;
+  const x = (i: number) => padL + step * i + step / 2;
+  const y = (v: number) => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo || 1));
+  const bw = Math.max(2, Math.min(18, step - 2));
+  const pts = vals.map((v, i) => (v === null ? null : [x(i), y(v)] as const)).filter(Boolean) as (readonly [number, number])[];
+  const ticks = [lo, (lo + hi) / 2, hi];
+  const sel = hover ?? lastIdx(vals);
+  const tickEvery = n > 10 ? 7 : 1;
+
+  return (
+    <div className={card}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-1">
+        <h2 className="text-sm font-semibold text-white" style={h2Style}>{title}</h2>
+        <span className="text-[12px] text-zinc-400 tabular-nums">
+          {sel !== null ? <>{fmtDay(days[sel])}: <span className="text-zinc-100">{vals[sel] !== null ? `${fmt(vals[sel]!)} ${unit}` : '–'}</span></> : ''}
+          {target ? <> · target {fmtN(target)}</> : null}
+        </span>
+      </div>
+      {!nums.length ? <div className="py-8 text-center text-[13px] text-zinc-500">{empty}</div> : (
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none" role="img" aria-label={`${title} per day`} onMouseLeave={() => setHover(null)}>
+          {ticks.map((t, i) => <g key={i}>
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.06)" />
+            <text x={padL - 4} y={y(t) + 3} textAnchor="end" fontSize="8" fill="#71717a">{decimals ? t.toFixed(1) : fmtN(t)}</text>
+          </g>)}
+          {kind === 'bar' && vals.map((v, i) => v !== null && (
+            <rect key={i} x={x(i) - bw / 2} y={y(v)} width={bw} height={Math.max(0, y(lo) - y(v))} rx={Math.min(3, bw / 2)}
+              fill={target && v > target ? '#fbbf24' : color} opacity={sel === i ? 1 : 0.75} />
+          ))}
+          {kind === 'line' && pts.length > 1 && <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />}
+          {kind === 'line' && pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3" fill={color} stroke="#141518" strokeWidth="1.5" />)}
+          {target ? <line x1={padL} x2={W - padR} y1={y(target)} y2={y(target)} stroke="#e4e4e7" strokeOpacity="0.55" strokeDasharray="4 3" /> : null}
+          {sel !== null && <line x1={x(sel)} x2={x(sel)} y1={padT} y2={H - padB} stroke="rgba(255,255,255,0.18)" />}
+          {days.map((d, i) => (n - 1 - i) % tickEvery === 0 && <text key={d} x={x(i)} y={H - 5} textAnchor="middle" fontSize="8" fill="#71717a">{n > 10 ? d.slice(8) : ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d + 'T00:00').getDay()]}</text>)}
+          {days.map((d, i) => <rect key={'h' + d} x={padL + step * i} y={0} width={step} height={H} fill="transparent" onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />)}
+        </svg>
+      )}
+    </div>
+  );
+}
+
+const lastIdx = (vals: (number | null)[]) => { for (let i = vals.length - 1; i >= 0; i--) if (vals[i] !== null) return i; return null; };
