@@ -9,7 +9,7 @@ import { TodayView } from './FoodToday';
 import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
 
-// Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food" and "foodgoal"),
+// Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food", "foodgoal" and read-only "burn"),
 // body weight comes from Renpho via the fitness API. See docs/food-app.md.
 
 const W_KEY = 'food_weights_v1';   // last Renpho weigh-ins, so targets work offline
@@ -39,12 +39,12 @@ type Tab = 'today' | 'trends' | 'goal';
 export function FoodApp() {
   const isAdmin = useIsAdmin();
   useEffect(() => { if (isAdmin) return startSync(); }, [isAdmin]);
-  const { entries, goal } = useFood();
+  const { entries, goal, burn } = useFood();
   const weights = useWeights();
   const [tab, setTab] = useState<Tab>('today');
   const [day, setDay] = useState(todayKey());
   const list = useMemo(() => Object.values(entries), [entries]);
-  const targets = useMemo(() => computeTargets(list, weights, goal), [list, weights, goal]);
+  const targets = useMemo(() => computeTargets(list, weights, goal, todayKey(), burn), [list, weights, goal, burn]);
 
   return (
     <div className="w-full max-w-[560px] mx-auto flex flex-col gap-3 pb-10 text-zinc-200">
@@ -60,7 +60,7 @@ export function FoodApp() {
             className={`relative flex-1 px-3 py-2.5 text-sm font-semibold -mb-px border-b-2 transition-colors ${tab === k ? 'text-white! border-cyan-300' : 'border-transparent text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'today' && <TodayView day={day} setDay={setDay} entries={list} targets={targets} />}
+      {tab === 'today' && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} />}
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
     </div>

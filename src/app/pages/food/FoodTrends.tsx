@@ -28,7 +28,7 @@ export function TrendsView({ entries, weights, targets }: { entries: FoodEntry[]
         </div>
         <span className="ml-auto text-[12px] text-zinc-400 tabular-nums">{avg !== null ? `avg ${fmtN(avg)} kcal over ${logged.length} logged day${logged.length === 1 ? '' : 's'}` : 'nothing logged yet'}</span>
       </div>
-      <Chart title="Calories" unit="kcal" days={days} vals={kcal} target={targets.kcal} kind="bar" color="#67e8f9" />
+      <Chart title="Calories" unit="kcal" days={days} vals={kcal} target={targets.baseKcal} kind="bar" color="#67e8f9" />
       <Chart title="Protein" unit="g" days={days} vals={prot} target={targets.protein} kind="line" color="#67e8f9" />
       <Chart title="Body weight" unit="kg" days={days} vals={wt} target={null} kind="line" color="#a5b4fc" decimals={1} empty="No weigh-ins in this range" />
     </div>

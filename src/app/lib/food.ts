@@ -1,18 +1,27 @@
 // Food app targets math. Pure functions (no React, no store), kept identical to the backend's copy.
 // See docs/food-app.md for the rules.
-import type { FoodEntry, FoodGoal, Meal } from './trackStore';
+import type { Burn, FoodEntry, FoodGoal, Meal } from './trackStore';
 
 export const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
 export const KCAL_PER_KG = 7700;
 export const DEFAULT_ACTIVITY = 1.45;
 export const DEFAULT_PROTEIN_PER_KG = 1.8;
+/** Share of tracked exercise calories added to the target (trackers overestimate burn by 20-50%). */
+export const EXERCISE_FACTOR = 0.6;
 
 export interface Weigh { date: string; kg: number }
 export interface Totals { kcal: number; protein: number; carbs: number; fat: number; fibre: number }
-export type Method = 'adaptive' | 'mifflin' | 'weight33';
+export type Method = 'adaptive' | 'mifflin' | 'weight33' | 'mifflin12' | 'weight27';
 export interface Targets {
-  maintenance: number | null; method: Method | null; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null;
+  maintenance: number | null;     // base maintenance (excludes exercise when burn data exists)
+  method: Method | null;
+  baseKcal: number | null;        // kcalOverride ?? maintenance + rate (no exercise)
+  kcal: number | null;            // today's target = baseKcal + exercise today
+  exercise: number;               // kcal added today (EXERCISE_FACTOR x active)
+  hasBurn: boolean;               // burn data in the last 28 days: base excludes exercise
+  bmr: number | null;             // used to turn totalKcal into active kcal
+  protein: number | null; carbs: number | null; fat: number | null;
   weight: number | null;          // latest weigh-in (or the goal's start weight)
   slopeKgPerWeek: number | null;  // trend over the last 28 days (adaptive only)
   loggedDays: number; weighIns: number;
@@ -57,6 +66,37 @@ export function mifflin(kg: number, heightCm: number, age: number, sex: 'm' | 'f
   return 10 * kg + 6.25 * heightCm - 5 * age + (sex === 'm' ? 5 : -161);
 }
 
+/** BMR: Mifflin-St Jeor when height, age and sex are set, else weight x 22. */
+export function bmrFor(weight: number | null, goal: FoodGoal | null): number | null {
+  if (!weight) return null;
+  return goal?.heightCm && goal?.age && goal?.sex ? mifflin(weight, goal.heightCm, goal.age, goal.sex) : weight * 22;
+}
+
+/** Share of the day gone: 1 for past days, now/24h for today, 0 for future days. */
+export function dayFraction(day: string, today: string, now = new Date()): number {
+  if (day < today) return 1;
+  if (day > today) return 0;
+  return (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400;
+}
+
+/** Active (exercise) kcal for a day: activeKcal, else totalKcal minus the BMR share of the day so far, else 0. */
+export function activeFor(b: Burn | undefined, bmr: number | null, frac: number): number {
+  if (!b) return 0;
+  if (b.activeKcal != null) return Math.max(0, b.activeKcal);
+  if (b.totalKcal != null) return Math.max(0, b.totalKcal - (bmr ?? 0) * frac);
+  return 0;
+}
+
+/** kcal added to a day's target for exercise. */
+export const exerciseKcal = (b: Burn | undefined, bmr: number | null, frac: number) => Math.round(EXERCISE_FACTOR * activeFor(b, bmr, frac));
+
+/** Fat = 25% of kcal, carbs = the rest after protein. */
+export function macroSplit(kcal: number | null, protein: number | null) {
+  const fat = kcal ? Math.round(kcal * 0.25 / 9) : null;
+  const carbs = kcal && protein !== null && fat !== null ? Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) : null;
+  return { fat, carbs };
+}
+
 /**
  * Daily targets.
  * maintenance: adaptive when the 28 days before today have >= 10 days with food logged and >= 2 weigh-ins
@@ -64,8 +104,12 @@ export function mifflin(kg: number, heightCm: number, age: number, sex: 'm' | 'f
  *   are set; else latest weight x 33. Today is left out of the window because it is not finished yet.
  * kcal = kcalOverride ?? round(maintenance + ratePerWeek x 7700 / 7). protein = proteinPerKg x latest weight.
  * fat = 25% of kcal, carbs = the rest.
+ * Exercise (burn kind, from Health Connect): when any burn exists in the last 28 days the base excludes exercise:
+ *   adaptive also subtracts avg(EXERCISE_FACTOR x active) over the logged days; formula = Mifflin x 1.2, else weight x 27.
+ *   Today's kcal = base + round(EXERCISE_FACTOR x active today). kcalOverride replaces only the base part.
  */
-export function computeTargets(entries: FoodEntry[], weights: Weigh[], goal: FoodGoal | null, today = todayKey()): Targets {
+export function computeTargets(entries: FoodEntry[], weights: Weigh[], goal: FoodGoal | null, today = todayKey(),
+  burn: Record<string, Burn> = {}, now = new Date()): Targets {
   const from = addDays(today, -28);
   const inWin = (d: string) => d >= from && d < today;
   const days = dailyTotals(entries.filter(e => inWin(e.date)));
@@ -73,23 +117,31 @@ export function computeTargets(entries: FoodEntry[], weights: Weigh[], goal: Foo
   const recentW = weights.filter(w => w.date >= from && w.date <= today);
   const weight = latestWeight(weights) ?? goal?.startWeight ?? null;
 
+  const bmr = bmrFor(weight, goal);
+  const hasBurn = Object.values(burn).some(b => b.date >= from && b.date <= today);
+
   let maintenance: number | null = null, method: Method | null = null, slope: number | null = null;
   const s = slopeKgPerDay(recentW);
   if (logged.length >= 10 && recentW.length >= 2 && s !== null) {
     const avg = logged.reduce((a, t) => a + t.kcal, 0) / logged.length;
-    maintenance = avg - s * KCAL_PER_KG; method = 'adaptive'; slope = s * 7;
+    const ex = hasBurn ? Object.keys(days).reduce((a, d) => a + EXERCISE_FACTOR * activeFor(burn[d], bmr, 1), 0) / logged.length : 0;
+    maintenance = avg - s * KCAL_PER_KG - ex; method = 'adaptive'; slope = s * 7;
   } else if (weight && goal?.heightCm && goal?.age && goal?.sex) {
-    maintenance = mifflin(weight, goal.heightCm, goal.age, goal.sex) * (goal.activity || DEFAULT_ACTIVITY); method = 'mifflin';
+    const m = mifflin(weight, goal.heightCm, goal.age, goal.sex);
+    if (hasBurn) { maintenance = m * 1.2; method = 'mifflin12'; }
+    else { maintenance = m * (goal.activity || DEFAULT_ACTIVITY); method = 'mifflin'; }
   } else if (weight) {
-    maintenance = weight * 33; method = 'weight33';
+    if (hasBurn) { maintenance = weight * 27; method = 'weight27'; }
+    else { maintenance = weight * 33; method = 'weight33'; }
   }
   if (maintenance !== null) maintenance = Math.round(maintenance);
 
   const rate = goal?.ratePerWeek ?? 0;
-  const kcal = goal?.kcalOverride ?? (maintenance !== null ? Math.round(maintenance + rate * KCAL_PER_KG / 7) : null);
+  const baseKcal = goal?.kcalOverride ?? (maintenance !== null ? Math.round(maintenance + rate * KCAL_PER_KG / 7) : null);
+  const exercise = exerciseKcal(burn[today], bmr, dayFraction(today, today, now));
+  const kcal = baseKcal !== null ? baseKcal + exercise : null;
   const protein = weight ? Math.round((goal?.proteinPerKg || DEFAULT_PROTEIN_PER_KG) * weight) : null;
-  const fat = kcal ? Math.round(kcal * 0.25 / 9) : null;
-  const carbs = kcal && protein !== null && fat !== null ? Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) : null;
+  const { fat, carbs } = macroSplit(kcal, protein);
 
   let projected: string | null = null;
   if (goal && weight && rate) {
@@ -97,13 +149,15 @@ export function computeTargets(entries: FoodEntry[], weights: Weigh[], goal: Foo
     if (Math.abs(togo) < 0.05) projected = today;
     else if (Math.sign(togo) === Math.sign(rate)) projected = addDays(today, Math.ceil(togo / rate * 7));
   }
-  return { maintenance, method, kcal, protein, carbs, fat, weight, slopeKgPerWeek: slope, loggedDays: logged.length, weighIns: recentW.length, projected };
+  return { maintenance, method, baseKcal, kcal, exercise, hasBurn, bmr: bmr !== null ? Math.round(bmr) : null, protein, carbs, fat, weight, slopeKgPerWeek: slope, loggedDays: logged.length, weighIns: recentW.length, projected };
 }
 
 export const METHOD_LABEL: Record<Method, string> = {
   adaptive: 'Adaptive (your intake vs weight trend)',
   mifflin: 'Mifflin-St Jeor × activity',
   weight33: 'Body weight × 33',
+  mifflin12: 'Mifflin-St Jeor × 1.2 (sedentary; exercise added daily)',
+  weight27: 'Body weight × 27 (exercise added daily)',
 };
 
 /** Renpho rows from apiService.fetchFitnessHistory('Body Weight'): { workout_date, one_rep_max_lbs } -> kg, one per day (last wins). */

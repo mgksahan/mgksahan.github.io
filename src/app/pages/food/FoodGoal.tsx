@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FoodGoal, saveFoodGoal } from '../../lib/trackStore';
-import { METHOD_LABEL, Targets, Weigh, DEFAULT_ACTIVITY, DEFAULT_PROTEIN_PER_KG, todayKey } from '../../lib/food';
+import { METHOD_LABEL, Targets, Weigh, DEFAULT_ACTIVITY, DEFAULT_PROTEIN_PER_KG, EXERCISE_FACTOR, todayKey } from '../../lib/food';
 import { card, field, btnPrimary, label, fmtN, fmtDay, h2Style } from './ui';
 
 type Form = Record<'targetWeight' | 'ratePerWeek' | 'startDate' | 'startWeight' | 'heightCm' | 'age' | 'sex' | 'activity' | 'proteinPerKg' | 'kcalOverride', string>;
@@ -42,15 +42,16 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
           ? <p className="text-[13px] text-zinc-400" style={h2Style}>No body weight yet. Add a start weight below (or weigh in on the Renpho scale).</p>
           : <>
             <div className="grid grid-cols-2 gap-2">
-              <Stat k="Daily calories" v={`${fmtN(targets.kcal)} kcal`} />
+              <Stat k={targets.exercise ? 'Today (base + exercise)' : 'Daily calories'} v={targets.exercise ? `${fmtN(targets.baseKcal!)} + ${fmtN(targets.exercise)}` : `${fmtN(targets.kcal)} kcal`} />
               <Stat k="Protein" v={targets.protein !== null ? `${targets.protein} g` : '–'} />
               <Stat k="Maintenance" v={targets.maintenance !== null ? `${fmtN(targets.maintenance)} kcal` : '–'} />
               <Stat k="Reach target" v={targets.projected ? fmtDay(targets.projected) : goal && targets.weight && goal.ratePerWeek ? 'Wrong way' : '–'} />
             </div>
             <div className="text-[12px] text-zinc-400 leading-relaxed">
               Method: <span className="text-zinc-200">{targets.method ? METHOD_LABEL[targets.method] : '–'}</span>
-              {goal?.kcalOverride !== undefined && <> · calories set by hand</>}
+              {goal?.kcalOverride !== undefined && <> · base calories set by hand</>}
               <br />
+              {targets.hasBurn && <>Base excludes exercise: Fitbit active calories (via Health Connect) are added each day at {Math.round(EXERCISE_FACTOR * 100)}%{targets.method === 'mifflin12' || targets.method === 'weight27' ? ', so your activity setting is ignored' : ''}.<br /></>}
               {targets.method === 'adaptive'
                 ? <>From {targets.loggedDays} logged days and {targets.weighIns} weigh-ins (trend {targets.slopeKgPerWeek! >= 0 ? '+' : ''}{targets.slopeKgPerWeek!.toFixed(2)} kg/week).</>
                 : <>Adaptive kicks in after 10 logged days and 2 weigh-ins in 28 days (now {targets.loggedDays} and {targets.weighIns}).</>}

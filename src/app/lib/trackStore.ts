@@ -44,8 +44,13 @@ export interface FoodGoal {
   targetWeight: number; ratePerWeek: number; startDate: string; startWeight?: number; heightCm?: number; age?: number;
   sex?: 'm' | 'f'; activity?: number; proteinPerKg?: number; kcalOverride?: number; updatedAt: number;
 }
+// Exercise burn for one day, written by Sahan's Android app from Health Connect (Fitbit). id = date. Read-only on the web.
+export interface Burn {
+  date: string; activeKcal?: number; totalKcal?: number; steps?: number; source: 'health-connect'; syncedAt: number; updatedAt: number;
+}
 export interface TrackState {
   food: Record<string, FoodEntry>;
+  burn: Record<string, Burn>;
   foodGoal: FoodGoal | null;
   tasks: Record<string, Task>;
   outings: Record<string, Outing>;
@@ -54,14 +59,14 @@ export interface TrackState {
   timer: TimerDoc;
   settings: SettingsDoc;
 }
-type Kind = 'task' | 'card' | 'entry' | 'timer' | 'settings' | 'outing' | 'food' | 'foodgoal';
+type Kind = 'task' | 'card' | 'entry' | 'timer' | 'settings' | 'outing' | 'food' | 'foodgoal' | 'burn';
 interface Pending { kind: Kind; id: string; op: 'put' | 'delete'; data?: unknown; updatedAt: number }
 export interface SyncStatus { pending: number; syncing: boolean; error: string | null; lastSync: number | null }
 
 const KEY = 'track_state_v1';
 
 const emptyState = (): TrackState => ({
-  tasks: {}, cards: {}, entries: {}, outings: {}, food: {}, foodGoal: null,
+  tasks: {}, cards: {}, entries: {}, outings: {}, food: {}, burn: {}, foodGoal: null,
   timer: { timer: null, block: { acc: 0, since: null }, brk: null, updatedAt: 0 },
   settings: { focus: 25, brk: 5, days: {}, updatedAt: 0 },
 });
@@ -535,13 +540,13 @@ export function saveFoodGoal(g: Omit<FoodGoal, 'updatedAt'>) {
   delete dead[sk('foodgoal', 'current')];
   enqueue({ kind: 'foodgoal', id: 'current', op: 'put', data: doc, updatedAt: doc.updatedAt });
 }
-const foodSnap = { state: null as TrackState | null, view: { entries: {} as Record<string, FoodEntry>, goal: null as FoodGoal | null } };
+const foodSnap = { state: null as TrackState | null, view: { entries: {} as Record<string, FoodEntry>, goal: null as FoodGoal | null, burn: {} as Record<string, Burn> } };
 const currentFood = () => {
-  if (foodSnap.state?.food !== state.food || foodSnap.state?.foodGoal !== state.foodGoal) foodSnap.view = { entries: state.food, goal: state.foodGoal };
+  if (foodSnap.state?.food !== state.food || foodSnap.state?.foodGoal !== state.foodGoal || foodSnap.state?.burn !== state.burn) foodSnap.view = { entries: state.food, goal: state.foodGoal, burn: state.burn };
   foodSnap.state = state;
   return foodSnap.view;
 };
-/** Food entries (by id) and the goal; re-renders only when food data changes. */
+/** Food entries (by id), the goal and exercise burn (by date); re-renders only when food data changes. */
 export const useFood = () => useSyncExternalStore(subscribe, currentFood);
 
 // --- sync ---
@@ -554,6 +559,7 @@ function localStamp(kind: Kind, id: string): number | undefined {
   if (kind === 'outing') return state.outings[id]?.updatedAt;
   if (kind === 'food') return state.food[id]?.updatedAt;
   if (kind === 'foodgoal') return state.foodGoal?.updatedAt;
+  if (kind === 'burn') return state.burn[id]?.updatedAt;
   if (kind === 'timer') return state.timer.updatedAt || undefined;
   return state.settings.updatedAt || undefined;
 }
@@ -573,6 +579,7 @@ function applyRemote(items: Remote[]) {
       if (r.kind === 'outing') { const { [r.id]: _g, ...rest } = next.outings; next = { ...next, outings: rest }; }
       if (r.kind === 'food') { const { [r.id]: _g, ...rest } = next.food; next = { ...next, food: rest }; }
       if (r.kind === 'foodgoal') next = { ...next, foodGoal: null };
+      if (r.kind === 'burn') { const { [r.id]: _g, ...rest } = next.burn; next = { ...next, burn: rest }; }
     } else if (r.data) {
       delete dead[key];
       const val = { ...r.data, updatedAt: r.updatedAt };
@@ -582,6 +589,7 @@ function applyRemote(items: Remote[]) {
       if (r.kind === 'outing') next = { ...next, outings: { ...next.outings, [r.id]: { ...val, id: r.id } } };
       if (r.kind === 'food') next = { ...next, food: { ...next.food, [r.id]: { ...val, id: r.id } } };
       if (r.kind === 'foodgoal') next = { ...next, foodGoal: val };
+      if (r.kind === 'burn') next = { ...next, burn: { ...next.burn, [r.id]: { ...val, date: val.date || r.id } } };
       if (r.kind === 'timer') next = { ...next, timer: { ...emptyState().timer, ...val } };
       if (r.kind === 'settings') next = { ...next, settings: { ...emptyState().settings, ...val } };
     }

@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, Camera } from 'lucide-react';
-import { FoodEntry, Meal, saveFood, removeFood, uid } from '../../lib/trackStore';
-import { MEALS, MEAL_LABEL, Targets, addDays, sum, todayKey } from '../../lib/food';
+import { useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info } from 'lucide-react';
+import { Burn, FoodEntry, Meal, saveFood, removeFood, uid } from '../../lib/trackStore';
+import { MEALS, MEAL_LABEL, Targets, addDays, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { card, field, btnPrimary, btnGhost, label, MACRO, fmtN, fmtDay, h2Style } from './ui';
 
-interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets }
+interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn }
 
-export function TodayView({ day, setDay, entries, targets }: Props) {
+export function TodayView({ day, setDay, entries, targets, burn }: Props) {
   const today = todayKey();
   const mine = entries.filter(e => e.date === day).sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.updatedAt - b.updatedAt);
   const tot = sum(mine);
@@ -22,7 +22,7 @@ export function TodayView({ day, setDay, entries, targets }: Props) {
         <button className={nb} onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day"><ChevronRight size={16} /></button>
       </div>
 
-      <Summary tot={tot} targets={targets} />
+      <Summary tot={tot} targets={targets} burn={burn} day={day} today={today} />
 
       {mine.length === 0 && <div className="rounded-xl border border-dashed border-white/15 px-4 py-3 text-center text-[13px] text-zinc-400">Send Claude a photo or "I ate…" to log food</div>}
 
@@ -50,14 +50,26 @@ export function TodayView({ day, setDay, entries, targets }: Props) {
 
 const blank = (date: string, meal: Meal): FoodEntry => ({ id: uid(), date, meal, name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manual', updatedAt: 0 });
 
-function Summary({ tot, targets }: { tot: ReturnType<typeof sum>; targets: Targets }) {
-  const target = targets.kcal;
+const EXERCISE_INFO = "Your Fitbit's active calories arrive via Health Connect. Only 60% are added, because trackers usually overestimate burn by 20–50%. Your base target excludes exercise, so it isn't counted twice; the adaptive estimate also corrects for any tracker bias over time.";
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+interface SummaryProps { tot: ReturnType<typeof sum>; targets: Targets; burn?: Burn; day: string; today: string }
+
+function Summary({ tot, targets, burn, day, today }: SummaryProps) {
+  // The day's target = base (no exercise) + that day's exercise. For today this equals targets.kcal.
+  const active = burn ? Math.round(activeFor(burn, targets.bmr, dayFraction(day, today))) : 0;
+  const exercise = Math.round(EXERCISE_FACTOR * active);
+  const base = targets.baseKcal;
+  const target = base !== null ? base + exercise : null;
+  const split = macroSplit(target, targets.protein);
+  const macroT = { protein: targets.protein, carbs: split.carbs, fat: split.fat };
   const left = target !== null ? target - tot.kcal : null;
   const over = left !== null && left < 0;
   const frac = target ? Math.min(1, tot.kcal / target) : 0;
   const R = 52, C = 2 * Math.PI * R;
   return (
-    <div className={`${card} flex items-center gap-4`}>
+    <div className={`${card} flex flex-col gap-3`}>
+     <div className="flex items-center gap-4">
       <div className="relative shrink-0" style={{ width: 128, height: 128 }}>
         <svg width="128" height="128" viewBox="0 0 128 128" aria-hidden>
           <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
@@ -70,9 +82,9 @@ function Summary({ tot, targets }: { tot: ReturnType<typeof sum>; targets: Targe
         </div>
       </div>
       <div className="flex-1 min-w-0 flex flex-col gap-2">
-        <div className="text-[12px] text-zinc-400 tabular-nums">{fmtN(tot.kcal)} eaten{target !== null ? ` / ${fmtN(target)} target` : ' · set a goal for a target'}</div>
+        {target === null && <div className="text-[12px] text-zinc-400 tabular-nums">{fmtN(tot.kcal)} eaten · set a goal for a target</div>}
         {(['protein', 'carbs', 'fat'] as const).map(k => {
-          const t = targets[k];
+          const t = macroT[k];
           return (
             <div key={k}>
               <div className="flex justify-between text-[12px]"><span className="text-zinc-300">{MACRO[k].label}</span><span className="text-zinc-400 tabular-nums">{fmtN(tot[k])}{t ? ` / ${t}` : ''} g</span></div>
@@ -81,8 +93,42 @@ function Summary({ tot, targets }: { tot: ReturnType<typeof sum>; targets: Targe
           );
         })}
       </div>
+     </div>
+      {target !== null && <Breakdown base={base!} food={tot.kcal} exercise={burn ? exercise : null} left={left!} />}
+      {burn && <ExerciseLine burn={burn} active={active} />}
     </div>
   );
+}
+
+// MyFitnessPal style: Base − Food + Exercise = Remaining. The ⓘ next to Exercise explains the 60%.
+function Breakdown({ base, food, exercise, left }: { base: number; food: number; exercise: number | null; left: number }) {
+  const [info, setInfo] = useState(false);
+  const cell = (v: string, l: ReactNode, cls = 'text-zinc-100') => (
+    <div className="flex flex-col items-center min-w-0"><span className={`text-[15px] font-semibold tabular-nums ${cls}`}>{v}</span><span className="text-[11px] text-zinc-500 inline-flex items-center gap-0.5">{l}</span></div>
+  );
+  const op = (t: string) => <span className="text-[13px] text-zinc-500 pb-4">{t}</span>;
+  return (
+    <div className="relative border-t border-white/5 pt-3">
+      <div className="flex items-end justify-around gap-1">
+        {cell(fmtN(base), 'Base')}{op('−')}{cell(fmtN(food), 'Food')}
+        {exercise !== null && <>{op('+')}{cell(`+${fmtN(exercise)}`, <>Exercise
+          <button type="button" onClick={() => setInfo(o => !o)} title={EXERCISE_INFO} aria-label="About exercise calories" aria-expanded={info}
+            className="inline-flex p-0.5 text-zinc-500! hover:text-zinc-200!"><Info size={12} /></button></>, 'text-emerald-300')}</>}
+        {op('=')}{cell(fmtN(Math.abs(left)), left < 0 ? 'Over' : 'Remaining', left < 0 ? 'text-amber-300' : 'text-cyan-300')}
+      </div>
+      {info && (
+        <div role="note" onClick={() => setInfo(false)}
+          className="absolute left-0 right-0 top-full mt-1 z-10 rounded-lg border border-white/10 bg-[#1c1d21] px-3 py-2 text-[12px] leading-relaxed text-zinc-300 shadow-lg">
+          {EXERCISE_INFO}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExerciseLine({ burn, active }: { burn: Burn; active: number }) {
+  const bits = [`${fmtN(active)} active kcal`, burn.steps != null ? `${fmtN(burn.steps)} steps` : '', burn.syncedAt ? `synced ${hhmm(burn.syncedAt)}` : ''].filter(Boolean);
+  return <div className="text-center text-[11px] text-zinc-500 tabular-nums -mt-1">{bits.join(' · ')}</div>;
 }
 
 function EntryRow({ e, onOpen }: { e: FoodEntry; onOpen: () => void }) {
