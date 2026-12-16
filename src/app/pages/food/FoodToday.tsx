@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen } from 'lucide-react';
-import { Burn, FoodEntry, Meal, saveFood, removeFood, uid } from '../../lib/trackStore';
-import { MEALS, MEAL_LABEL, Targets, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
+import { Burn, FoodEntry, Meal, saveFood, removeFood, uid, useRecipes } from '../../lib/trackStore';
+import { MEALS, MEAL_LABEL, Targets, portionText, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
 import { Chart } from './FoodTrends';
 import { card, field, btnPrimary, btnGhost, label, MACRO, fmtN, fmtDay, h2Style } from './ui';
+import { Modal } from './Modal';
 
 interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn; weights: Weigh[]; onOpenRecipe: (id: string) => void }
 
@@ -28,7 +29,9 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
   const today = todayKey();
   const mine = entries.filter(e => e.date === day).sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.updatedAt - b.updatedAt);
   const tot = sum(mine);
-  const [editing, setEditing] = useState<string | null>(null);   // entry id, "new:<meal>" or "recipe:<meal>"
+  const [editing, setEditing] = useState<string | null>(null);   // "new:<meal>" or "recipe:<meal>" (inline)
+  const [openId, setOpenId] = useState<string | null>(null);     // existing entry being edited in the dialog
+  const openEntry = openId ? entries.find(e => e.id === openId) : undefined;
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-5">
       <DayStepper day={day} setDay={setDay} className="flex lg:hidden" />
@@ -54,9 +57,7 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
               <span className="text-[12px] text-zinc-400 tabular-nums lg:hidden">{list.length ? `${fmtN(sub.kcal)} kcal · ${fmtN(sub.protein)}g P` : ''}</span>
               {list.length > 0 && <MacroCols e={sub} cls="text-[12px] text-zinc-400" kcalCls="text-[13px] font-semibold text-zinc-100" />}
             </div>
-            {list.map(e => editing === e.id
-              ? <EntryForm key={e.id} init={e} onDone={() => setEditing(null)} onOpenRecipe={onOpenRecipe} />
-              : <EntryRow key={e.id} e={e} onOpen={() => setEditing(e.id)} onOpenRecipe={onOpenRecipe} />)}
+            {list.map(e => <EntryRow key={e.id} e={e} onOpen={() => setOpenId(e.id)} onOpenRecipe={onOpenRecipe} />)}
             {editing === 'new:' + meal
               ? <EntryForm init={blank(day, meal)} isNew onDone={() => setEditing(null)} />
               : editing === 'recipe:' + meal
@@ -69,6 +70,11 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
         );
       })}
       </div>
+      {openEntry && (
+        <Modal title={openEntry.recipeId ? 'Edit recipe portion' : 'Edit food'} onClose={() => setOpenId(null)}>
+          <EntryForm key={openEntry.id} init={openEntry} inModal onDone={() => setOpenId(null)} onOpenRecipe={id => { setOpenId(null); onOpenRecipe(id); }} />
+        </Modal>
+      )}
     </div>
   );
 }
@@ -200,8 +206,10 @@ function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen: () => voi
   );
 }
 
-function EntryForm({ init, isNew, onDone, onOpenRecipe }: { init: FoodEntry; isNew?: boolean; onDone: () => void; onOpenRecipe?: (id: string) => void }) {
+function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodEntry; isNew?: boolean; inModal?: boolean; onDone: () => void; onOpenRecipe?: (id: string) => void }) {
   const [f, setF] = useState(init);
+  const recipes = useRecipes();
+  const recipe = f.recipeId ? recipes[f.recipeId] : undefined;
   const set = <K extends keyof FoodEntry>(k: K, v: FoodEntry[K]) => setF(x => ({ ...x, [k]: v }));
   const num = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => (
     <label className="flex flex-col gap-1"><span className={label}>{k === 'kcal' ? 'kcal' : `${k} g`}</span>
@@ -216,7 +224,17 @@ function EntryForm({ init, isNew, onDone, onOpenRecipe }: { init: FoodEntry; isN
     onDone();
   };
   return (
-    <form onSubmit={e => { e.preventDefault(); save(); }} className="flex flex-col gap-2.5 px-4 py-3 border-b border-white/5 bg-white/[0.02]">
+    <form onSubmit={e => { e.preventDefault(); save(); }} className={`flex flex-col gap-2.5 px-4 py-3 ${inModal ? 'pb-4' : 'border-b border-white/5 bg-white/[0.02]'}`}>
+      {f.recipeId && inModal && (
+        <div className="flex items-center gap-3 rounded-lg border border-cyan-300/25 bg-cyan-300/[0.05] px-3 py-2">
+          <BookOpen size={16} className="text-cyan-300 shrink-0" aria-hidden />
+          <div className="flex-1 min-w-0 text-[13px]">
+            <div className="text-white truncate">{recipe?.name ?? f.name}{recipe?.date ? <span className="text-zinc-500"> · version {fmtDay(recipe.date)}</span> : null}</div>
+            <div className="text-zinc-400">Portion: {f.portion ? portionText(f.portion) : f.qty || 'unknown'}</div>
+          </div>
+          {onOpenRecipe && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="shrink-0 text-[12px] font-semibold text-cyan-300! hover:text-cyan-200!">Open recipe →</button>}
+        </div>
+      )}
       <input className={field} placeholder="What was it? e.g. Chicken rice" value={f.name} onChange={e => set('name', e.target.value)} autoFocus={isNew} />
       <div className="grid grid-cols-2 gap-2">
         <input className={field} placeholder="Amount, e.g. 1 bowl" value={f.qty ?? ''} onChange={e => set('qty', e.target.value)} />
@@ -236,8 +254,8 @@ function EntryForm({ init, isNew, onDone, onOpenRecipe }: { init: FoodEntry; isN
       </div>
       <input className={field} placeholder="Note" value={f.note ?? ''} onChange={e => set('note', e.target.value)} />
       <div className="flex gap-2 items-center">
-        {f.recipeId && onOpenRecipe && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="inline-flex items-center gap-1 text-[12px] text-cyan-300!"><BookOpen size={12} />Recipe</button>}
-        {!isNew && <button type="button" onClick={() => { removeFood(f.id); onDone(); }} className="rounded-lg border border-white/10 p-2 text-zinc-500! hover:text-red-400! hover:border-red-400/50" aria-label="Delete"><Trash2 size={14} /></button>}
+        {f.recipeId && onOpenRecipe && !inModal && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="inline-flex items-center gap-1 text-[12px] text-cyan-300!"><BookOpen size={12} />Recipe</button>}
+        {!isNew && <button type="button" onClick={() => { removeFood(f.id); onDone(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[13px] text-zinc-400! hover:text-red-400! hover:border-red-400/50" aria-label="Delete"><Trash2 size={14} />{inModal && 'Delete'}</button>}
         <button type="button" onClick={onDone} className={`${btnGhost} ml-auto`}>Cancel</button>
         <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>{isNew ? 'Add' : 'Save'}</button>
       </div>

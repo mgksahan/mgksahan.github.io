@@ -2,17 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { Play, Pause, Square, X, Check, Minimize2, Maximize2, Timer, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Play, Pause, Square, X, Check, Minimize2, Maximize2, KanbanSquare, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BoardTab } from './TrackBoard';
 import { RecurringTab } from './TrackRecurring';
+import { PtsBadge, PtsPicker } from './TrackPoints';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
-  saveTask, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
+  saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
 } from '../lib/trackStore';
 
-// Time tracker at /app/time (owner only; /track redirects here). Tasks with points, a calendar, and a running timer, all tagged
-// Work / Learning / Personal. Time adds up per activity. Optional focus blocks remind you when a block ends
+// Organizer at /app/time (alias /app/organizer; owner only; /track redirects here). Tasks with story points, a calendar, and a running
+// timer, all tagged Work / Learning / Personal. Points are earned by completing pointed tasks; time adds up per activity (not a reward). Optional focus blocks remind you when a block ends
 // while the clock keeps counting. Data syncs through lib/trackStore.ts.
 
 const CATS: Record<Cat, { label: string; dot: string; text: string; ring: string; bar: string; chipOn: string }> = {
@@ -102,7 +103,7 @@ export function TrackPage() {
   useEffect(() => { if (isAdmin) return startSync(); }, [isAdmin]);
 
   if (isLoading) return <div className="flex-1 flex items-center justify-center text-zinc-400">Loading...</div>;
-  if (!isAdmin) return <Navigate to="/login?next=/app/time" replace />;
+  if (!isAdmin) return <Navigate to={`/login?next=${encodeURIComponent(window.location.pathname)}`} replace />;
   return <Tracker />;
 }
 
@@ -113,6 +114,7 @@ const useWide = () => {
   useEffect(() => { const m = window.matchMedia(q); const f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   return w;
 };
+const LEVEL_PTS = 50;   // story points per level
 const SLIDE = { duration: 0.32, ease: [0.4, 0, 0.2, 1] as const };
 
 export function Tracker() {
@@ -205,10 +207,10 @@ export function Tracker() {
         notify({ title: 'Break over', body: 'Time to get back to it.', kind: 'break' });
       }
       const sg = doc.timer;
-      const base = sg?.since ? `${fmtHMS(elapsed(sg, at))} · Time Tracker` : 'Time Tracker';
+      const base = sg?.since ? `${fmtHMS(elapsed(sg, at))} · Organizer` : 'Organizer';
       document.title = alertRef.current && Math.floor(at / 1000) % 2 ? `⏰ ${alertRef.current.title}` : base;
     }, 1000);
-    return () => { clearInterval(id); document.title = 'Time Tracker'; };
+    return () => { clearInterval(id); document.title = 'Organizer'; };
   }, []);
   function notify(a: AlertInfo) {
     setAlert(a); beep(a.level ?? 1);
@@ -323,10 +325,12 @@ export function Tracker() {
   const recent = useMemo(() => [...new Set(entries.map(e => e.note).filter(Boolean))].slice(-30), [entries]);
 
   // ---- points ----
-  // Level points come from time tracked only: 1 point per 10 minutes. Finishing a task does not add points.
-  const points = Math.floor(entries.reduce((a, e) => a + entryMs(e), 0) / 600000);
-  const level = Math.floor(points / 100) + 1, into = points % 100;
-  const doneToday = tasks.filter(t => t.done && !t.missed && t.doneAt && dkey(new Date(t.doneAt)) === today()).length;
+  // Story points: completing a pointed task earns its points (on the day it was done). Tracked time is not a reward.
+  const points = tasks.reduce((a, t) => a + earnedPts(t), 0);
+  const level = Math.floor(points / LEVEL_PTS) + 1, into = points % LEVEL_PTS;
+  const doneTodayList = tasks.filter(t => t.done && !t.missed && t.doneAt && dkey(new Date(t.doneAt)) === today());
+  const doneToday = doneTodayList.length;
+  const ptsToday = doneTodayList.reduce((a, t) => a + earnedPts(t), 0);
 
   const toggleMini = () => setMini(m => { const n = !m; try { localStorage.setItem('track_mini', n ? '1' : '0'); } catch { /* ignore */ } return n; });
   // Ticking a task done while the timer is on it (running or paused) stops the timer and saves the time to that task
@@ -413,7 +417,7 @@ export function Tracker() {
       <div className={`flex flex-col gap-3.5 min-w-0 w-full ${mini ? '' : 'lg:w-[360px]'}`}>
         <div className={`${card} flex flex-col gap-3`}>
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<Timer size={18} className="text-cyan-300" aria-hidden />Time Tracker</h1>
+            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<KanbanSquare size={18} className="text-cyan-300" aria-hidden />Organizer</h1>
             <div className="flex items-center gap-2">
               <SyncPill sync={sync} />
               {installEvt && (
@@ -494,9 +498,9 @@ export function Tracker() {
 
         {!mini && (
           <div className={`${card} flex flex-col gap-1.5`}>
-            <div className="flex justify-between text-[13px] text-zinc-400"><b className="text-white text-[15px]">Level {level}</b><span>{points} points · 1 per 10 min</span></div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-cyan-300 rounded-full transition-[width] duration-500" style={{ width: `${into}%` }} /></div>
-            <div className="flex justify-between text-[13px] text-zinc-400"><span>{100 - into} to level {level + 1}</span><span>{doneToday} done today</span></div>
+            <div className="flex justify-between items-baseline text-[13px] text-zinc-400"><b className="text-white text-[15px]">{ptsToday} pts today</b><span title="Story points from completed tasks">Level {level} · {points} pts</span></div>
+            <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-cyan-300 rounded-full transition-[width] duration-500" style={{ width: `${into / LEVEL_PTS * 100}%` }} /></div>
+            <div className="flex justify-between text-[13px] text-zinc-400"><span>{LEVEL_PTS - into} pts to level {level + 1}</span><span>{doneToday} done today</span></div>
           </div>
         )}
       </div>
@@ -505,10 +509,10 @@ export function Tracker() {
       {!mini && (
         <main className={`min-w-0 w-full lg:flex-1 lg:min-h-0 flex flex-col ${card}`}>
           {board && alertBox && <div className="mb-3 max-w-[520px]">{alertBox}</div>}
-          <div className="flex gap-1 mb-4 border-b border-white/10 items-center shrink-0" role="tablist">
+          <div className="flex gap-1 mb-4 border-b border-white/10 items-center shrink-0 max-lg:overflow-x-auto max-lg:overflow-y-hidden [scrollbar-width:none]" role="tablist">
             {([['tasks', 'Tasks'], ['rep', 'Recurring'], ['board', 'Board'], ['cal', 'Calendar'], ['stats', 'Stats']] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => goTab(k)}
-                className={`relative px-3.5 py-2 text-sm font-semibold -mb-px border-b-2 border-transparent transition-colors ${tab === k ? 'text-white!' : 'text-zinc-500! hover:text-zinc-300!'}`}>
+                className={`relative shrink-0 px-3.5 max-sm:px-2.5 py-2 text-sm font-semibold -mb-px border-b-2 border-transparent transition-colors ${tab === k ? 'text-white!' : 'text-zinc-500! hover:text-zinc-300!'}`}>
                 {l}{tab === k && <motion.span layoutId="tabline" className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-cyan-300" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
               </button>
             ))}
@@ -556,7 +560,6 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
   const [editTitle, setEditTitle] = useState(false);
   const [titleVal, setTitleVal] = useState(t.title);
   const logged = totals(t.id).all;
-  const pts = Math.floor(logged / 600000);          // points come from time: 1 per 10 minutes tracked on this task
   const due = t.due ? (t.due === today() ? 'Due today' : `Due ${t.due.slice(5)}`) : 'No due date';
   return (
     <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.07] last:border-b-0">
@@ -579,8 +582,8 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
           {logged > 0 && <span>{fmtDur(logged)} logged</span>}
         </div>
       </div>
-      <span title="Points: 1 per 10 minutes tracked on this task" className={`font-mono text-[13px] font-bold whitespace-nowrap ${pts > 0 ? 'text-cyan-300' : 'text-zinc-600'}`}>+{pts}</span>
-      {!t.done && !t.epicId && <button onClick={() => convertTaskToEpic(t.id)} className="rounded-lg border border-white/10 p-1.5 text-zinc-500! hover:text-cyan-300! hover:border-cyan-300/50" title="Turn into an epic (it moves to the Board; its subtasks list here under it)" aria-label="Turn into an epic"><Layers size={13} /></button>}
+      <PtsBadge t={t} />
+      {!t.done && !t.epicId && <button onClick={() => convertTaskToEpic(t.id)} className="max-sm:hidden rounded-lg border border-white/10 p-1.5 text-zinc-500! hover:text-cyan-300! hover:border-cyan-300/50" title="Turn into an epic (it moves to the Board; its subtasks list here under it)" aria-label="Turn into an epic"><Layers size={13} /></button>}
       {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className="rounded-lg border border-white/10 px-2 py-1 text-xs text-zinc-500! hover:text-red-300! hover:border-red-400/50" title="Close it as not done today">Not done</button>}
       {!t.done && <button onClick={() => onTrack(t)} className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-400! hover:text-cyan-300! hover:border-cyan-300/50" title="Switch the timer to this task">Track</button>}
       <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${t.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(t.id); }} aria-label="Delete task" className="text-zinc-500! hover:text-red-400! p-1"><X size={14} /></button>
@@ -607,14 +610,15 @@ function TasksTab({ tasks, activityTotals, onToggle, onTrack, epicOf }: { tasks:
   const [noDue, setNoDue] = useState(false);
   const [cat, setCat] = useState<Cat>('work');
   const [repeat, setRepeat] = useState<Repeat | ''>('');
+  const [pts, setPts] = useState(0);
   const open = tasks.filter(t => !t.done).sort((a, b) => ((a.due || '9') < (b.due || '9') ? -1 : 1));
   const done = tasks.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 8);
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    if (repeat) addSeries({ title: title.trim(), cat, repeat, start: noDue || due < today() ? today() : due });
-    else saveTask({ id: uid(), title: title.trim(), cat, pts: 10, due: noDue ? '' : due, done: false });
-    setTitle(''); setRepeat('');
+    if (repeat) addSeries({ title: title.trim(), cat, repeat, start: noDue || due < today() ? today() : due, ...(pts ? { pts, ptsBy: 'manual' as const } : {}) });
+    else saveTask({ id: uid(), title: title.trim(), cat, pts, ptsBy: pts ? 'manual' : undefined, due: noDue ? '' : due, done: false });
+    setTitle(''); setRepeat(''); setPts(0);
   };
   return (
     <div>
@@ -624,6 +628,7 @@ function TasksTab({ tasks, activityTotals, onToggle, onTrack, epicOf }: { tasks:
         <button className={btnPrimary}>Add</button>
       </form>
       <div className="flex items-center gap-2 flex-wrap mb-4"><CatChips value={cat} onChange={setCat} /><select className={`${field} !w-auto !py-1 !text-[13px]`} aria-label="Repeat" value={repeat} onChange={e => setRepeat(e.target.value as Repeat | '')}><option value="">No repeat</option>{(Object.keys(REPEATS) as Repeat[]).map(k => <option key={k} value={k}>{REPEATS[k]}</option>)}</select>
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-zinc-500">Points<PtsPicker size="sm" value={pts} onChange={setPts} /></span>
         <label className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-zinc-400"><input type="checkbox" checked={noDue} onChange={e => setNoDue(e.target.checked)} />No due date</label></div>
       <OutingsInbox open={open} />
       <h2 className="text-lg font-semibold text-white mb-2" style={{ margin: '0 0 8px' }}>To do · {open.length}</h2>
@@ -665,7 +670,7 @@ function OutingRow({ o, open }: { o: Outing; open: Task[] }) {
   };
   const makeErrand = () => {
     const id = uid(), title = (name.trim() || 'Errand').slice(0, 120);
-    saveTask({ id, title, cat: 'life', pts: 10, due: '', done: false });
+    saveTask({ id, title, cat: 'life', pts: 0, due: '', done: false });
     saveEntry({ id: uid(), start: o.start, end: o.end, cat: 'life', taskId: id, note: '' });
     used();
   };
@@ -724,7 +729,7 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    saveTask({ id: uid(), title: title.trim(), cat, pts: 10, due: selDay, done: false });
+    saveTask({ id: uid(), title: title.trim(), cat, pts: 0, due: selDay, done: false });
     setTitle('');
   };
   const td = today();
@@ -902,6 +907,7 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
           {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className={`${a} hover:text-red-300!`}>Not done</button>}
         </div>
       </div>
+      <PtsBadge t={t} className="mt-0.5" />
       <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${t.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(t.id); }} aria-label="Delete task" className="text-zinc-600! hover:text-red-400! p-0.5"><X size={13} /></button>
     </div>
   );
@@ -973,6 +979,16 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
   const list = Object.values(acts).filter(a => a.ms >= MIN_LISTED_MS).sort((a, b) => b.ms - a.ms).slice(0, 10);   // under a minute would read as 0m
   const top = list[0]?.ms || 1;
   const doneTasks = tasks.filter(t => t.done && !t.missed && t.doneAt && days.includes(dkey(new Date(t.doneAt))));
+  // Story points earned: pts of tasks completed in the range, on the day they were done
+  const ptsPer: Record<string, Record<Cat, number>> = {};
+  days.forEach(k => { ptsPer[k] = { work: 0, learn: 0, life: 0 }; });
+  const ptsTot: Record<Cat, number> = { work: 0, learn: 0, life: 0 };
+  doneTasks.forEach(t => { const n = earnedPts(t); if (!n) return; ptsPer[dkey(new Date(t.doneAt!))][t.cat] += n; ptsTot[t.cat] += n; });
+  const ptsAll = ptsTot.work + ptsTot.learn + ptsTot.life;
+  const ptsMax = Math.max(5, ...days.map(k => ptsPer[k].work + ptsPer[k].learn + ptsPer[k].life));
+  const pointed = doneTasks.filter(t => earnedPts(t) > 0).sort((a, b) => earnedPts(b) - earnedPts(a) || (b.doneAt || 0) - (a.doneAt || 0));
+  const unpointed = doneTasks.length - pointed.length;
+  const legacyPts = Math.floor(all / 600000);   // the old reward: 1 per 10 min tracked
   const blocks = days.reduce((a, k) => a + (s.settings.days[k] || 0), 0);
   const dn = (k: string) => new Date(k + 'T00:00').toLocaleString(undefined, { weekday: 'short' }).slice(0, range > 7 ? 1 : 3);
   const showDn = range <= 31;
@@ -1004,7 +1020,52 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
           <input className={`${field} !w-auto`} type="date" aria-label="To date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} />
         </div>
       )}
-      <div className={label}>Time allocation</div>
+      <div className={label}>Points earned</div>
+      <h2 className={h2} style={{ margin: '4px 0 0' }}>{ptsAll ? `${ptsAll} pts` : 'No points yet'}<span className="text-[13px] font-normal text-zinc-500"> · {pointed.length} pointed task{pointed.length === 1 ? '' : 's'} done{unpointed ? ` · ${unpointed} unpointed` : ''}</span></h2>
+      <div className="flex h-4 rounded-full overflow-hidden bg-white/10 my-2.5" role="img" aria-label="Share of points by category">
+        {ptsAll > 0 && CAT_KEYS.map(k => <div key={k} className={CATS[k].bar} style={{ width: `${ptsTot[k] / ptsAll * 100}%` }} />)}
+      </div>
+      <div className="grid grid-cols-3 gap-2.5">
+        {CAT_KEYS.map(k => (
+          <div key={k} className="flex flex-col gap-0.5">
+            <b className="text-2xl text-white font-semibold tabular-nums">{ptsTot[k]}<span className="text-[13px] text-zinc-500 font-normal"> pts</span></b>
+            <span className="text-[13px] text-zinc-400 flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}{ptsAll ? ` · ${Math.round(ptsTot[k] / ptsAll * 100)}%` : ''}</span>
+          </div>
+        ))}
+      </div>
+      {range > 1 && <>
+      <div className={`${label} mt-5`}>Points per day</div>
+      <div className="flex items-end gap-2 h-[110px] mt-1.5">
+        {days.map(k => {
+          const p = ptsPer[k], t = p.work + p.learn + p.life;
+          return (
+            <button key={k} onClick={() => { setAnchor(k); setMode('today'); }} className="flex-1 min-w-0 h-full flex flex-col justify-end gap-1 hover:opacity-80" title={`${k}: ${t} pts. Click to see this day`}>
+              {t > 0 && range <= 14 && <div className="text-[10px] text-zinc-400 text-center tabular-nums">{t}</div>}
+              <div className="flex flex-col-reverse rounded-[5px] overflow-hidden bg-white/10" style={{ height: `${t / ptsMax * 100}%`, minHeight: t ? 3 : 0 }}>
+                {CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ height: `${p[c] / Math.max(1, t) * 100}%` }} />)}
+              </div>
+              <div className="text-[11px] text-zinc-500 text-center">{showDn ? dn(k) : ''}</div>
+            </button>
+          );
+        })}
+      </div>
+      </>}
+      {pointed.length > 0 && (
+        <div className="flex flex-col gap-1 mt-3">
+          {pointed.slice(0, 8).map(t => (
+            <div key={t.id} className="flex items-center gap-2 text-sm min-w-0">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${CATS[t.cat].dot}`} />
+              <span className="truncate text-zinc-200 flex-1 min-w-0">{t.title}</span>
+              {t.ptsBy === 'claude' && <span className="text-violet-300 text-[11px]" title={t.ptsNote || 'Points set by Claude'}>✦</span>}
+              <span className="font-mono text-[13px] text-cyan-300 tabular-nums">+{earnedPts(t)}</span>
+            </div>
+          ))}
+          {pointed.length > 8 && <div className="text-[12px] text-zinc-500">+{pointed.length - 8} more</div>}
+        </div>
+      )}
+      <div className="text-[11px] text-zinc-600 mt-2" title="The old reward: 1 point per 10 minutes tracked. Not part of your score.">Legacy (time-based): {legacyPts} pts</div>
+
+      <div className={`${label} mt-7`}>Time allocation</div>
       <h2 className={h2} style={{ margin: '4px 0 0' }}>{all ? `${fmtDur(all)} tracked` : 'Nothing tracked yet'}</h2>
       <div className="flex h-4 rounded-full overflow-hidden bg-white/10 my-2.5" role="img" aria-label="Share of time by category">
         {all > 0 && CAT_KEYS.map(k => <div key={k} className={CATS[k].bar} style={{ width: `${tot[k] / all * 100}%` }} />)}
@@ -1028,7 +1089,7 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
         )) : <div className="text-zinc-500 py-2">Track something and it shows up here.</div>}
       </div>
       {range > 1 && <>
-      <div className={`${label} mt-6`}>Per day</div>
+      <div className={`${label} mt-6`}>Time per day</div>
       <div className="flex items-end gap-2 h-[130px] mt-1.5">
         {days.map(k => {
           const p = per[k], t = p.work + p.learn + p.life;
