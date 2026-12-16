@@ -8,6 +8,7 @@ import { mediaFor, displayName, EXERCISE_MEDIA } from '../lib/exerciseMedia';
 import { ExerciseHistory } from '../components/ExerciseHistory';
 import { WorkoutSession, SyncPill } from '../components/WorkoutSession';
 import { RestBar } from '../components/RestBar';
+import { GymOverview } from '../components/GymOverview';
 import { setRest } from '../lib/restTimer';
 import { SESSION_STATE, markSession } from '../lib/offlineLog';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
@@ -408,8 +409,22 @@ function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; se
 // The routine lives in code only (gymPlan.ts); the old tracker's saved copy is ignored
 const routine = getPowerbuildingRoutine();
 
+// Desktop (>= 1024px) gets the read-only overview (GymOverview); phones keep the plan + logging view
+const DESKTOP_QUERY = '(min-width: 1024px)';
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    const on = () => setDesktop(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return desktop;
+}
+
 export function GymPlanPage() {
   const { isAdmin, isLoading: authLoading } = useAuth();
+  const desktop = useIsDesktop();
   const [history, setHistory] = useState<Record<string, FitnessRow[]>>({});
   const [bodyWeightLb, setBodyWeightLb] = useState(160);
   const [loading, setLoading] = useState(true);
@@ -572,7 +587,7 @@ export function GymPlanPage() {
     routine.days.forEach(d => d.exercises.forEach(e => { all.add(e.name.trim()); alternativesFor(e.name).forEach(a => all.add(a.trim())); }));
     return [...all].filter(n => !n.startsWith('__')).sort();
   }, []);
-  const canLog = isAdmin && cur.kind === 'upcoming' && (cur.k === 0 || cur.offset === 0) && !loading;
+  const canLog = !desktop && isAdmin && cur.kind === 'upcoming' && (cur.k === 0 || cur.offset === 0) && !loading;
 
   const handleSync = async () => {
     setSyncing(true);
@@ -620,6 +635,9 @@ export function GymPlanPage() {
         </nav>
       </header>
 
+      {desktop ? (
+        <GymOverview history={history} planHistory={planHistory} bodyWeightLb={bodyWeightLb} routine={routine} nextDay={nextDay} loading={loading} />
+      ) : (<>
       <div className={`px-5 lg:px-10 py-6 lg:py-10 w-full mx-auto flex flex-col lg:grid lg:grid-cols-[19rem_1fr] gap-6 lg:gap-12 lg:items-start transition-[max-width] duration-300 ${
         selected ? 'max-w-6xl xl:max-w-[96rem] xl:grid-cols-[17rem_minmax(0,1fr)_27rem] xl:gap-8' : 'max-w-6xl'
       }`}>
@@ -732,6 +750,7 @@ export function GymPlanPage() {
           </div>
         </div>
       )}
+      </>)}
     </div>
   );
 }
