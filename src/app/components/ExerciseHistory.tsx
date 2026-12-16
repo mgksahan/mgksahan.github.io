@@ -94,7 +94,11 @@ function SessionList({ rows, pullUpBw }: { rows: FitnessRow[]; pullUpBw?: (date:
   );
 }
 
-export function ExerciseHistory({ name, rows, bodyWeightRows, onClose }: {
+// Desktop overview (GymOverview): a right-hand drawer, fixed to the viewport, instead of the phone's bottom sheet
+export const DRAWER = 'panel-in fixed inset-y-0 right-0 z-50 w-[27rem] max-w-full overflow-y-auto border-l border-white/15 bg-[#141518] p-5 shadow-2xl shadow-black/50';
+
+export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = false }: {
+  drawer?: boolean;
   name: string;
   rows: FitnessRow[];
   bodyWeightRows: FitnessRow[];
@@ -175,8 +179,8 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose }: {
         role="region"
         key={name}
         aria-label={`${displayName(name)} history`}
-        className="panel-in fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-2xl border border-white/15 bg-[#141518] p-5 space-y-4
-                   xl:static xl:z-auto xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:rounded-xl xl:border-white/[0.08] xl:sticky xl:top-24 xl:self-start"
+        className={drawer ? `${DRAWER} space-y-4` : `panel-in fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-2xl border border-white/15 bg-[#141518] p-5 space-y-4
+                   xl:static xl:z-auto xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:rounded-xl xl:border-white/[0.08] xl:sticky xl:top-24 xl:self-start`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

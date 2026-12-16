@@ -9,12 +9,18 @@ A personal training app (owner only for now; multi-user is planned, see the dire
 It shows the next session from a rule-based powerbuilding plan, lets you log the workout in the app
 (Jefit-style, works offline), and charts history. It is an installed web app (PWA) on the owner's phone.
 
+**Two layouts.** Phones (< 1024px) get the plan + logging view below. Desktop (>= 1024px) gets a **read-only
+overview** (`GymOverview`): hero stats, strength per ranked lift with sparklines, weekly volume, an 18-week
+consistency grid, muscle split, recent sessions and the 5-day plan. Clicking a lift, session, muscle or plan day
+opens a right-hand drawer (lift = `ExerciseHistory` in drawer mode). Desktop never starts or logs a workout.
+
 ## Data flow
 
 ```mermaid
 flowchart LR
   subgraph Phone["Browser / installed PWA"]
-    plan["/gym  GymPlanPage<br/>timeline · plan · rank"]
+    plan["/gym  GymPlanPage<br/>phone: timeline · plan · rank"]
+    overview["GymOverview (desktop ≥1024px)<br/>read-only stats · drill-down drawer"]
     session["WorkoutSession<br/>sets · rest timer · notes"]
     hist["ExerciseHistory<br/>graph · session list"]
     queue["offlineLog.ts<br/>pending queue (localStorage)"]
@@ -37,6 +43,8 @@ flowchart LR
   plan --> cache
   plan --> session
   plan --> hist
+  plan -- "same history, no logging" --> overview
+  overview --> hist
   session -- "every tick" --> queue
   queue -- "POST /fitness (retry until it works)" --> api
   jefit -- "put, skips source=peak" --> fitness
@@ -50,6 +58,7 @@ flowchart LR
 | File | Job |
 |---|---|
 | `src/app/pages/GymPlanPage.tsx` | The page: session timeline, the plan for the selected session, rank card, Start workout bar. |
+| `src/app/components/GymOverview.tsx` | Desktop overview (>= 1024px): stats, charts, drill-down drawers. Read-only; gets `history` from `GymPlanPage`. |
 | `src/app/lib/gymPlan.ts` | All plan logic and the routine itself (`getPowerbuildingRoutine`). Read its header comment for the progression rules. |
 | `src/app/components/WorkoutSession.tsx` | Logging screen: swipe pager, set rows, rest timer, session clock, plates, notes. |
 | `src/app/lib/offlineLog.ts` | Queue + sync + `buildPayload` (turns entered sets into a cloud row). |
@@ -119,6 +128,8 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
   Resume reopens the same workout. `WorkoutSession` still gets the full history.
 - Exercise names are keys into history. Renaming one in code splits its history; use `displayName` in
   `exerciseMedia.ts` to change what is shown.
+- **No `position: sticky` for side panels.** `body` is the scroll container (`overflow-x: hidden`) but never scrolls,
+  so sticky does nothing. The desktop drawers use `position: fixed` (`DRAWER` in `ExerciseHistory.tsx`).
 - Pictures: two frames per exercise from free-exercise-db. The single-arm triceps press machine has no picture.
 
 ## Deploy
