@@ -4,6 +4,7 @@ import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, 
 import {
   Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
 } from '../lib/trackStore';
+import { PtsBadge } from './TrackPoints';
 
 // Board tab: sticky-note cards in swim lanes (a small kanban). Drag a card by its grip to reorder or move
 // it to another lane; neighbours glide out of the way. A card can be put on the task list, which creates a
@@ -110,7 +111,7 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
 
   const putOnTasks = (c: Card) => {
     const id = uid();
-    saveTask({ id, title: (c.text.split('\n')[0] || 'Untitled').slice(0, 120), cat: c.cat, pts: 10, due: c.due ?? '', done: false });
+    saveTask({ id, title: (c.text.split('\n')[0] || 'Untitled').slice(0, 120), cat: c.cat, pts: 0, due: c.due ?? '', done: false });
     saveCard({ ...c, taskId: id, due: undefined });
   };
   const takeOffTasks = (c: Card) => {
@@ -286,7 +287,8 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
             className={`inline-flex items-center gap-1 text-[11px] ${tracking && running ? 'text-cyan-300!' : 'text-zinc-400! hover:text-cyan-300!'}`}>
             {tracking && running ? <Pause size={12} /> : <Play size={12} />}{logged > 0 ? fmtDur(logged) : 'Track'}
           </button>
-          <button onClick={onDelete} aria-label="Delete card" className="ml-auto text-zinc-500! hover:text-red-400! p-0.5"><X size={13} /></button>
+          {task && <PtsBadge t={task} className="ml-auto" />}
+          <button onClick={onDelete} aria-label="Delete card" className={`${task ? '' : 'ml-auto '}text-zinc-500! hover:text-red-400! p-0.5`}><X size={13} /></button>
         </div>
         <AnimatePresence initial={false}>
           {open && epic && (
@@ -331,6 +333,7 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
             </button>
           )}
           {x.done && logged > 0 && <span>{fmtDur(logged)}</span>}
+          <PtsBadge t={x} />
         </div>
       </div>
       <button onClick={() => detachSubtask(x.id)} aria-label="Make a free task" title="Take out of the epic (becomes a free task)" className="text-zinc-600! hover:text-cyan-300! shrink-0 mt-0.5"><Unlink size={12} /></button>

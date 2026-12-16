@@ -7,7 +7,7 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 
 | Tab | File | What |
 |---|---|---|
-| Today | `FoodToday.tsx` | Date stepper, kcal-left ring, protein/carbs/fat bars vs targets, "Base − Food + Exercise = Remaining" row (Exercise + ⓘ popover only when that day has a `burn` item; active kcal, steps, synced time below), entries by meal with subtotals. Tap an entry to edit all fields or delete; "+ Add" or "From recipe" per meal. `source: "estimate"` shows an EST. badge; entries with `recipeId` show a RECIPE tag that opens that recipe version. |
+| Today | `FoodToday.tsx` | Date stepper, kcal-left ring, protein/carbs/fat bars vs targets, "Base − Food + Exercise = Remaining" row (Exercise + ⓘ popover only when that day has a `burn` item; active kcal, steps, synced time below), entries by meal with subtotals. Tap an entry to edit all fields in a dialog (`Modal.tsx`: centered on desktop, bottom sheet on phone; Save / Delete / Cancel, Esc or backdrop closes; a recipe entry also shows its recipe version, portion and "Open recipe →"); "+ Add" or "From recipe" per meal. `source: "estimate"` shows an EST. badge; entries with `recipeId` show a RECIPE tag that opens that recipe version. |
 | Recipes | `FoodRecipes.tsx` | Search + list of the latest non-archived version per recipe (date, kcal & protein per serving, else per batch). Detail: batch / per serving / per 100 g totals, ingredients table, version history (tap to view an older one), Log a portion, Edit (new version), Fix typo in this version (in place), Archive / Restore. Editor: name, servings, cooked weight, note, ingredient rows, live totals. `LogPortion` and `RecipePicker` are reused by Today's "From recipe". |
 | Trends | `FoodTrends.tsx` | 7 / 30 days: kcal bars vs base target (no exercise) (amber = over), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
 | Goal | `FoodGoal.tsx` | Goal form (`foodgoal` fields) and the computed maintenance, method, kcal + protein targets, projected date. Notes that the base excludes exercise when burn data exists. |
@@ -33,7 +33,8 @@ flowchart LR
   phone["Android app<br/>(Health Connect / Fitbit)"] -- "PUT /track/burn/{date}" --> api
 ```
 
-- Same sync as the Time app (offline queue, last write wins by `updatedAt`, tombstones). `saveFood`, `removeFood`,
+- Opening the app syncs at once, and it syncs again on window focus and when the tab becomes visible (Claude logs food from elsewhere); the header pill shows "Syncing" / "Saving" meanwhile.
+- Same sync as the Organizer (time tracker) (offline queue, last write wins by `updatedAt`, tombstones). `saveFood`, `removeFood`,
   `saveFoodGoal`, `useFood()` in `trackStore.ts`.
 - `food` item: id = `uid()`, `{date, time?, meal, name, qty?, kcal, protein, carbs, fat, fibre?, source, note?, photoUrl?}`.
 - `recipe` item (one per version): `{id, name, date (version date), ingredients: [{name, qty?, kcal, protein, carbs, fat, fibre?, source}],

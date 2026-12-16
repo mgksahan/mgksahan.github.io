@@ -26,7 +26,7 @@ export function RootLayout() {
     const isGym = location.pathname.startsWith('/gym');
     const isFitness = location.pathname.startsWith('/fitness');
     const isDiary = location.pathname.startsWith('/diary');
-    const isTrackPage = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/track');
+    const isTrackPage = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/app/organizer') || location.pathname.startsWith('/track');
     let manifest = document.querySelector("link[rel='manifest']") as HTMLLinkElement | null;
 
     const setDefaultFavicons = () => {
@@ -129,7 +129,7 @@ export function RootLayout() {
 
   const isHome = location.pathname === '/';
   const isGym = location.pathname.startsWith('/gym');
-  const isTrack = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/track');
+  const isTrack = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/app/organizer') || location.pathname.startsWith('/track');
   const isApp = location.pathname === '/app' || location.pathname.startsWith('/app/');
   useEffect(() => {
     document.documentElement.classList.toggle('track-route', isTrack);

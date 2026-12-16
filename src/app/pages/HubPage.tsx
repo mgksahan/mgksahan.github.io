@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
-import { Timer, Utensils, Dumbbell, Scale, LayoutGrid, ChevronRight, Check, Footprints, Flame } from 'lucide-react';
+import { KanbanSquare, Utensils, Dumbbell, Scale, LayoutGrid, ChevronRight, Check, Footprints, Flame } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../../apiService';
-import { useTrack, useFood, startSync, toggleTaskDone, type TrackState, type Cat, type Task } from '../lib/trackStore';
+import { useTrack, useFood, startSync, toggleTaskDone, earnedPts, type TrackState, type Cat, type Task } from '../lib/trackStore';
 import { computeTargets, sum, todayKey, addDays, activeFor, dayFraction, weighInsFromFitness, type Weigh } from '../lib/food';
 
 // Personal "super app" hub at /app (owner only).
 // Phone (<1024px): one tile per sub-app with a one-line glance. Desktop: a control center of live panels
-// (Time, Food, Body, Gym), each linking into its sub-app.
+// (Organizer, Food, Body, Gym), each linking into its sub-app.
 
 const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
 const fmtClock = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -30,6 +30,12 @@ function todayByCat(s: TrackState, at: number): Record<Cat, number> {
   const t = s.timer.timer;
   if (t) out[t.cat] = (out[t.cat] || 0) + t.acc + (t.since ? at - t.since : 0);
   return out;
+}
+
+// Story points earned today: pointed tasks completed today (the Organizer's score)
+function ptsToday(s: TrackState, at: number): number {
+  const d = new Date(at).toDateString();
+  return Object.values(s.tasks).reduce((a, t) => a + (t.doneAt && new Date(t.doneAt).toDateString() === d ? earnedPts(t) : 0), 0);
 }
 
 // Renpho weigh-ins (kg by day). Shares the Food app's offline cache.
@@ -101,8 +107,8 @@ function TimePanel({ now }: { now: number }) {
   const title = t ? (t.taskId && s.tasks[t.taskId]?.title) || t.note || CATS[t.cat].label : null;
 
   return (
-    <Panel to="/app/time" title="Time" icon={<Timer size={20} />} accent="text-cyan-300" className="lg:col-span-2"
-      extra={running && <span className="h-2 w-2 rounded-full bg-cyan-300 animate-pulse" title="Timer running" />}>
+    <Panel to="/app/time" title="Organizer" icon={<KanbanSquare size={20} />} accent="text-cyan-300" className="lg:col-span-2"
+      extra={<>{running && <span className="h-2 w-2 rounded-full bg-cyan-300 animate-pulse" title="Timer running" />}<span className="ml-2 rounded-full border border-cyan-300/40 px-2 py-px text-[12px] text-cyan-300" style={num} title="Story points from tasks completed today">{ptsToday(s, now)} pts today</span></>}>
       <div className="grid grid-cols-2 gap-5">
         <div className="flex flex-col gap-2 min-w-0">
           <Label>Timer</Label>
@@ -258,7 +264,7 @@ function PhoneTiles({ now, food }: { now: number; food: ReturnType<typeof useFoo
   const byCat = todayByCat(s, now);
   const tracked = CAT_KEYS.reduce((a, c) => a + byCat[c], 0);
   const tiles: Tile[] = [
-    { to: '/app/time', title: 'Time', icon: <Timer size={22} />, accent: 'text-cyan-300', glance: `${tracked ? fmtDur(tracked) : 'Nothing'} today${!running && s.timer.timer ? ' · paused' : ''}`, live: running },
+    { to: '/app/time', title: 'Organizer', icon: <KanbanSquare size={22} />, accent: 'text-cyan-300', glance: `${ptsToday(s, now)} pts · ${tracked ? fmtDur(tracked) : 'nothing'} tracked${!running && s.timer.timer ? ' · paused' : ''}`, live: running },
     { to: '/app/food', title: 'Food', icon: <Utensils size={22} />, accent: 'text-amber-300', glance: food.left !== null ? `${food.left.toLocaleString()} kcal left` : 'Meals & macros' },
     { to: '/gym', title: 'Gym', icon: <Dumbbell size={22} />, accent: 'text-emerald-300', glance: 'Workouts' },
     { to: '/fitness', title: 'Fitness', icon: <Scale size={22} />, accent: 'text-violet-300', glance: 'Weight & body' },

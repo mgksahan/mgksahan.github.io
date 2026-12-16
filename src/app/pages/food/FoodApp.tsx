@@ -40,7 +40,15 @@ type Tab = 'today' | 'recipes' | 'trends' | 'goal';
 
 export function FoodApp() {
   const isAdmin = useIsAdmin();
-  useEffect(() => { if (isAdmin) return startSync(); }, [isAdmin]);
+  // Sync on open, and refresh whenever the app comes back to the front (focus or tab visible): Claude logs food from elsewhere.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const stop = startSync();          // starts with an immediate sync
+    const refresh = () => { if (document.visibilityState === 'visible') void syncNow(); };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { stop(); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, [isAdmin]);
   const { entries, goal, burn } = useFood();
   const weights = useWeights();
   const [tab, setTab] = useState<Tab>('today');
@@ -103,7 +111,7 @@ function BackLink() {
 function SyncPill() {
   const s = useTrackSync();
   if (s.error) return <button onClick={() => void syncNow()} className="inline-flex items-center gap-1 text-[11px] text-amber-300!" title={s.error}><CloudOff size={12} />{s.error === 'Offline' ? 'Offline' : 'Retry'}{s.pending ? ` · ${s.pending}` : ''}</button>;
-  if (s.syncing || s.pending) return <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500"><RefreshCw size={11} className="animate-spin" />Saving</span>;
+  if (s.syncing || s.pending) return <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500"><RefreshCw size={11} className="animate-spin" />{s.pending ? 'Saving' : 'Syncing'}</span>;
   return <span className="text-[11px] text-zinc-600">{s.lastSync ? 'Synced' : ''}</span>;
 }
 

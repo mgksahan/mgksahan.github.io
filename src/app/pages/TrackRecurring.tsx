@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, X, Pause, Play, Repeat2 } from 'lucide-react';
-import { Cat, NEXT_CAT, REPEATS, Repeat, Series, Task, useTrack, addSeries, updateSeries, deleteSeries, markNotDone, onRhythm, seriesIdOf } from '../lib/trackStore';
+import { Cat, NEXT_CAT, REPEATS, Repeat, Series, Task, useTrack, addSeries, updateSeries, setSeriesPts, deleteSeries, markNotDone, onRhythm, seriesIdOf } from '../lib/trackStore';
+import { PtsBadge, PtsPicker } from './TrackPoints';
 
 // Recurring tab: every series in one place. Add, rename, change rhythm / category / start, pause or delete, and see the
 // last two weeks at a glance. A series makes one task on each day it is due; an open one left from an earlier day is closed
@@ -29,11 +30,12 @@ export function RecurringTab({ onToggle }: { tasks: Task[]; onToggle: (t: Task) 
   const [repeat, setRepeat] = useState<Repeat>('daily');
   const [cat, setCat] = useState<Cat>('life');
   const [start, setStart] = useState(today());
+  const [pts, setPts] = useState(0);
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    addSeries({ title: title.trim().slice(0, 120), cat, repeat, start: start || today() });
-    setTitle('');
+    addSeries({ title: title.trim().slice(0, 120), cat, repeat, start: start || today(), ...(pts ? { pts, ptsBy: 'manual' as const } : {}) });
+    setTitle(''); setPts(0);
   };
 
   return (
@@ -48,6 +50,7 @@ export function RecurringTab({ onToggle }: { tasks: Task[]; onToggle: (t: Task) 
       <div className="flex flex-wrap items-center gap-3 mb-5 text-[13px] text-zinc-400">
         <button type="button" onClick={() => setCat(NEXT_CAT[cat])} className="inline-flex items-center gap-1.5 text-zinc-300! hover:text-white!" title="Category: click to change"><span className={`h-2 w-2 rounded-full ${CATS[cat].dot}`} />{CATS[cat].label}</button>
         <label className="inline-flex items-center gap-1.5">Starts <input type="date" className={small} value={start} onChange={e => setStart(e.target.value)} /></label>
+        <span className="inline-flex items-center gap-1.5">Points <PtsPicker size="sm" value={pts} onChange={setPts} /></span>
       </div>
 
       <p className="text-[13px] text-zinc-500 mb-4" style={{ margin: '0 0 16px' }}>
@@ -88,6 +91,7 @@ function SeriesRow({ sr, days, onToggle }: { sr: Series; days: Record<string, Ta
           {REPEAT_KEYS.map(k => <option key={k} value={k}>{REPEATS[k]}</option>)}
         </select>
         <input type="date" className={small} aria-label="Starts" title="Starts (weekly and monthly keep this weekday / day)" value={sr.start} onChange={e => e.target.value && updateSeries(sr.id, { start: e.target.value })} />
+        <PtsBadge t={sr} onSet={n => setSeriesPts(sr.id, n)} />
         <button onClick={() => updateSeries(sr.id, { paused: !sr.paused })} title={sr.paused ? 'Resume' : 'Pause (no new days until resumed)'} aria-label={sr.paused ? 'Resume' : 'Pause'} className="rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white!">{sr.paused ? <Play size={13} /> : <Pause size={13} />}</button>
         <button onClick={() => { if (confirm(`Delete “${sr.title}”? Past days stay in your history.`)) deleteSeries(sr.id); }} aria-label="Delete" title="Delete this recurring task" className="text-zinc-500! hover:text-red-400! p-1"><X size={14} /></button>
       </div>

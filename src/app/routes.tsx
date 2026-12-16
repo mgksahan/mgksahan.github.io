@@ -31,6 +31,7 @@ export const router = createBrowserRouter([
       { path: "gym/tracker", Component: GymPage },
       { path: "app", Component: HubPage },
       { path: "app/time", Component: TrackPage },
+      { path: "app/organizer", Component: TrackPage },   // alias: the Organizer (was "Time")
       { path: "app/food", Component: FoodApp },
       { path: "track/*", Component: TrackRedirect },
       { path: "diary", Component: DiaryPage },

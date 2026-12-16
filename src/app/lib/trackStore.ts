@@ -12,7 +12,16 @@ export type Cat = 'work' | 'learn' | 'life';
 // An open one from an earlier day is closed as "not done" (done + missed), so nothing piles up. See ensureRecurring().
 export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export const REPEATS: Record<Repeat, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', monthly: 'Every month' };
-export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)   // points come from tracked time (1 per 10 min), pts is unused
+export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; ptsBy?: PtsBy; ptsNote?: string; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)
+// Story points (the Organizer's reward). pts is Fibonacci 1 2 3 5 8 13; 0/absent = unpointed. ptsBy says who set it ("manual" in the
+// UI, "claude" from the MCP agent, which also leaves a one-line ptsNote). Older tasks carry pts: 10 from when it was unused, so a
+// task only counts as pointed when ptsBy is set (taskPts). Points are earned when the task is completed (done && !missed), on doneAt's day.
+export type PtsBy = 'manual' | 'claude';
+export const PTS_SCALE = [1, 2, 3, 5, 8, 13] as const;
+export const isPts = (n: unknown): n is number => (PTS_SCALE as readonly number[]).includes(n as number);
+// Pointed only when ptsBy is set and pts is on the scale (legacy pts: 10 counts as unpointed)
+export const taskPts = (t: { pts?: number; ptsBy?: PtsBy }) => (t.ptsBy && isPts(t.pts) ? t.pts : 0);
+export const earnedPts = (t: Task) => (t.done && !t.missed && t.doneAt ? taskPts(t) : 0);
 // Board: sticky-note cards in swim lanes. A card can be linked to a task so it shows on the task list.
 // Legacy: subtasks used to live inside the card. migrateSubs() turns them into tasks and clears this.
 export interface Sub { id: string; text: string; done: boolean; taskId?: string | null }
@@ -28,7 +37,7 @@ export interface TimerDoc {
   pausedBy?: string;                               // set by the phone app when it pauses the timer
   updatedAt: number;
 }
-export interface Series { id: string; title: string; cat: Cat; repeat: Repeat; start: string; paused?: boolean; epicId?: string }
+export interface Series { id: string; title: string; cat: Cat; repeat: Repeat; start: string; paused?: boolean; epicId?: string; pts?: number; ptsBy?: PtsBy; ptsNote?: string }   // story points each day's task gets (same rules as Task)
 export interface SettingsDoc { focus: number; brk: number; days: Record<string, number>; lanes?: Lane[]; series?: Series[]; seriesInit?: boolean; updatedAt: number }
 // An outing: a stretch of time away from home, reported by the phone app (geofence or Timeline import).
 // 'new' waits in the Tasks tab inbox; 'used' became time on a task; 'dismissed' was ignored.
@@ -149,10 +158,16 @@ function enqueue(p: Pending) {
 
 // --- writes ---
 export function saveTask(t: Omit<Task, 'updatedAt'>) {
-  const task = { ...t, updatedAt: now() };
+  const task: Task = { ...t, updatedAt: now() };
+  for (const k of ['ptsBy', 'ptsNote'] as const) if (task[k] === undefined) delete task[k];
   state = { ...state, tasks: { ...state.tasks, [t.id]: task } };
   delete dead[sk('task', t.id)];
   enqueue({ kind: 'task', id: t.id, op: 'put', data: task, updatedAt: task.updatedAt });
+}
+// Set a task's story points from the UI (0 clears). Marks them as set by hand; Claude's note no longer applies.
+export function setTaskPts(t: Task, pts: number) {
+  const { ptsNote: _n, ptsBy: _b, ...rest } = t;
+  saveTask(pts > 0 ? { ...rest, pts, ptsBy: 'manual' } : { ...rest, pts: 0 });
 }
 // Names: a task, its board card (and epic subtasks that are tasks) share one title, so it is changed in one place and
 // the others follow. A card's text may have extra lines; only the first line is the title.
@@ -245,6 +260,13 @@ export function addSeries(x: Omit<Series, 'id'>, id = uid()) {
   putSeries([...seriesList().filter(z => z.id !== id), { ...x, id }]);
   ensureRecurring();
 }
+// Story points for a series (0 clears), set by hand: future days get them, and so does any open day already made.
+export function setSeriesPts(id: string, pts: number) {
+  const sr = seriesList().find(z => z.id === id); if (!sr) return;
+  const { pts: _p, ptsBy: _b, ptsNote: _n, ...rest } = sr;
+  putSeries(seriesList().map(z => (z.id === id ? (pts > 0 ? { ...rest, pts, ptsBy: 'manual' as const } : rest) : z)));
+  for (const t of Object.values(state.tasks)) if (!t.done && seriesIdOf(t) === id) setTaskPts(t, pts);
+}
 // Edit a series; open days that belong to it follow (name, category, rhythm). Past days keep what they were.
 export function updateSeries(id: string, patch: Partial<Omit<Series, 'id'>>) {
   const sr = seriesList().find(z => z.id === id); if (!sr) return;
@@ -271,7 +293,7 @@ export function setTaskRepeat(t: Task, repeat: Repeat | undefined) {
   if (exists) { updateSeries(sid, { repeat }); return; }
   const day = dayKey(), due = t.due && t.due >= day ? t.due : day;
   saveTask({ ...t, repeat, due });
-  addSeries({ title: t.title, cat: t.cat, repeat, start: due, epicId: t.epicId }, sid);
+  addSeries({ title: t.title, cat: t.cat, repeat, start: due, epicId: t.epicId, ...(taskPts(t) ? { pts: t.pts, ptsBy: t.ptsBy, ptsNote: t.ptsNote } : {}) }, sid);
 }
 // Old data: series used to live only in their tasks. Build the list once from every task that repeats.
 function initSeries() {
@@ -298,7 +320,8 @@ export function ensureRecurring() {
     const id = `r_${day}_${sr.id}`;
     if (dead[sk('task', id)] || instanceOf(sr.id, day)) continue;
     const epicId = sr.epicId && state.cards[sr.epicId] ? sr.epicId : undefined;
-    saveTask({ id, title: sr.title, cat: sr.cat, pts: 10, due: day, done: false, repeat: sr.repeat, epicId, ord: epicId ? now() : undefined });
+    const sp = taskPts(sr);
+    saveTask({ id, title: sr.title, cat: sr.cat, pts: sp, ptsBy: sp ? sr.ptsBy : undefined, ptsNote: sp ? sr.ptsNote : undefined, due: day, done: false, repeat: sr.repeat, epicId, ord: epicId ? now() : undefined });
   }
 }
 
@@ -366,7 +389,7 @@ export function completeDoneNotes(laneIds: string[]) {
     if (c.taskId && state.tasks[c.taskId]) continue;
     const id = ('d_' + c.id).slice(0, 40);
     if (dead[sk('task', id)]) continue;
-    saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 10, due: c.due ?? '', done: true, doneAt: c.updatedAt || Date.now() });
+    saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 0, due: c.due ?? '', done: true, doneAt: c.updatedAt || Date.now() });
     saveCard({ ...c, taskId: id, due: undefined });
   }
 }
@@ -417,7 +440,7 @@ export function convertToTask(cardId: string) {
     if (!state.cards['c_' + k.id]) saveCard({ id: 'c_' + k.id, text: k.title, lane: k.done ? doneLaneId(ids) : c.lane, pos: c.pos + (i + 1) / 1000, cat: k.cat, taskId: k.id });
   });
   const id = uid();
-  saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 10, due: c.due ?? '', done, doneAt: done ? now() : null });
+  saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 0, due: c.due ?? '', done, doneAt: done ? now() : null });
   moveTime(c.id, id);
   saveCard({ ...c, epic: false, taskId: id, due: undefined, done: undefined });
 }
@@ -438,7 +461,7 @@ export function moveIntoEpic(cardId: string, epicId: string) {
   let t = c.taskId ? state.tasks[c.taskId] : undefined;
   if (!t) {                                   // a jotted card with no task yet: make the task now
     const id = uid();
-    saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 10, due: c.due ?? '', done: false });
+    saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 0, due: c.due ?? '', done: false });
     moveTime(c.id, id);
     t = state.tasks[id];
   }
@@ -469,7 +492,7 @@ export function setEpicDone(cardId: string, done: boolean, tick: (t: Task) => vo
 export function addSubtask(epic: Card, title: string) {
   title = title.trim().slice(0, 120);
   if (!title) return;
-  saveTask({ id: uid(), title, cat: epic.cat, pts: 10, due: '', done: false, epicId: epic.id, ord: now() });
+  saveTask({ id: uid(), title, cat: epic.cat, pts: 0, due: '', done: false, epicId: epic.id, ord: now() });
 }
 
 // One-off conversion of old in-card subtasks into real tasks (same ids on every device, so it is safe to run anywhere, repeatedly)
@@ -481,7 +504,7 @@ export function migrateSubs() {
       const id = x.taskId && state.tasks[x.taskId] ? x.taskId : 's_' + x.id;
       const t = state.tasks[id];
       if (t) { if (t.epicId !== c.id) saveTask({ ...t, epicId: c.id, ord: t.ord ?? c.updatedAt + i }); }
-      else if (!dead[sk('task', id)]) saveTask({ id, title: x.text, cat: c.cat, pts: 10, due: '', done: x.done, doneAt: x.done ? now() : null, epicId: c.id, ord: c.updatedAt + i });
+      else if (!dead[sk('task', id)]) saveTask({ id, title: x.text, cat: c.cat, pts: 0, due: '', done: x.done, doneAt: x.done ? now() : null, epicId: c.id, ord: c.updatedAt + i });
     });
     saveCard({ ...c, subs: undefined, epic: true });
   }
@@ -697,12 +720,14 @@ export function startSync(): () => void {
   const wake = () => { if (document.visibilityState === 'visible') { if (dayKey() !== day) { day = dayKey(); emit(); } void syncNow(); } };
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('online', wake);
+  window.addEventListener('focus', wake);
   return () => {
     started = false;
     clearInterval(poll);
     clearInterval(dayWatch);
     document.removeEventListener('visibilitychange', wake);
     window.removeEventListener('online', wake);
+    window.removeEventListener('focus', wake);
     if (timer) clearTimeout(timer);
   };
 }
