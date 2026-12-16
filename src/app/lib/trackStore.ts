@@ -38,7 +38,21 @@ export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export interface FoodEntry {
   id: string; date: string; time?: string; meal: Meal; name: string; qty?: string;
   kcal: number; protein: number; carbs: number; fat: number; fibre?: number;
-  source: 'label' | 'estimate' | 'manual'; note?: string; photoUrl?: string; updatedAt: number;
+  source: 'label' | 'estimate' | 'manual'; note?: string; photoUrl?: string;
+  recipeId?: string;          // recipe version this portion came from (kcal/macros are a snapshot)
+  portion?: Portion;
+  updatedAt: number;
+}
+export type Portion = { servings: number } | { grams: number } | { fraction: number };
+// A recipe version. Editing makes a new version (new id, same familyId, prevId = old id); the old one gets superseded.
+// Totals are never stored: sum the ingredients. Claude (MCP) creates and edits these too.
+export interface RecipeIngredient {
+  name: string; qty?: string; kcal: number; protein: number; carbs: number; fat: number; fibre?: number;
+  source: 'label' | 'estimate' | 'manual';
+}
+export interface Recipe {
+  id: string; name: string; date: string; ingredients: RecipeIngredient[]; servings?: number; cookedWeightG?: number;
+  note?: string; familyId: string; prevId?: string; superseded?: boolean; archived?: boolean; updatedAt: number;
 }
 export interface FoodGoal {
   targetWeight: number; ratePerWeek: number; startDate: string; startWeight?: number; heightCm?: number; age?: number;
@@ -50,6 +64,7 @@ export interface Burn {
 }
 export interface TrackState {
   food: Record<string, FoodEntry>;
+  recipes: Record<string, Recipe>;
   burn: Record<string, Burn>;
   foodGoal: FoodGoal | null;
   tasks: Record<string, Task>;
@@ -59,14 +74,14 @@ export interface TrackState {
   timer: TimerDoc;
   settings: SettingsDoc;
 }
-type Kind = 'task' | 'card' | 'entry' | 'timer' | 'settings' | 'outing' | 'food' | 'foodgoal' | 'burn';
+type Kind = 'task' | 'card' | 'entry' | 'timer' | 'settings' | 'outing' | 'food' | 'foodgoal' | 'burn' | 'recipe';
 interface Pending { kind: Kind; id: string; op: 'put' | 'delete'; data?: unknown; updatedAt: number }
 export interface SyncStatus { pending: number; syncing: boolean; error: string | null; lastSync: number | null }
 
 const KEY = 'track_state_v1';
 
 const emptyState = (): TrackState => ({
-  tasks: {}, cards: {}, entries: {}, outings: {}, food: {}, burn: {}, foodGoal: null,
+  tasks: {}, cards: {}, entries: {}, outings: {}, food: {}, recipes: {}, burn: {}, foodGoal: null,
   timer: { timer: null, block: { acc: 0, since: null }, brk: null, updatedAt: 0 },
   settings: { focus: 25, brk: 5, days: {}, updatedAt: 0 },
 });
@@ -540,6 +555,38 @@ export function saveFoodGoal(g: Omit<FoodGoal, 'updatedAt'>) {
   delete dead[sk('foodgoal', 'current')];
   enqueue({ kind: 'foodgoal', id: 'current', op: 'put', data: doc, updatedAt: doc.updatedAt });
 }
+export function saveRecipe(r: Omit<Recipe, 'updatedAt'>) {
+  const item = { ...r, updatedAt: now() };
+  state = { ...state, recipes: { ...state.recipes, [r.id]: item } };
+  delete dead[sk('recipe', r.id)];
+  enqueue({ kind: 'recipe', id: r.id, op: 'put', data: item, updatedAt: item.updatedAt });
+}
+/** Save an edit as a new version (new id, same family, prevId = old id, dated today); the old version is marked superseded. */
+export function saveRecipeVersion(old: Recipe, next: Omit<Recipe, 'id' | 'updatedAt' | 'familyId' | 'prevId' | 'date' | 'superseded'>, date: string): string {
+  const id = uid();
+  const fam = old.familyId || old.id;
+  // Supersede the edited version and any other open head of the family (e.g. when editing an older version)
+  for (const r of Object.values(state.recipes)) {
+    if ((r.familyId || r.id) !== fam || r.superseded || r.id === old.id) continue;
+    const { updatedAt: _o, ...rest } = r;
+    saveRecipe({ ...rest, superseded: true });
+  }
+  const { updatedAt: _u, ...prev } = old;
+  saveRecipe({ ...prev, superseded: true });
+  saveRecipe({ ...next, id, familyId: fam, prevId: old.id, date, superseded: undefined });
+  return id;
+}
+/** Archive (or restore) every version of a recipe family. */
+export function archiveRecipe(familyId: string, archived = true) {
+  for (const r of Object.values(state.recipes)) {
+    if ((r.familyId || r.id) !== familyId || !!r.archived === archived) continue;
+    const { updatedAt: _u, ...rest } = r;
+    saveRecipe({ ...rest, archived: archived || undefined });
+  }
+}
+const currentRecipes = () => state.recipes;
+/** All recipe versions (by id); re-renders only when recipes change. */
+export const useRecipes = () => useSyncExternalStore(subscribe, currentRecipes);
 const foodSnap = { state: null as TrackState | null, view: { entries: {} as Record<string, FoodEntry>, goal: null as FoodGoal | null, burn: {} as Record<string, Burn> } };
 const currentFood = () => {
   if (foodSnap.state?.food !== state.food || foodSnap.state?.foodGoal !== state.foodGoal || foodSnap.state?.burn !== state.burn) foodSnap.view = { entries: state.food, goal: state.foodGoal, burn: state.burn };
@@ -558,6 +605,7 @@ function localStamp(kind: Kind, id: string): number | undefined {
   if (kind === 'entry') return state.entries[id]?.updatedAt;
   if (kind === 'outing') return state.outings[id]?.updatedAt;
   if (kind === 'food') return state.food[id]?.updatedAt;
+  if (kind === 'recipe') return state.recipes[id]?.updatedAt;
   if (kind === 'foodgoal') return state.foodGoal?.updatedAt;
   if (kind === 'burn') return state.burn[id]?.updatedAt;
   if (kind === 'timer') return state.timer.updatedAt || undefined;
@@ -578,6 +626,7 @@ function applyRemote(items: Remote[]) {
       if (r.kind === 'entry') { const { [r.id]: _g, ...rest } = next.entries; next = { ...next, entries: rest }; }
       if (r.kind === 'outing') { const { [r.id]: _g, ...rest } = next.outings; next = { ...next, outings: rest }; }
       if (r.kind === 'food') { const { [r.id]: _g, ...rest } = next.food; next = { ...next, food: rest }; }
+      if (r.kind === 'recipe') { const { [r.id]: _g, ...rest } = next.recipes; next = { ...next, recipes: rest }; }
       if (r.kind === 'foodgoal') next = { ...next, foodGoal: null };
       if (r.kind === 'burn') { const { [r.id]: _g, ...rest } = next.burn; next = { ...next, burn: rest }; }
     } else if (r.data) {
@@ -588,6 +637,7 @@ function applyRemote(items: Remote[]) {
       if (r.kind === 'entry') next = { ...next, entries: { ...next.entries, [r.id]: { ...val, id: r.id } } };
       if (r.kind === 'outing') next = { ...next, outings: { ...next.outings, [r.id]: { ...val, id: r.id } } };
       if (r.kind === 'food') next = { ...next, food: { ...next.food, [r.id]: { ...val, id: r.id } } };
+      if (r.kind === 'recipe') next = { ...next, recipes: { ...next.recipes, [r.id]: { ...val, id: r.id, familyId: val.familyId || r.id, ingredients: Array.isArray(val.ingredients) ? val.ingredients : [] } } };
       if (r.kind === 'foodgoal') next = { ...next, foodGoal: val };
       if (r.kind === 'burn') next = { ...next, burn: { ...next.burn, [r.id]: { ...val, date: val.date || r.id } } };
       if (r.kind === 'timer') next = { ...next, timer: { ...emptyState().timer, ...val } };

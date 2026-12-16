@@ -7,7 +7,8 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 
 | Tab | File | What |
 |---|---|---|
-| Today | `FoodToday.tsx` | Date stepper, kcal-left ring, protein/carbs/fat bars vs targets, "Base − Food + Exercise = Remaining" row (Exercise + ⓘ popover only when that day has a `burn` item; active kcal, steps, synced time below), entries by meal with subtotals. Tap an entry to edit all fields or delete; "+ Add" per meal. `source: "estimate"` shows an EST. badge. |
+| Today | `FoodToday.tsx` | Date stepper, kcal-left ring, protein/carbs/fat bars vs targets, "Base − Food + Exercise = Remaining" row (Exercise + ⓘ popover only when that day has a `burn` item; active kcal, steps, synced time below), entries by meal with subtotals. Tap an entry to edit all fields or delete; "+ Add" or "From recipe" per meal. `source: "estimate"` shows an EST. badge; entries with `recipeId` show a RECIPE tag that opens that recipe version. |
+| Recipes | `FoodRecipes.tsx` | Search + list of the latest non-archived version per recipe (date, kcal & protein per serving, else per batch). Detail: batch / per serving / per 100 g totals, ingredients table, version history (tap to view an older one), Log a portion, Edit (new version), Fix typo in this version (in place), Archive / Restore. Editor: name, servings, cooked weight, note, ingredient rows, live totals. `LogPortion` and `RecipePicker` are reused by Today's "From recipe". |
 | Trends | `FoodTrends.tsx` | 7 / 30 days: kcal bars vs base target (no exercise) (amber = over), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
 | Goal | `FoodGoal.tsx` | Goal form (`foodgoal` fields) and the computed maintenance, method, kcal + protein targets, projected date. Notes that the base excludes exercise when burn data exists. |
 
@@ -15,21 +16,31 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 
 ```mermaid
 flowchart LR
-  ui["FoodApp"] --> store["trackStore.ts<br/>kinds food, foodgoal, burn"]
+  ui["FoodApp"] --> store["trackStore.ts<br/>kinds food, recipe, foodgoal, burn"]
   store <--> ls[("localStorage track_state_v1")]
   store -- "PUT/DELETE /track/{kind}/{id}, GET /track" --> api["TrackFunction → TrackerItems"]
   ui -- "fetchFitnessHistory('Body Weight')" --> fit["/fitness (Renpho, lbs)"]
-  claude["Claude (MCP)"] -- "writes food items" --> api
+  claude["Claude (MCP)"] -- "writes food + recipe items" --> api
   phone["Android app<br/>(Health Connect / Fitbit)"] -- "PUT /track/burn/{date}" --> api
 ```
 
 - Same sync as the Time app (offline queue, last write wins by `updatedAt`, tombstones). `saveFood`, `removeFood`,
   `saveFoodGoal`, `useFood()` in `trackStore.ts`.
 - `food` item: id = `uid()`, `{date, time?, meal, name, qty?, kcal, protein, carbs, fat, fibre?, source, note?, photoUrl?}`.
+- `recipe` item (one per version): `{id, name, date (version date), ingredients: [{name, qty?, kcal, protein, carbs, fat, fibre?, source}],
+  servings?, cookedWeightG?, note?, familyId (= first version's id), prevId?, superseded?, archived?}`. Totals are never stored
+  (sum the ingredients: `recipeTotals` in `food.ts`). Editing saves a new version (`saveRecipeVersion`: new id, same family,
+  prevId = old id, dated today; the old version and any other open head get `superseded: true`); "fix in place" uses `saveRecipe`.
+  `archiveRecipe(familyId)` archives every version. Claude (MCP) writes versions too, so the list picks the head per family
+  with `latestRecipes` (not superseded and not anyone's prevId, else newest) and history order follows the prevId chain.
+  `useRecipes()` exposes all versions by id.
+- A food entry from a recipe is a normal `food` item plus `recipeId` (the version used) and `portion`: `{servings}` | `{grams}` |
+  `{fraction}`. Numbers are a snapshot: recipe totals × fraction (servings/servings, grams/cookedWeightG, fraction); name = recipe
+  name, qty = "1/4 of batch" / "350 g" / "1.5 servings" (`portionEntry`). Editing the recipe later never changes logged entries.
 - `foodgoal` item: id `current`, `{targetWeight, ratePerWeek (kg/wk, negative = lose), startDate, startWeight?, heightCm?, age?, sex?, activity?, proteinPerKg?, kcalOverride?}`.
 - `burn` item (read-only on the web, written by the Android app): id = date, `{date, activeKcal?, totalKcal?, steps?, source: "health-connect", syncedAt, updatedAt}`. Exposed as `useFood().burn` (by date).
 - Weigh-ins: Renpho rows `{workout_date, one_rep_max_lbs}` → kg, cached in localStorage `food_weights_v1` for offline use.
-- The backend must know all three kinds before this ships (an unknown kind stalls the sync queue).
+- The backend must know every kind (including `recipe`) before the frontend ships (an unknown kind stalls the sync queue).
 
 ## Targets math (`src/app/lib/food.ts`, pure; keep in step with the backend)
 

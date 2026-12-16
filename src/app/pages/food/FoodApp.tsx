@@ -8,8 +8,9 @@ import { card } from './ui';
 import { TodayView } from './FoodToday';
 import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
+import { RecipesView } from './FoodRecipes';
 
-// Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food", "foodgoal" and read-only "burn"),
+// Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food", "recipe", "foodgoal" and read-only "burn"),
 // body weight comes from Renpho via the fitness API. See docs/food-app.md.
 
 const W_KEY = 'food_weights_v1';   // last Renpho weigh-ins, so targets work offline
@@ -34,7 +35,7 @@ function useIsAdmin() {
   try { return useAuth().isAdmin; } catch { return false; }
 }
 
-type Tab = 'today' | 'trends' | 'goal';
+type Tab = 'today' | 'recipes' | 'trends' | 'goal';
 
 export function FoodApp() {
   const isAdmin = useIsAdmin();
@@ -43,6 +44,8 @@ export function FoodApp() {
   const weights = useWeights();
   const [tab, setTab] = useState<Tab>('today');
   const [day, setDay] = useState(todayKey());
+  const [recipeId, setRecipeId] = useState<string | null>(null);
+  const openRecipe = (id: string) => { setRecipeId(id); setTab('recipes'); };
   const list = useMemo(() => Object.values(entries), [entries]);
   const targets = useMemo(() => computeTargets(list, weights, goal, todayKey(), burn), [list, weights, goal, burn]);
 
@@ -55,12 +58,13 @@ export function FoodApp() {
         {isAdmin && <SyncPill />}
       </div>
       <div className="flex gap-1 border-b border-white/10" role="tablist">
-        {([['today', 'Today'], ['trends', 'Trends'], ['goal', 'Goal']] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`relative flex-1 px-3 py-2.5 text-sm font-semibold -mb-px border-b-2 transition-colors ${tab === k ? 'text-white! border-cyan-300' : 'border-transparent text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
+        {([['today', 'Today'], ['recipes', 'Recipes'], ['trends', 'Trends'], ['goal', 'Goal']] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => { if (k === 'recipes' && tab === 'recipes') setRecipeId(null); setTab(k); }}
+            className={`relative flex-1 px-2 py-2.5 text-sm font-semibold -mb-px border-b-2 transition-colors ${tab === k ? 'text-white! border-cyan-300' : 'border-transparent text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'today' && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} />}
+      {tab === 'today' && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} onOpenRecipe={openRecipe} />}
+      {tab === 'recipes' && <RecipesView openId={recipeId} setOpenId={setRecipeId} day={day} />}
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
     </div>

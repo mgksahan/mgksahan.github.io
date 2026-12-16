@@ -1,6 +1,6 @@
 // Food app targets math. Pure functions (no React, no store), kept identical to the backend's copy.
 // See docs/food-app.md for the rules.
-import type { Burn, FoodEntry, FoodGoal, Meal } from './trackStore';
+import type { Burn, FoodEntry, FoodGoal, Meal, Portion, Recipe } from './trackStore';
 
 export const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
@@ -169,4 +169,65 @@ export function weighInsFromFitness(rows: unknown): Weigh[] {
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && lbs > 0) by[d] = Math.round(lbs / 2.20462 * 10) / 10;
   }
   return Object.entries(by).map(([date, kg]) => ({ date, kg })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// --- recipes (see docs/food-app.md) ---
+/** Batch totals: the sum of the ingredients (never stored). */
+export const recipeTotals = (r: Pick<Recipe, 'ingredients'>): Totals => sum((r.ingredients || []) as unknown as FoodEntry[]);
+export const familyOf = (r: Recipe) => r.familyId || r.id;
+
+/** Every version of a family, newest first. */
+export function versionsOf(all: Record<string, Recipe>, familyId: string): Recipe[] {
+  const list = Object.values(all).filter(r => familyOf(r) === familyId);
+  const byId = Object.fromEntries(list.map(r => [r.id, r]));
+  const depth = (r: Recipe) => { let n = 0, c: Recipe | undefined = r; const seen = new Set<string>(); while (c?.prevId && !seen.has(c.id)) { seen.add(c.id); c = byId[c.prevId]; n++; } return n; };
+  // Newest first: by date, then by place in the prevId chain (versions made the same day)
+  return list.sort((a, b) => b.date.localeCompare(a.date) || depth(b) - depth(a) || b.updatedAt - a.updatedAt);
+}
+
+/** The latest version of each family (not superseded when possible), newest families first. */
+export function latestRecipes(all: Record<string, Recipe>, includeArchived = false): Recipe[] {
+  const by: Record<string, Recipe[]> = {};
+  for (const r of Object.values(all)) (by[familyOf(r)] ??= []).push(r);
+  const out: Recipe[] = [];
+  for (const list of Object.values(by)) {
+    const prevIds = new Set(list.map(r => r.prevId).filter(Boolean));
+    const sorted = list.sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
+    // Head = not superseded and nothing points back to it; fall back to the newest if versions made elsewhere disagree
+    const head = sorted.find(r => !r.superseded && !prevIds.has(r.id)) ?? sorted.find(r => !r.superseded) ?? sorted[0];
+    if (includeArchived || !head.archived) out.push(head);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+}
+
+/** Share of the batch a portion is; null when the recipe lacks servings / cooked weight for that mode. */
+export function portionFraction(r: Pick<Recipe, 'servings' | 'cookedWeightG'>, p: Portion): number | null {
+  if ('fraction' in p) return p.fraction > 0 ? p.fraction : null;
+  if ('servings' in p) return r.servings && p.servings > 0 ? p.servings / r.servings : null;
+  return r.cookedWeightG && p.grams > 0 ? p.grams / r.cookedWeightG : null;
+}
+
+const FRACTIONS: [number, string][] = [[1, 'whole batch'], [1 / 2, '1/2'], [1 / 3, '1/3'], [2 / 3, '2/3'], [1 / 4, '1/4'], [3 / 4, '3/4'], [1 / 5, '1/5'], [1 / 6, '1/6'], [1 / 8, '1/8']];
+const trim = (n: number) => String(Math.round(n * 100) / 100);
+/** Text for the entry's qty: "1/4 of batch", "350 g", "1.5 servings". */
+export function portionText(p: Portion): string {
+  if ('grams' in p) return `${trim(p.grams)} g`;
+  if ('servings' in p) return `${trim(p.servings)} serving${p.servings === 1 ? '' : 's'}`;
+  const f = FRACTIONS.find(([v]) => Math.abs(v - p.fraction) < 0.001);
+  return f ? (f[0] === 1 ? f[1] : `${f[1]} of batch`) : `${trim(p.fraction * 100)}% of batch`;
+}
+
+/** The food entry fields for a portion of a recipe version: totals x fraction, rounded to 1 decimal. */
+export function portionEntry(r: Recipe, p: Portion) {
+  const f = portionFraction(r, p) ?? 0;
+  const t = recipeTotals(r);
+  const r1 = (n: number) => Math.round(n * f * 10) / 10;
+  const anyFibre = r.ingredients.some(i => i.fibre != null);
+  const sources = new Set(r.ingredients.map(i => i.source));
+  return {
+    name: r.name, qty: portionText(p), recipeId: r.id, portion: p,
+    kcal: Math.round(t.kcal * f), protein: r1(t.protein), carbs: r1(t.carbs), fat: r1(t.fat),
+    ...(anyFibre ? { fibre: r1(t.fibre) } : {}),
+    source: (sources.has('estimate') ? 'estimate' : sources.size === 1 && sources.has('label') ? 'label' : 'manual') as FoodEntry['source'],
+  };
 }

@@ -1,16 +1,17 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen } from 'lucide-react';
 import { Burn, FoodEntry, Meal, saveFood, removeFood, uid } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Targets, addDays, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
+import { RecipePicker } from './FoodRecipes';
 import { card, field, btnPrimary, btnGhost, label, MACRO, fmtN, fmtDay, h2Style } from './ui';
 
-interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn }
+interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn; onOpenRecipe: (id: string) => void }
 
-export function TodayView({ day, setDay, entries, targets, burn }: Props) {
+export function TodayView({ day, setDay, entries, targets, burn, onOpenRecipe }: Props) {
   const today = todayKey();
   const mine = entries.filter(e => e.date === day).sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.updatedAt - b.updatedAt);
   const tot = sum(mine);
-  const [editing, setEditing] = useState<string | null>(null);   // entry id, or "new:<meal>"
+  const [editing, setEditing] = useState<string | null>(null);   // entry id, "new:<meal>" or "recipe:<meal>"
   const nb = 'rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white! disabled:opacity-30';
 
   return (
@@ -36,11 +37,16 @@ export function TodayView({ day, setDay, entries, targets, burn }: Props) {
               <span className="text-[12px] text-zinc-400 tabular-nums">{list.length ? `${fmtN(sub.kcal)} kcal · ${fmtN(sub.protein)}g P` : ''}</span>
             </div>
             {list.map(e => editing === e.id
-              ? <EntryForm key={e.id} init={e} onDone={() => setEditing(null)} />
-              : <EntryRow key={e.id} e={e} onOpen={() => setEditing(e.id)} />)}
+              ? <EntryForm key={e.id} init={e} onDone={() => setEditing(null)} onOpenRecipe={onOpenRecipe} />
+              : <EntryRow key={e.id} e={e} onOpen={() => setEditing(e.id)} onOpenRecipe={onOpenRecipe} />)}
             {editing === 'new:' + meal
               ? <EntryForm init={blank(day, meal)} isNew onDone={() => setEditing(null)} />
-              : <button onClick={() => setEditing('new:' + meal)} className="w-full flex items-center gap-1.5 px-4 py-2.5 text-[13px] text-cyan-300! hover:bg-white/[0.03]"><Plus size={14} />Add</button>}
+              : editing === 'recipe:' + meal
+              ? <RecipePicker date={day} meal={meal} onDone={() => setEditing(null)} />
+              : <div className="flex">
+                  <button onClick={() => setEditing('new:' + meal)} className="flex-1 flex items-center gap-1.5 px-4 py-2.5 text-[13px] text-cyan-300! hover:bg-white/[0.03]"><Plus size={14} />Add</button>
+                  <button onClick={() => setEditing('recipe:' + meal)} className="flex items-center gap-1.5 px-4 py-2.5 text-[13px] text-zinc-400! hover:text-cyan-300! hover:bg-white/[0.03]"><BookOpen size={13} />From recipe</button>
+                </div>}
           </section>
         );
       })}
@@ -131,13 +137,17 @@ function ExerciseLine({ burn, active }: { burn: Burn; active: number }) {
   return <div className="text-center text-[11px] text-zinc-500 tabular-nums -mt-1">{bits.join(' · ')}</div>;
 }
 
-function EntryRow({ e, onOpen }: { e: FoodEntry; onOpen: () => void }) {
+function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen: () => void; onOpenRecipe: (id: string) => void }) {
   return (
     <button onClick={onOpen} className="w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/5 hover:bg-white/[0.03]">
       {e.photoUrl ? <img src={e.photoUrl} alt="" className="h-9 w-9 rounded-md object-cover shrink-0" /> : null}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-sm text-white truncate">{e.name || 'Untitled'}</span>
+          {e.recipeId && <span role="button" tabIndex={0} title="Open the recipe version this came from"
+            onClick={ev => { ev.stopPropagation(); onOpenRecipe(e.recipeId!); }}
+            onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onOpenRecipe(e.recipeId!); } }}
+            className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-cyan-300/15 text-cyan-300 hover:bg-cyan-300/25">recipe</span>}
           {e.source === 'estimate' && <span className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-amber-300/15 text-amber-300">est.</span>}
         </div>
         <div className="text-[12px] text-zinc-500 truncate">{[e.time, e.qty, `P ${fmtN(e.protein)} · C ${fmtN(e.carbs)} · F ${fmtN(e.fat)}`].filter(Boolean).join(' · ')}</div>
@@ -147,7 +157,7 @@ function EntryRow({ e, onOpen }: { e: FoodEntry; onOpen: () => void }) {
   );
 }
 
-function EntryForm({ init, isNew, onDone }: { init: FoodEntry; isNew?: boolean; onDone: () => void }) {
+function EntryForm({ init, isNew, onDone, onOpenRecipe }: { init: FoodEntry; isNew?: boolean; onDone: () => void; onOpenRecipe?: (id: string) => void }) {
   const [f, setF] = useState(init);
   const set = <K extends keyof FoodEntry>(k: K, v: FoodEntry[K]) => setF(x => ({ ...x, [k]: v }));
   const num = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => (
@@ -183,6 +193,7 @@ function EntryForm({ init, isNew, onDone }: { init: FoodEntry; isNew?: boolean; 
       </div>
       <input className={field} placeholder="Note" value={f.note ?? ''} onChange={e => set('note', e.target.value)} />
       <div className="flex gap-2 items-center">
+        {f.recipeId && onOpenRecipe && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="inline-flex items-center gap-1 text-[12px] text-cyan-300!"><BookOpen size={12} />Recipe</button>}
         {!isNew && <button type="button" onClick={() => { removeFood(f.id); onDone(); }} className="rounded-lg border border-white/10 p-2 text-zinc-500! hover:text-red-400! hover:border-red-400/50" aria-label="Delete"><Trash2 size={14} /></button>}
         <button type="button" onClick={onDone} className={`${btnGhost} ml-auto`}>Cancel</button>
         <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>{isNew ? 'Add' : 'Save'}</button>
