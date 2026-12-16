@@ -1,30 +1,47 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen } from 'lucide-react';
 import { Burn, FoodEntry, Meal, saveFood, removeFood, uid } from '../../lib/trackStore';
-import { MEALS, MEAL_LABEL, Targets, addDays, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
+import { MEALS, MEAL_LABEL, Targets, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
+import { Chart } from './FoodTrends';
 import { card, field, btnPrimary, btnGhost, label, MACRO, fmtN, fmtDay, h2Style } from './ui';
 
-interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn; onOpenRecipe: (id: string) => void }
+interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn; weights: Weigh[]; onOpenRecipe: (id: string) => void }
 
-export function TodayView({ day, setDay, entries, targets, burn, onOpenRecipe }: Props) {
+const nb = 'rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white! disabled:opacity-30';
+
+export function DayStepper({ day, setDay, className = 'flex' }: { day: string; setDay: (d: string) => void; className?: string }) {
+  const today = todayKey();
+  return (
+    <div className={`${className} items-center gap-2`}>
+      <button className={nb} onClick={() => setDay(addDays(day, -1))} aria-label="Previous day"><ChevronLeft size={16} /></button>
+      <div className="flex-1 text-center text-sm font-semibold text-white">{day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : fmtDay(day)}</div>
+      {day !== today && <button className="text-[12px] text-cyan-300!" onClick={() => setDay(today)}>Today</button>}
+      <button className={nb} onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day"><ChevronRight size={16} /></button>
+    </div>
+  );
+}
+
+// Phone: stepper, summary, meals (one column). Desktop: meals with macro columns on the left, sticky summary + 7-day mini trend
+// on the right; the stepper moves into the app header.
+export function TodayView({ day, setDay, entries, targets, burn, weights, onOpenRecipe }: Props) {
   const today = todayKey();
   const mine = entries.filter(e => e.date === day).sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.updatedAt - b.updatedAt);
   const tot = sum(mine);
   const [editing, setEditing] = useState<string | null>(null);   // entry id, "new:<meal>" or "recipe:<meal>"
-  const nb = 'rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white! disabled:opacity-30';
-
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <button className={nb} onClick={() => setDay(addDays(day, -1))} aria-label="Previous day"><ChevronLeft size={16} /></button>
-        <div className="flex-1 text-center text-sm font-semibold text-white">{day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : fmtDay(day)}</div>
-        {day !== today && <button className="text-[12px] text-cyan-300!" onClick={() => setDay(today)}>Today</button>}
-        <button className={nb} onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day"><ChevronRight size={16} /></button>
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-5">
+      <DayStepper day={day} setDay={setDay} className="flex lg:hidden" />
+
+      <aside className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
+        <Summary tot={tot} targets={targets} burn={burn} day={day} today={today} />
+        <MiniTrend day={day} entries={entries} weights={weights} target={targets.baseKcal} />
+      </aside>
+
+      <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
+      <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_64px_64px_64px_80px] px-4 -mb-1 text-[11px] uppercase tracking-[0.08em] text-zinc-500 tabular-nums">
+        <span>Food</span><span className="text-right">Protein</span><span className="text-right">Carbs</span><span className="text-right">Fat</span><span className="text-right">kcal</span>
       </div>
-
-      <Summary tot={tot} targets={targets} burn={burn} day={day} today={today} />
-
       {mine.length === 0 && <div className="rounded-xl border border-dashed border-white/15 px-4 py-3 text-center text-[13px] text-zinc-400">Send Claude a photo or "I ate…" to log food</div>}
 
       {MEALS.map(meal => {
@@ -34,7 +51,8 @@ export function TodayView({ day, setDay, entries, targets, burn, onOpenRecipe }:
           <section key={meal} className={`${card} !p-0 overflow-hidden`}>
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5">
               <h2 className="text-sm font-semibold text-white" style={h2Style}>{MEAL_LABEL[meal]}</h2>
-              <span className="text-[12px] text-zinc-400 tabular-nums">{list.length ? `${fmtN(sub.kcal)} kcal · ${fmtN(sub.protein)}g P` : ''}</span>
+              <span className="text-[12px] text-zinc-400 tabular-nums lg:hidden">{list.length ? `${fmtN(sub.kcal)} kcal · ${fmtN(sub.protein)}g P` : ''}</span>
+              {list.length > 0 && <MacroCols e={sub} cls="text-[12px] text-zinc-400" kcalCls="text-[13px] font-semibold text-zinc-100" />}
             </div>
             {list.map(e => editing === e.id
               ? <EntryForm key={e.id} init={e} onDone={() => setEditing(null)} onOpenRecipe={onOpenRecipe} />
@@ -50,6 +68,29 @@ export function TodayView({ day, setDay, entries, targets, burn, onOpenRecipe }:
           </section>
         );
       })}
+      </div>
+    </div>
+  );
+}
+
+// Desktop-only macro columns (Protein, Carbs, Fat, kcal), aligned with the column header above the meals
+function MacroCols({ e, cls = 'text-[13px] text-zinc-400', kcalCls = 'text-sm text-zinc-200' }: { e: { kcal: number; protein: number; carbs: number; fat: number }; cls?: string; kcalCls?: string }) {
+  return (
+    <span className="hidden lg:grid grid-cols-[64px_64px_64px_80px] shrink-0 tabular-nums text-right">
+      <span className={cls}>{fmtN(e.protein)}</span><span className={cls}>{fmtN(e.carbs)}</span><span className={cls}>{fmtN(e.fat)}</span><span className={kcalCls}>{fmtN(e.kcal)}</span>
+    </span>
+  );
+}
+
+// Desktop only: last 7 days (ending on the shown day) of kcal vs base target and body weight
+function MiniTrend({ day, entries, weights, target }: { day: string; entries: FoodEntry[]; weights: Weigh[]; target: number | null }) {
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(day, i - 6)), [day]);
+  const totals = useMemo(() => dailyTotals(entries), [entries]);
+  const wBy = Object.fromEntries(weights.map(w => [w.date, w.kg]));
+  return (
+    <div className="hidden lg:flex flex-col gap-3">
+      <Chart title="Calories · 7 days" unit="kcal" days={days} vals={days.map(d => totals[d]?.kcal ?? null)} target={target} kind="bar" color="#67e8f9" H={90} />
+      <Chart title="Weight · 7 days" unit="kg" days={days} vals={days.map(d => wBy[d] ?? null)} target={null} kind="line" color="#a5b4fc" decimals={1} empty="No weigh-ins this week" H={90} />
     </div>
   );
 }
@@ -150,9 +191,11 @@ function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen: () => voi
             className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-cyan-300/15 text-cyan-300 hover:bg-cyan-300/25">recipe</span>}
           {e.source === 'estimate' && <span className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-amber-300/15 text-amber-300">est.</span>}
         </div>
-        <div className="text-[12px] text-zinc-500 truncate">{[e.time, e.qty, `P ${fmtN(e.protein)} · C ${fmtN(e.carbs)} · F ${fmtN(e.fat)}`].filter(Boolean).join(' · ')}</div>
+        <div className="text-[12px] text-zinc-500 truncate lg:hidden">{[e.time, e.qty, `P ${fmtN(e.protein)} · C ${fmtN(e.carbs)} · F ${fmtN(e.fat)}`].filter(Boolean).join(' · ')}</div>
+        {(e.time || e.qty) && <div className="hidden lg:block text-[12px] text-zinc-500 truncate">{[e.time, e.qty].filter(Boolean).join(' · ')}</div>}
       </div>
-      <span className="text-sm text-zinc-200 tabular-nums shrink-0">{fmtN(e.kcal)}</span>
+      <span className="text-sm text-zinc-200 tabular-nums shrink-0 lg:hidden">{fmtN(e.kcal)}</span>
+      <MacroCols e={e} />
     </button>
   );
 }

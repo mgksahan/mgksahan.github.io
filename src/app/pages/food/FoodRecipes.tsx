@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, Plus, Trash2, Search, Archive, ArchiveRestore, Pencil, Utensils } from 'lucide-react';
 import { Meal, Portion, Recipe, RecipeIngredient, archiveRecipe, saveFood, saveRecipe, saveRecipeVersion, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Totals, familyOf, latestRecipes, portionEntry, portionFraction, recipeTotals, todayKey, versionsOf } from '../../lib/food';
-import { card, field, btnPrimary, btnGhost, label, fmtN, fmtDay, h2Style } from './ui';
+import { card, field, btnPrimary, btnGhost, label, fmtN, fmtDay, h2Style, useIsDesktop } from './ui';
 
 // Recipes tab: batch recipes made of ingredients; log a portion of one as a normal food entry (a snapshot with recipeId).
 // Editing saves a new version by default; Claude (MCP) also writes versions. See docs/food-app.md.
@@ -16,14 +16,24 @@ export function RecipesView({ openId, setOpenId, day }: Props) {
   const all = useRecipes();
   const [editing, setEditing] = useState<{ mode: 'new' | 'version' | 'fix'; from?: Recipe } | null>(null);
   const open = openId ? all[openId] : undefined;
+  const desk = useIsDesktop();
 
-  if (editing) return (
-    <RecipeEditor init={editing.from} mode={editing.mode}
-      onDone={id => { setEditing(null); if (id) setOpenId(id); }} />
+  const pane = editing
+    ? <RecipeEditor init={editing.from} mode={editing.mode}
+        onDone={id => { setEditing(null); if (id) setOpenId(id); }} />
+    : open
+    ? <RecipeDetail r={open} all={all} day={day} setOpenId={setOpenId}
+        onEdit={mode => setEditing({ mode, from: open })} />
+    : null;
+  const list = <RecipeList all={all} selectedFamily={open ? familyOf(open) : null} onOpen={id => { setEditing(null); setOpenId(id); }} onNew={() => setEditing({ mode: 'new' })} />;
+  // Phone: list, or the open recipe / editor full width. Desktop: list on the left, detail / editor on the right.
+  if (!desk) return pane ?? list;
+  return (
+    <div className="grid grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+      <div className="sticky top-4">{list}</div>
+      {pane ?? <div className="rounded-xl border border-dashed border-white/15 px-4 py-10 text-center text-[13px] text-zinc-400">Pick a recipe to see its totals, ingredients and versions</div>}
+    </div>
   );
-  if (open) return <RecipeDetail r={open} all={all} day={day} setOpenId={setOpenId}
-    onEdit={mode => setEditing({ mode, from: open })} />;
-  return <RecipeList all={all} onOpen={setOpenId} onNew={() => setEditing({ mode: 'new' })} />;
 }
 
 function perLine(r: Recipe) {
@@ -32,7 +42,7 @@ function perLine(r: Recipe) {
   return `${fmtN(t.kcal)} kcal · ${fmtN(t.protein)}g P per batch`;
 }
 
-function RecipeList({ all, onOpen, onNew }: { all: Record<string, Recipe>; onOpen: (id: string) => void; onNew: () => void }) {
+function RecipeList({ all, selectedFamily, onOpen, onNew }: { all: Record<string, Recipe>; selectedFamily: string | null; onOpen: (id: string) => void; onNew: () => void }) {
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const heads = useMemo(() => latestRecipes(all, true), [all]);
@@ -41,7 +51,8 @@ function RecipeList({ all, onOpen, onNew }: { all: Record<string, Recipe>; onOpe
   const live = heads.filter(r => !r.archived && match(r));
   const archived = heads.filter(r => r.archived && match(r));
   const row = (r: Recipe) => (
-    <button key={r.id} onClick={() => onOpen(r.id)} className="w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/5 last:border-b-0 hover:bg-white/[0.03]">
+    <button key={r.id} onClick={() => onOpen(r.id)} aria-current={familyOf(r) === selectedFamily || undefined}
+      className={`w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/5 last:border-b-0 hover:bg-white/[0.03] ${familyOf(r) === selectedFamily ? 'bg-white/[0.06] shadow-[inset_2px_0_0_#67e8f9]' : ''}`}>
       <div className="flex-1 min-w-0">
         <div className="text-sm text-white truncate">{r.name || 'Untitled'}</div>
         <div className="text-[12px] text-zinc-500 truncate tabular-nums">{fmtDay(r.date)} · {perLine(r)}</div>
@@ -92,7 +103,7 @@ function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Reco
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <button className="rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white!" onClick={() => setOpenId(null)} aria-label="Back to recipes"><ChevronLeft size={16} /></button>
+        <button className="rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white! lg:hidden" onClick={() => setOpenId(null)} aria-label="Back to recipes"><ChevronLeft size={16} /></button>
         <h2 className="flex-1 min-w-0 truncate text-base font-semibold text-white" style={{ ...h2Style, fontSize: 16 }}>{r.name || 'Untitled'}</h2>
         {r.archived && <span className="rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-white/10 text-zinc-400">archived</span>}
       </div>
