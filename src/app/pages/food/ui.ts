@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 // Shared styling for the Food app (same conventions as the Track page)
 export const card = 'rounded-xl border border-white/10 bg-[#141518] p-4';
 export const field = 'w-full min-w-0 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#141518]';
@@ -16,3 +18,8 @@ export const fmtDay = (k: string) => {
 };
 // The site's global h2 is a big display heading; app cards want a small one
 export const h2Style = { margin: 0, fontSize: 14, lineHeight: 1.3, letterSpacing: 'normal', maxWidth: 'none' } as const;
+
+// Desktop layout (Tailwind's lg breakpoint). Prefer lg: classes; use this only where the structure differs (e.g. Recipes split pane).
+const DESK = '(min-width: 1024px)';
+const deskSub = (fn: () => void) => { const m = window.matchMedia(DESK); m.addEventListener('change', fn); return () => m.removeEventListener('change', fn); };
+export const useIsDesktop = () => useSyncExternalStore(deskSub, () => window.matchMedia(DESK).matches, () => false);

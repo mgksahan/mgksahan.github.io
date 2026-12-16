@@ -12,6 +12,15 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 | Trends | `FoodTrends.tsx` | 7 / 30 days: kcal bars vs base target (no exercise) (amber = over), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
 | Goal | `FoodGoal.tsx` | Goal form (`foodgoal` fields) and the computed maintenance, method, kcal + protein targets, projected date. Notes that the base excludes exercise when burn data exists. |
 
+## Layout
+
+- Phone (< 1024px): header card ("‹ Apps", title, sync), tab row, one column per tab.
+- Desktop (Tailwind `lg`, ≥ 1024px, container max 1200px): one header row with "‹ Apps", segmented tabs and (Today) the date stepper.
+  Today = meals with Protein/Carbs/Fat/kcal columns on the left, sticky summary + 7-day kcal/weight mini charts on the right;
+  Recipes = list | detail/editor split pane (`useIsDesktop()` in `ui.ts`); Trends = wide kcal chart, protein + weight side by side;
+  Goal = form | targets + "How it's worked out". Mostly `lg:` classes, so the phone markup is unchanged.
+- The "‹ Apps" link has class `shell-hide` (the native app shell hides it and shows its own back button).
+
 ## Data flow
 
 ```mermaid

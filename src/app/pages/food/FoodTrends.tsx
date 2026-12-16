@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FoodEntry } from '../../lib/trackStore';
 import { Targets, Weigh, addDays, dailyTotals, todayKey } from '../../lib/food';
-import { card, fmtN, fmtDay, h2Style } from './ui';
+import { card, fmtN, fmtDay, h2Style, useIsDesktop } from './ui';
 
 // Three single-series charts (one y-scale each): kcal bars vs target, protein line vs target, body weight.
 // Tap or hover a day to read its values.
@@ -17,9 +17,10 @@ export function TrendsView({ entries, weights, targets }: { entries: FoodEntry[]
   const wt = days.map(d => wBy[d] ?? null);
   const logged = kcal.filter((v): v is number => v !== null);
   const avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
+  const desk = useIsDesktop();   // desktop: calories full width, protein + weight side by side, wider viewBoxes
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:gap-5">
       <div className="flex items-center gap-2">
         <div className="inline-flex border border-white/10 rounded-lg p-0.5 gap-0.5">
           {([7, 30] as const).map(r => (
@@ -28,18 +29,21 @@ export function TrendsView({ entries, weights, targets }: { entries: FoodEntry[]
         </div>
         <span className="ml-auto text-[12px] text-zinc-400 tabular-nums">{avg !== null ? `avg ${fmtN(avg)} kcal over ${logged.length} logged day${logged.length === 1 ? '' : 's'}` : 'nothing logged yet'}</span>
       </div>
-      <Chart title="Calories" unit="kcal" days={days} vals={kcal} target={targets.baseKcal} kind="bar" color="#67e8f9" />
-      <Chart title="Protein" unit="g" days={days} vals={prot} target={targets.protein} kind="line" color="#67e8f9" />
-      <Chart title="Body weight" unit="kg" days={days} vals={wt} target={null} kind="line" color="#a5b4fc" decimals={1} empty="No weigh-ins in this range" />
+      <Chart title="Calories" unit="kcal" days={days} vals={kcal} target={targets.baseKcal} kind="bar" color="#67e8f9" {...(desk ? { W: 900, H: 170 } : {})} />
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-5">
+        <Chart title="Protein" unit="g" days={days} vals={prot} target={targets.protein} kind="line" color="#67e8f9" {...(desk ? { W: 440, H: 150 } : {})} />
+        <Chart title="Body weight" unit="kg" days={days} vals={wt} target={null} kind="line" color="#a5b4fc" decimals={1} empty="No weigh-ins in this range" {...(desk ? { W: 440, H: 150 } : {})} />
+      </div>
     </div>
   );
 }
 
-interface ChartProps { title: string; unit: string; days: string[]; vals: (number | null)[]; target: number | null; kind: 'bar' | 'line'; color: string; decimals?: number; empty?: string }
+interface ChartProps { title: string; unit: string; days: string[]; vals: (number | null)[]; target: number | null; kind: 'bar' | 'line'; color: string; decimals?: number; empty?: string; W?: number; H?: number }
 
-function Chart({ title, unit, days, vals, target, kind, color, decimals = 0, empty = 'Nothing logged in this range' }: ChartProps) {
+// W/H set the viewBox: a wider W keeps a wide chart from getting very tall (text scales with the chart)
+export function Chart({ title, unit, days, vals, target, kind, color, decimals = 0, empty = 'Nothing logged in this range', W = 320, H = 120 }: ChartProps) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 320, H = 120, padL = 34, padR = 6, padT = 8, padB = 18;
+  const padL = 34, padR = 6, padT = 8, padB = 18;
   const nums = vals.filter((v): v is number => v !== null);
   const fmt = (v: number) => (decimals ? v.toFixed(decimals) : fmtN(v));
   let lo = 0, hi = Math.max(1, ...nums, target ?? 0) * 1.08;
@@ -50,7 +54,7 @@ function Chart({ title, unit, days, vals, target, kind, color, decimals = 0, emp
   const n = days.length, step = (W - padL - padR) / n;
   const x = (i: number) => padL + step * i + step / 2;
   const y = (v: number) => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo || 1));
-  const bw = Math.max(2, Math.min(18, step - 2));
+  const bw = Math.max(2, Math.min(18 * W / 320, step - 2));
   const pts = vals.map((v, i) => (v === null ? null : [x(i), y(v)] as const)).filter(Boolean) as (readonly [number, number])[];
   const ticks = [lo, (lo + hi) / 2, hi];
   const sel = hover ?? lastIdx(vals);
