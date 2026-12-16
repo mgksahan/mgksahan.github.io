@@ -35,7 +35,8 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
   const last = weights[weights.length - 1];
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
+      <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:gap-5">
       <div className={`${card} flex flex-col gap-2.5`}>
         <h2 className="text-sm font-semibold text-white" style={h2Style}>Your targets</h2>
         {targets.kcal === null
@@ -59,8 +60,10 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
             </div>
           </>}
       </div>
+      <HowItWorks />
+      </div>
 
-      <form className={`${card} flex flex-col gap-3`} onSubmit={e => { e.preventDefault(); save(); }}>
+      <form className={`${card} flex flex-col gap-3 lg:col-start-1 lg:row-start-1`} onSubmit={e => { e.preventDefault(); save(); }}>
         <h2 className="text-sm font-semibold text-white" style={h2Style}>Goal</h2>
         <div className="grid grid-cols-2 gap-2">
           {inp('targetWeight', 'Target weight kg', 'e.g. 75')}
@@ -92,3 +95,19 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
 const Stat = ({ k, v }: { k: string; v: string }) => (
   <div className="rounded-lg bg-white/[0.03] border border-white/5 px-3 py-2"><div className={label}>{k}</div><div className="text-base font-semibold text-white tabular-nums">{v}</div></div>
 );
+
+// Desktop only (there is room beside the form): how the numbers above are worked out. Mirrors docs/food-app.md "Targets math".
+function HowItWorks() {
+  const li = 'pl-3 border-l border-white/10';
+  return (
+    <div className={`${card} hidden lg:flex flex-col gap-2 text-[12px] leading-relaxed text-zinc-400`}>
+      <h2 className="text-sm font-semibold text-white" style={h2Style}>How it's worked out</h2>
+      <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Maintenance</span>: adaptive once there are 10 logged days and 2 weigh-ins in the last 28 days
+        (average intake minus the weight trend × 7,700 kcal/kg). Before that, Mifflin-St Jeor × activity if height, age and sex are set, else weight × 33.</p>
+      <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Daily calories</span> (the base) = maintenance + kg per week × 7,700 ÷ 7, unless you set a kcal override.
+        Each day, {Math.round(EXERCISE_FACTOR * 100)}% of Fitbit active calories is added on top.</p>
+      <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Protein</span> = g/kg × latest weight (default {DEFAULT_PROTEIN_PER_KG}). Fat is 25% of calories, carbs the rest.</p>
+      <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Reach target</span> = today + (target − current weight) ÷ kg per week.</p>
+    </div>
+  );
+}
