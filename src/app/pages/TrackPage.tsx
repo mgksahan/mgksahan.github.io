@@ -413,7 +413,7 @@ export function Tracker() {
       <div className={`flex flex-col gap-3.5 min-w-0 w-full ${mini ? '' : 'lg:w-[360px]'}`}>
         <div className={`${card} flex flex-col gap-3`}>
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<Timer size={18} className="text-cyan-300" aria-hidden />Time Tracker</h1>
+            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<Timer size={18} className="text-cyan-300" aria-hidden />Time Tracker</h1>
             <div className="flex items-center gap-2">
               <SyncPill sync={sync} />
               {installEvt && (

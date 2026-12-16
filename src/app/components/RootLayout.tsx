@@ -167,7 +167,7 @@ export function RootLayout() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="border-b border-[#22313a] bg-[#0b1115]/90 backdrop-blur sticky top-0 z-30">
+      <header className="shell-hide border-b border-[#22313a] bg-[#0b1115]/90 backdrop-blur sticky top-0 z-30">
         <div className="max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between text-[0.95rem]">
           <Link to="/" className="font-mono text-[#8399a4] hover:text-[#6fd3ff] transition-colors no-underline">
             sahan.gamage
