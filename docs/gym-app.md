@@ -96,7 +96,8 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
   retried on reconnect and every 30 seconds. The header and workout bar show the sync state.
 - Whether today's workout is open or finished is a cloud row: pseudo-exercise `__SESSION_STATE__` (one row per
   date, `raw_logs` = `open` | `finished`, like `Body Weight`). The first ticked set writes `open`; Finish and
-  Discard write `finished`. It rides the same queue, so it works offline, and every device agrees. "Resume"
+  Discard write `finished`. It rides the same queue, so it works offline, and every device agrees. The `/app` hub also
+  reads these markers for "last workout" and the 14-day dots (cached in `hub_gym_days_v1`). "Resume"
   shows when the marker is `open`. With no marker (older days) the device's own `peak_active_session` draft
   (version 2, today only, needs a ticked set) is used, then the fallback "today has app-logged sets and this
   device's `peak_finished_date` is not today".

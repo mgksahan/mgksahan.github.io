@@ -1,6 +1,6 @@
 # Organizer at sahangamage.click/app/time (alias /app/organizer)
 
-Read this first when working on the Organizer (formerly the "Time" tracker; code and kinds still say track/Track). It lives at `/app/time`, with `/app/organizer` as an alias route (same `TrackPage`), the "Organizer" app inside the personal app hub at `/app` (`HubPage.tsx`, owner only: tiles for Organizer, Food, Gym, Fitness; the Organizer tile/panel shows today's story points and tracked time). Old `/track` URLs redirect to `/app/time`, keeping query and hash (`TrackRedirect` in `routes.tsx`). Owner only (signed-out visitors go to `/login?next=/app/time`). The "‹" before the title goes back to `/app`.
+Read this first when working on the Organizer (formerly the "Time" tracker; code and kinds still say track/Track). It lives at `/app/time`, with `/app/organizer` as an alias route (same `TrackPage`), the "Organizer" app inside the personal app hub at `/app` (`HubPage.tsx`, owner only: phone shows a hero strip, tiles and the next tasks; desktop is a control center with a hero row (points today vs 7-day average, kcal ring, weight, focus time) and Organizer/Food/Body/Gym panels; tasks can be ticked from "Up next"). Old `/track` URLs redirect to `/app/time`, keeping query and hash (`TrackRedirect` in `routes.tsx`). Owner only (signed-out visitors go to `/login?next=/app/time`). The "‹" before the title goes back to `/app`.
 Backend resources live in `my-aws-environment/terraform/website-backend` (`TrackerItems` table, `TrackFunction`).
 
 ## What it is
