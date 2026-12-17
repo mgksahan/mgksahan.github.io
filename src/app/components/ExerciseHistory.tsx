@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { localToday } from '../lib/gymPlan';
 import { X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { FitnessRow, parseSets, toKg } from '../lib/gymPlan';
+import { FitnessRow, MAIN_LIFTS, PLAN_START, epley, parseSets, planMainLift, toKg, workingSets } from '../lib/gymPlan';
 import { displayName } from '../lib/exerciseMedia';
 import { STANDARDS, TIERS, TIER_BAR, TIER_TEXT, rankOf } from '../lib/strengthStandards';
 
@@ -42,10 +42,25 @@ const sessionDate = (d: string) => {
 };
 
 // Every logged session for this exercise, newest first: sets, est. 1RM, volume and any note
-function SessionList({ rows, pullUpBw }: { rows: FitnessRow[]; pullUpBw?: (date: string) => number }) {
+function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; rows: FitnessRow[]; pullUpBw?: (date: string) => number; bodyWeightLb: number }) {
   const [shown, setShown] = useState(8);
   const sessions = useMemo(() => rows.filter(r => isDate(r.workout_date) && r.raw_logs)
     .sort((a, b) => b.workout_date.localeCompare(a.workout_date)), [rows]);
+  // Main lifts: what the plan prescribed before each session (replayed from the history before it) vs what was done
+  const targets = useMemo(() => {
+    const out = new Map<string, { lb: number; reps: number; wave: string; did: { lb: number; reps: number }; hit: boolean }>();
+    if (!MAIN_LIFTS.includes(name)) return out;
+    for (const r of sessions) {
+      if (r.workout_date < PLAN_START) continue;
+      const bw = pullUpBw ? pullUpBw(r.workout_date) || bodyWeightLb : bodyWeightLb;
+      const plan = planMainLift(name, rows.filter(x => x.workout_date < r.workout_date), bw);
+      const sets = workingSets(r).map(x => ({ ...x, lb: pullUpBw && x.lb < bw * 0.6 ? x.lb + bw : x.lb }));
+      const top = sets.reduce<{ lb: number; reps: number } | null>((b, x) => (!b || x.lb > b.lb || (x.lb === b.lb && x.reps > b.reps) ? x : b), null);
+      if (!plan || !top) continue;
+      out.set(r.workout_date, { ...plan.top, wave: plan.phase === 'deload' ? 'Deload' : `Wave ${plan.phase}`, did: top, hit: epley(top.lb, top.reps) >= epley(plan.top.lb, plan.top.reps) * 0.995 });
+    }
+    return out;
+  }, [sessions, rows, name, pullUpBw, bodyWeightLb]);
   if (!sessions.length) return null;
   const today = localToday();
   return (
@@ -71,6 +86,15 @@ function SessionList({ rows, pullUpBw }: { rows: FitnessRow[]; pullUpBw?: (date:
                   {Number(r.one_rep_max_lbs) > 0 ? `1RM ${Math.round(Number(r.one_rep_max_lbs))} lb · ` : ''}vol {Math.round(vol).toLocaleString()}
                 </span>
               </div>
+              {targets.get(r.workout_date) && (() => {
+                const t = targets.get(r.workout_date)!;
+                return (
+                  <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                    <span className={`px-1.5 py-0.5 rounded ${t.hit ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'}`}>{t.hit ? 'Hit' : 'Missed'}</span>
+                    <span className="text-zinc-400">Target {Math.round(t.lb)}×{t.reps} · did {Math.round(t.did.lb)}×{t.did.reps} · {t.wave}</span>
+                  </div>
+                );
+              })()}
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {sets.map((s, i) => (
                   <span key={i} className={`px-2 py-0.5 rounded-md font-mono text-xs tabular-nums ${s.warm ? 'bg-amber-400/10 text-amber-200/80' : 'bg-white/[0.06] text-zinc-100'}`}>
@@ -304,7 +328,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose }: {
               <p className="text-[11px] text-zinc-500">{visible.length} session{visible.length === 1 ? '' : 's'} shown</p>
             </div>
 
-            <SessionList rows={rows} pullUpBw={name === 'Weighted Pull-Up' ? bwAt : undefined} />
+            <SessionList name={name} rows={rows} pullUpBw={name === 'Weighted Pull-Up' ? bwAt : undefined} bodyWeightLb={bwNow || 160} />
           </>
         )}
       </div>

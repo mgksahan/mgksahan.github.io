@@ -53,7 +53,7 @@ flowchart LR
 | `src/app/lib/gymPlan.ts` | All plan logic and the routine itself (`getPowerbuildingRoutine`). Read its header comment for the progression rules. |
 | `src/app/components/WorkoutSession.tsx` | Logging screen: swipe pager, set rows, rest timer, session clock, plates, notes. |
 | `src/app/lib/offlineLog.ts` | Queue + sync + `buildPayload` (turns entered sets into a cloud row). |
-| `src/app/components/ExerciseHistory.tsx` | Graph (1RM, volume, x bodyweight), ranges, tier ladder, every past session. |
+| `src/app/components/ExerciseHistory.tsx` | Graph (1RM, volume, x bodyweight), ranges, tier ladder, every past session. For the three main lifts each session shows the plan's target (replayed from the history before it) vs what was done, Hit / Missed. |
 | `src/app/components/ExerciseNotes.tsx` | Past notes list. |
 | `src/app/lib/strengthStandards.ts` | Bodyweight-ratio tiers (Beginner to Elite). Approximate numbers; edit freely. |
 | `src/app/lib/exerciseMedia.ts` | Exercise pictures (public domain, `public/exercises/`), muscle, and display names. |
@@ -89,6 +89,9 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
   only project one week ahead).
 - Swaps: either/or exercises are defined in `ALTERNATIVE_PAIRS` (`gymPlan.ts`); the page opens on the one done
   most recently.
+
+The MCP server (`my-aws-environment/terraform/mcp`, tool `gym_history`) has a JS port of the main-lift replay
+(`src/gymPlan.mjs`). Change the progression rules in both places.
 
 ## Offline behaviour
 
