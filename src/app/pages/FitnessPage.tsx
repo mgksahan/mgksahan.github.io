@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { apiService } from '../../apiService';
-import { Search, ChevronDown, Dumbbell, Scale, X, Droplet, Info, BarChart3 } from 'lucide-react';
+import { Search, ChevronDown, Dumbbell, Scale, X, Droplet, Info, BarChart3, RefreshCw } from 'lucide-react';
 import { Glass, Label, Big, Spark, Delta, Empty, ACC, num } from '../components/appkit';
 import { useAuth } from '../context/AuthContext';
 import { weighInsFromFitness, slopeKgPerDay, todayKey, addDays, type Weigh } from '../lib/food';
@@ -209,7 +209,23 @@ function TagChips({ tag, onChange, small, readOnly }: { tag?: WeighTag | null; o
   );
 }
 
-function WeightView({ rows, admin, unit, setUnit }: { rows: unknown[]; admin: boolean; unit: Unit; setUnit: (u: Unit) => void }) {
+// Owner-only: ask the backend to pull the latest weigh-ins from Renpho now (it also runs nightly), then reload.
+function SyncButton({ onSynced }: { onSynced: () => Promise<void> }) {
+  const [st, setSt] = useState<'idle' | 'busy' | 'ok' | 'err'>('idle');
+  const run = async () => {
+    setSt('busy');
+    try { await apiService.syncRenphoWeight(); await onSynced(); setSt('ok'); } catch { setSt('err'); }
+    setTimeout(() => setSt('idle'), 3000);
+  };
+  return (
+    <button type="button" onClick={run} disabled={st === 'busy'} title="Pull the latest weigh-ins from Renpho"
+      className="inline-flex items-center gap-1 rounded-md border border-white/10 px-1.5 py-0.5 text-[11.5px] text-zinc-300! hover:bg-white/[0.06] disabled:opacity-60">
+      <RefreshCw size={11} className={st === 'busy' ? 'animate-spin' : ''} />{st === 'busy' ? 'Syncing' : st === 'ok' ? 'Synced' : st === 'err' ? 'Failed' : 'Sync now'}
+    </button>
+  );
+}
+
+function WeightView({ rows, admin, unit, setUnit, onSync }: { rows: unknown[]; admin: boolean; unit: Unit; setUnit: (u: Unit) => void; onSync: () => Promise<void> }) {
   const tags = useTags();
   useEffect(() => { void refreshWeighTags(true); }, []);
   const weighs = useMemo(() => weighInsFromFitness(rows), [rows, tags]);   // tags: re-apply when they change
@@ -258,7 +274,7 @@ function WeightView({ rows, admin, unit, setUnit }: { rows: unknown[]; admin: bo
         </Glass>
 
         <Glass glow={POOP} className="p-5 col-span-2 sm:col-span-1">
-          <div className="flex items-center"><Label>Today's weigh-in</Label><span className="ml-auto text-[12px] text-zinc-500" style={num}>{todayW ? `${fmt(u(todayW.raw ?? todayW.kg))} ${unitL}` : 'not synced yet'}</span></div>
+          <div className="flex items-center"><Label>Today's weigh-in</Label><span className="ml-auto text-[12px] text-zinc-500" style={num}>{todayW ? `${fmt(u(todayW.raw ?? todayW.kg))} ${unitL}` : 'not synced yet'}</span>{admin && <span className="ml-2"><SyncButton onSynced={onSync} /></span>}</div>
           {admin ? (
             <>
               <div className="mt-3"><TagChips tag={todayTag} onChange={t => setTag(today, t)} /></div>
@@ -441,12 +457,13 @@ export function FitnessPage() {
   const [exercises, setExercises] = useState<string[]>([]);
   const [bodyRows, setBodyRows] = useState<unknown[]>([]);
   const [bodyLoaded, setBodyLoaded] = useState(false);
+  const loadBody = useCallback(() => apiService.fetchFitnessHistory(BW).then((r: unknown) => setBodyRows(Array.isArray(r) ? r : [])), []);
   const [view, setView] = useStored<string>('body_view', BW);
   const [unit, setUnit] = useStored<Unit>('body_unit', 'kg');
 
   useEffect(() => {
     apiService.fetchFitnessExercises().then((l: unknown) => setExercises(Array.isArray(l) ? (l as string[]).filter(n => !n.startsWith('__')) : [])).catch(() => { });
-    apiService.fetchFitnessHistory(BW).then((r: unknown) => setBodyRows(Array.isArray(r) ? r : [])).catch(() => { }).finally(() => setBodyLoaded(true));
+    loadBody().catch(() => { }).finally(() => setBodyLoaded(true));
   }, []);
   const lifts = exercises.filter(e => e !== BW);
   const lift = view !== BW ? view : '';
@@ -465,7 +482,7 @@ export function FitnessPage() {
           </div>
         </div>
         {view === BW
-          ? (bodyLoaded ? <WeightView rows={bodyRows} admin={admin} unit={unit} setUnit={setUnit} /> : <div className="h-40 flex items-center justify-center text-[13px] text-zinc-500">Loading…</div>)
+          ? (bodyLoaded ? <WeightView rows={bodyRows} admin={admin} unit={unit} setUnit={setUnit} onSync={loadBody} /> : <div className="h-40 flex items-center justify-center text-[13px] text-zinc-500">Loading…</div>)
           : <LiftView exercise={lift} unit={unit} setUnit={setUnit} bodyRows={bodyRows} />}
       </div>
     </div>

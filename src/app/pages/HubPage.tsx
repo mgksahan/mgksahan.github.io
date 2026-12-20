@@ -351,7 +351,7 @@ function BodyPanel({ d }: { d: HubData }) {
           <div className="flex flex-col gap-2 min-w-0">
             <div className="flex items-center"><Label>Weight · 90 days</Label>{w90.length >= 2 && <span className="ml-auto text-[11.5px] text-zinc-500" style={num}>{lo.toFixed(1)}–{hi.toFixed(1)} kg</span>}</div>
             {w90.length >= 2 ? <Spark id="body-w" values={w90.map(w => w.kg)} color={ACC.body} height={92} />
-              : <Empty icon={<Scale size={15} />}>Not enough weigh-ins yet. Renpho syncs on the Fitness page.</Empty>}
+              : <Empty icon={<Scale size={15} />}>Not enough weigh-ins yet. Renpho syncs nightly, or tap Sync now on the Body page.</Empty>}
           </div>
           <div className="flex flex-col gap-3 min-w-0">
             <div className="grid grid-cols-2 gap-3">
