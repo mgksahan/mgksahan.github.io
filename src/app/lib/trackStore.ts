@@ -245,6 +245,14 @@ function setTaskDone(t: Task, done: boolean, missed = false) {
 const parseDay = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 export const seriesIdOf = (t: Task) => (t.repeat ? t.id.replace(/^r_\d{4}-\d{2}-\d{2}_/, '') : undefined);
 export const seriesList = () => state.settings.series ?? [];
+// A recurring day before today (done or not done). Epics list only today's day of a series, not its whole history.
+export const isPastRepeatDay = (t: Task, today = dayKey()) => !!seriesIdOf(t) && /^r_\d{4}-\d{2}-\d{2}_/.test(t.id) && !!t.due && t.due < today;
+// Keep a series' epic in step when one of its days is moved into or out of an epic on the Board (future days follow).
+function syncSeriesEpic(t: Task, epicId: string | undefined) {
+  const sid = seriesIdOf(t);
+  if (!sid || !seriesList().some(z => z.id === sid && z.epicId !== epicId)) return;
+  putSeries(seriesList().map(z => (z.id === sid ? { ...z, epicId } : z)));
+}
 // Is the series due on this day? Weekly keeps the start's weekday, monthly its day of the month (clamped to short months).
 export function onRhythm(sr: Series, day: string): boolean {
   if (day < sr.start) return false;
@@ -277,6 +285,13 @@ export function updateSeries(id: string, patch: Partial<Omit<Series, 'id'>>) {
     if (t.title !== next.title) renameTask(t.id, next.title);
     const cur = state.tasks[t.id];
     if (cur && (cur.cat !== next.cat || cur.repeat !== next.repeat)) { saveTask({ ...cur, cat: next.cat, repeat: next.repeat }); for (const c of Object.values(state.cards)) if (c.taskId === t.id && c.cat !== next.cat) saveCard({ ...c, cat: next.cat }); }
+    // Epic changed: the open day moves into the new epic (its own board card goes away) or back out as a free task
+    const now2 = state.tasks[t.id];
+    const want = next.epicId && state.cards[next.epicId] ? next.epicId : undefined;
+    if (now2 && 'epicId' in patch && now2.epicId !== want) {
+      if (want) { saveTask({ ...now2, epicId: want, ord: now() }); for (const c of Object.values(state.cards)) if (c.taskId === now2.id && !c.epic) removeCard(c.id); }
+      else detachSubtask(now2.id);
+    }
   }
   ensureRecurring();
 }
@@ -467,6 +482,7 @@ export function moveIntoEpic(cardId: string, epicId: string) {
   }
   saveTask({ ...t, epicId, ord: now() });
   removeCard(c.id);
+  syncSeriesEpic(t, epicId);
 }
 
 /** A subtask becomes a free task again (it gets its own board card next to the epic). */
@@ -475,6 +491,7 @@ export function detachSubtask(taskId: string) {
   if (!t?.epicId) return;
   const epic = state.cards[t.epicId];
   saveTask({ ...t, epicId: undefined, ord: undefined });
+  syncSeriesEpic(t, undefined);
   const ids = currentLaneIds();
   if (!state.cards['c_' + t.id]) saveCard({ id: 'c_' + t.id, text: t.title, lane: t.done ? doneLaneId(ids) : epic?.lane ?? todoLaneId(ids), pos: (epic?.pos ?? 0) + 0.5, cat: t.cat, taskId: t.id });
 }

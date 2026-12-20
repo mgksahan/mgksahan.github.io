@@ -11,6 +11,7 @@ import { ACC, Big, num } from '../components/appkit';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
   saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
+  isPastRepeatDay,
 } from '../lib/trackStore';
 
 // Organizer at /app/time (alias /app/organizer; owner only; /track redirects here). Tasks with story points, a calendar, and a running
@@ -829,7 +830,7 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
         {info.ms > 0 && <div className="flex gap-3 mt-2 text-[11.5px] text-zinc-400" style={num}>{CAT_KEYS.filter(c => info.c[c]).map(c => <span key={c} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[c].dot}`} />{fmtDur(info.c[c])}</span>)}</div>}
 
         <div className={`${label} mt-5 mb-1`}>Tasks{info.t.length ? ` · ${openN} open` : ''}</div>
-        {info.ep.map(c => <EpicDueRow key={c.id} c={c} subs={tasks.filter(t => t.epicId === c.id)} onToggle={onToggle} />)}
+        {info.ep.map(c => <EpicDueRow key={c.id} c={c} subs={tasks.filter(t => t.epicId === c.id && !isPastRepeatDay(t))} onToggle={onToggle} />)}
         {info.t.length ? [...info.t].sort(order).map(t => <DayTask key={t.id} t={t} logged={activityTotals(t.id).all} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />)
           : !info.ep.length && <div className="text-zinc-500 text-sm py-1.5">Nothing due.</div>}
         <form onSubmit={add} className="flex items-center gap-2 mt-2.5">
