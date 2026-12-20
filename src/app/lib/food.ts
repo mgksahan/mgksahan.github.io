@@ -1,6 +1,7 @@
 // Food app targets math. Pure functions (no React, no store), kept identical to the backend's copy.
 // See docs/food-app.md for the rules.
 import type { Burn, FoodEntry, FoodGoal, Meal, Portion, Recipe } from './trackStore';
+import { adjustedKg, getWeighTags, hasTag, refreshWeighTags, type WeighTag } from './weighTags';
 
 export const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
@@ -10,7 +11,8 @@ export const DEFAULT_PROTEIN_PER_KG = 1.8;
 /** Share of tracked exercise calories added to the target (trackers overestimate burn by 20-50%). */
 export const EXERCISE_FACTOR = 0.6;
 
-export interface Weigh { date: string; kg: number }
+/** kg is the weight trends use: the scale reading minus the drink when that weigh-in is tagged (see weighTags.ts). */
+export interface Weigh { date: string; kg: number; raw?: number; tag?: WeighTag }
 export interface Totals { kcal: number; protein: number; carbs: number; fat: number; fibre: number }
 export type Method = 'adaptive' | 'mifflin' | 'weight33' | 'mifflin12' | 'weight27';
 export interface Targets {
@@ -160,7 +162,8 @@ export const METHOD_LABEL: Record<Method, string> = {
   weight27: 'Body weight × 27 (exercise added daily)',
 };
 
-/** Renpho rows from apiService.fetchFitnessHistory('Body Weight'): { workout_date, one_rep_max_lbs } -> kg, one per day (last wins). */
+/** Renpho rows from apiService.fetchFitnessHistory('Body Weight'): { workout_date, one_rep_max_lbs } -> kg, one per day (last wins).
+ *  Tagged weigh-ins come back adjusted (drink subtracted) with the scale reading in `raw`. */
 export function weighInsFromFitness(rows: unknown): Weigh[] {
   if (!Array.isArray(rows)) return [];
   const by: Record<string, number> = {};
@@ -168,7 +171,13 @@ export function weighInsFromFitness(rows: unknown): Weigh[] {
     const d = (r.workout_date || '').slice(0, 10), lbs = Number(r.one_rep_max_lbs);
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && lbs > 0) by[d] = Math.round(lbs / 2.20462 * 10) / 10;
   }
-  return Object.entries(by).map(([date, kg]) => ({ date, kg })).sort((a, b) => a.date.localeCompare(b.date));
+  // Weigh-in tags (pooped / had the drink) live in their own rows; apply the cached copy and refresh it for next time.
+  const tags = getWeighTags();
+  if (typeof window !== 'undefined') void refreshWeighTags();
+  return Object.entries(by).map(([date, kg]): Weigh => {
+    const tag = tags[date];
+    return hasTag(tag) ? { date, kg: adjustedKg(kg, tag), raw: kg, tag } : { date, kg };
+  }).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // --- recipes (see docs/food-app.md) ---

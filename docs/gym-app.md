@@ -106,6 +106,8 @@ The MCP server (`my-aws-environment/terraform/mcp`, tool `gym_history`) has a JS
 
 - Every tick is saved to `localStorage` and queued (`peak_pending_logs`); it is sent immediately when online and
   retried on reconnect and every 30 seconds. The header and workout bar show the sync state.
+- Pseudo-exercises start with `__` and are hidden from exercise lists: `__SESSION_STATE__` (below) and `__WEIGH_TAGS__`
+  (weigh-in tags from the Body page, see food-app.md). Both ride the same offline queue.
 - Whether today's workout is open or finished is a cloud row: pseudo-exercise `__SESSION_STATE__` (one row per
   date, `raw_logs` = `open` | `finished`, like `Body Weight`). The first ticked set writes `open`; Finish and
   Discard write `finished`. It rides the same queue, so it works offline, and every device agrees. The `/app` hub also
