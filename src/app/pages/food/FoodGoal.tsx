@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FoodGoal, saveFoodGoal } from '../../lib/trackStore';
 import { METHOD_LABEL, Targets, Weigh, DEFAULT_ACTIVITY, DEFAULT_PROTEIN_PER_KG, EXERCISE_FACTOR, todayKey } from '../../lib/food';
-import { card, field, btnPrimary, label, fmtN, fmtDay, h2Style } from './ui';
+import { field, btnPrimary, label, fmtN, fmtDay, h2Style } from './ui';
+import { Card } from './Card';
+import { ACC, num as tnum } from '../../components/appkit';
 
 type Form = Record<'targetWeight' | 'ratePerWeek' | 'startDate' | 'startWeight' | 'heightCm' | 'age' | 'sex' | 'activity' | 'proteinPerKg' | 'kcalOverride', string>;
 
@@ -35,14 +37,14 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
   const last = weights[weights.length - 1];
 
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-5 lg:items-start">
       <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:gap-5">
-      <div className={`${card} flex flex-col gap-2.5`}>
+      <Card glow={ACC.food} className="p-4 lg:p-5 flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-white" style={h2Style}>Your targets</h2>
         {targets.kcal === null
           ? <p className="text-[13px] text-zinc-400" style={h2Style}>No body weight yet. Add a start weight below (or weigh in on the Renpho scale).</p>
           : <>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 lg:gap-3">
               <Stat k={targets.exercise ? 'Today (base + exercise)' : 'Daily calories'} v={targets.exercise ? `${fmtN(targets.baseKcal!)} + ${fmtN(targets.exercise)}` : `${fmtN(targets.kcal)} kcal`} />
               <Stat k="Protein" v={targets.protein !== null ? `${targets.protein} g` : '–'} />
               <Stat k="Maintenance" v={targets.maintenance !== null ? `${fmtN(targets.maintenance)} kcal` : '–'} />
@@ -56,14 +58,15 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
               {targets.method === 'adaptive'
                 ? <>From {targets.loggedDays} logged days and {targets.weighIns} weigh-ins (trend {targets.slopeKgPerWeek! >= 0 ? '+' : ''}{targets.slopeKgPerWeek!.toFixed(2)} kg/week).</>
                 : <>Adaptive kicks in after 10 logged days and 2 weigh-ins in 28 days (now {targets.loggedDays} and {targets.weighIns}).</>}
-              {last && <><br />Latest weigh-in: {last.kg} kg on {fmtDay(last.date)}</>}
+              {last && <><br />Latest weigh-in: <span style={tnum}>{last.kg}</span> kg on {fmtDay(last.date)}</>}
             </div>
           </>}
-      </div>
+      </Card>
       <HowItWorks />
       </div>
 
-      <form className={`${card} flex flex-col gap-3 lg:col-start-1 lg:row-start-1`} onSubmit={e => { e.preventDefault(); save(); }}>
+      <Card className="p-4 lg:p-5 lg:col-start-1 lg:row-start-1">
+      <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); save(); }}>
         <h2 className="text-sm font-semibold text-white" style={h2Style}>Goal</h2>
         <div className="grid grid-cols-2 gap-2">
           {inp('targetWeight', 'Target weight kg', 'e.g. 75')}
@@ -88,19 +91,20 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
           <button disabled={!ok} className={btnPrimary}>Save goal</button>
         </div>
       </form>
+      </Card>
     </div>
   );
 }
 
 const Stat = ({ k, v }: { k: string; v: string }) => (
-  <div className="rounded-lg bg-white/[0.03] border border-white/5 px-3 py-2"><div className={label}>{k}</div><div className="text-base font-semibold text-white tabular-nums">{v}</div></div>
+  <div className="rounded-xl bg-white/[0.03] px-3 py-2.5 flex flex-col gap-1"><div className={label}>{k}</div><div className="text-[17px] font-semibold text-white leading-tight" style={tnum}>{v}</div></div>
 );
 
 // Desktop only (there is room beside the form): how the numbers above are worked out. Mirrors docs/food-app.md "Targets math".
 function HowItWorks() {
-  const li = 'pl-3 border-l border-white/10';
+  const li = 'pl-3 border-l-2 border-amber-300/25';
   return (
-    <div className={`${card} hidden lg:flex flex-col gap-2 text-[12px] leading-relaxed text-zinc-400`}>
+    <Card className="p-5 hidden lg:flex flex-col gap-2.5 text-[12.5px] leading-relaxed text-zinc-400">
       <h2 className="text-sm font-semibold text-white" style={h2Style}>How it's worked out</h2>
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Maintenance</span>: adaptive once there are 10 logged days and 2 weigh-ins in the last 28 days
         (average intake minus the weight trend × 7,700 kcal/kg). Before that, Mifflin-St Jeor × activity if height, age and sex are set, else weight × 33.</p>
@@ -108,6 +112,6 @@ function HowItWorks() {
         Each day, {Math.round(EXERCISE_FACTOR * 100)}% of Fitbit active calories is added on top.</p>
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Protein</span> = g/kg × latest weight (default {DEFAULT_PROTEIN_PER_KG}). Fat is 25% of calories, carbs the rest.</p>
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Reach target</span> = today + (target − current weight) ÷ kg per week.</p>
-    </div>
+    </Card>
   );
 }

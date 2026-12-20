@@ -14,9 +14,13 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 
 ## Layout
 
-- Phone (< 1024px): header card ("‹ Apps", title, sync), tab row, one column per tab.
-- Desktop (Tailwind `lg`, ≥ 1024px, container max 1200px): one header row with "‹ Apps", segmented tabs and (Today) the date stepper.
-  Today = meals with Protein/Carbs/Fat/kcal columns on the left, sticky summary + 7-day kcal/weight mini charts on the right;
+- Look: the /app hub's (`components/appkit.tsx`): near-black page, glass cards (`Card.tsx`, the hub's `Glass` with an
+  unclipped glow so popovers show), amber `ACC.food` accent, macro colours `ACC.protein/carbs/fat`, rose `ACC.late` for
+  over target, uppercase labels, tabular numbers. Tokens in `ui.ts`. Never use `<section>` for cards (global CSS pads it).
+- Phone (< 1024px): header ("‹ Apps", title, sync), segmented tab row, one column per tab.
+- Desktop (Tailwind `lg`, ≥ 1024px, container up to 1760px, same frame as the hub): one header row with "‹ Apps", segmented tabs and (Today) the date stepper.
+  Today = a hero row (Fuel ring, Macros meters, Budget "Base − Food + Exercise"), then meals with Protein/Carbs/Fat/kcal columns
+  on the left and sticky 7-day kcal/weight charts on the right;
   Recipes = list | detail/editor split pane (`useIsDesktop()` in `ui.ts`); Trends = wide kcal chart, protein + weight side by side;
   Goal = form | targets + "How it's worked out". Mostly `lg:` classes, so the phone markup is unchanged.
 - The "‹ Apps" link has class `shell-hide` (the native app shell hides it and shows its own back button).

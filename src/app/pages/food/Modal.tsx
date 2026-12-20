@@ -16,15 +16,15 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev; was?.focus?.(); };
   }, []);
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end lg:items-center justify-center bg-black/60 backdrop-blur-[2px]"
+    <div className="fixed inset-0 z-[100] flex items-end lg:items-center justify-center bg-black/65 backdrop-blur-[3px]"
       onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" tabIndex={-1}
-        className="w-full lg:max-w-[520px] max-h-[90dvh] overflow-y-auto rounded-t-2xl lg:rounded-2xl border border-white/10 bg-[#141518] shadow-2xl outline-none text-zinc-200"
+        className="w-full lg:max-w-[560px] max-h-[90dvh] overflow-y-auto rounded-t-2xl lg:rounded-2xl border border-white/[0.08] bg-[#121316] bg-gradient-to-b from-white/[0.05] to-white/[0.01] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_30px_60px_-20px_rgba(0,0,0,0.8)] outline-none text-zinc-200"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="lg:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
         <div className="flex items-center gap-2 px-4 pt-3 pb-1">
           <h2 className="flex-1 min-w-0 text-[15px] font-semibold text-white truncate" style={{ margin: 0, fontSize: 15, lineHeight: 1.3, letterSpacing: 'normal', maxWidth: 'none' }}>{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-zinc-400! hover:text-white! hover:bg-white/5"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-zinc-400! hover:text-white! hover:bg-white/[0.06] transition-colors"><X size={16} /></button>
         </div>
         {children}
       </div>
