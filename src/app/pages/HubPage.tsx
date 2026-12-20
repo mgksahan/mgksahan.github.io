@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
-import { KanbanSquare, Utensils, Dumbbell, Scale, ChevronRight, Check, Footprints, Flame, Timer, Pause, TrendingUp, TrendingDown, Minus, Sparkles } from 'lucide-react';
+import { KanbanSquare, Utensils, Dumbbell, Scale, Check, Footprints, Flame, Timer, Pause, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../../apiService';
 import { useTrack, useFood, startSync, toggleTaskDone, earnedPts, taskPts, type TrackState, type Cat, type Task, type Burn } from '../lib/trackStore';
+import { Glass, Label, Big, PanelHead, Ring, Spark, Bars, Meter, Delta, Empty, ACC, num } from '../components/appkit';
 import { computeTargets, sum, todayKey, addDays, ymd, parseYmd, activeFor, dayFraction, weighInsFromFitness, type Weigh } from '../lib/food';
 
 // Personal "super app" hub at /app (owner only).
@@ -13,10 +14,7 @@ import { computeTargets, sum, todayKey, addDays, ymd, parseYmd, activeFor, dayFr
 
 const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
 const fmtClock = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-const num = { fontVariantNumeric: 'tabular-nums' } as const;
 
-// One accent per sub-app, used for icons, glows and charts
-const ACC = { org: '#67e8f9', food: '#fcd34d', body: '#c4b5fd', gym: '#6ee7b7', protein: '#fda4af', carbs: '#7dd3fc', fat: '#fdba74', late: '#fda4af' };
 
 const CATS: Record<Cat, { label: string; bar: string; dot: string }> = {
   work: { label: 'Work', bar: 'bg-sky-400', dot: 'bg-sky-400' },
@@ -100,96 +98,6 @@ function useNow() {
   return now;
 }
 
-// --- shared visuals ---
-
-// Glass card: soft vertical gradient, hairline border, and an accent glow in the top-right corner.
-function Glass({ glow, className = '', style, children }: { glow?: string; className?: string; style?: CSSProperties; children: ReactNode }) {
-  return (
-    <div className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] min-w-0 ${className}`} style={style}>
-      {glow && <div aria-hidden className="pointer-events-none absolute -top-24 -right-20 h-56 w-56 rounded-full opacity-[0.16] blur-3xl" style={{ background: glow }} />}
-      <div className="relative h-full">{children}</div>
-    </div>
-  );
-}
-
-const Label = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`text-[11px] uppercase tracking-[0.08em] text-zinc-500 font-medium ${className}`}>{children}</div>;
-const Big = ({ children, color, className = '' }: { children: ReactNode; color?: string; className?: string }) => <span className={`text-[32px] font-semibold leading-none tracking-tight ${className}`} style={{ ...num, color }}>{children}</span>;
-
-function PanelHead({ to, title, icon, color, extra }: { to: string; title: string; icon: ReactNode; color: string; extra?: ReactNode }) {
-  return (
-    <Link to={to} className="group flex items-center gap-2.5 no-underline text-white! hover:text-white!">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${color}1f`, color }}>{icon}</span>
-      <span className="font-semibold text-[15px]">{title}</span>
-      {extra}
-      <ChevronRight size={16} className="ml-auto text-zinc-600 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
-    </Link>
-  );
-}
-
-function Ring({ value, max, color, size = 96, stroke = 9, children }: { value: number; max: number; color: string; size?: number; stroke?: number; children?: ReactNode }) {
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, f = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} />
-        {f > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * f} ${c}`} style={{ transition: 'stroke-dasharray .6s ease' }} />}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
-    </div>
-  );
-}
-
-// Line sparkline with a soft gradient fill and a dot on the latest value.
-function Spark({ values, color, height = 40, id }: { values: number[]; color: string; height?: number; id: string }) {
-  if (values.length < 2) return <div style={{ height }} />;
-  const W = 200, H = height, P = 3;
-  const y0 = Math.min(...values), y1 = Math.max(...values), span = Math.max(0.1, y1 - y0);
-  const px = (i: number) => P + i / (values.length - 1) * (W - 2 * P);
-  const py = (v: number) => P + (1 - (v - y0) / span) * (H - 2 * P);
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(' ');
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full block" style={{ height }} aria-hidden>
-      <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={color} stopOpacity={0.28} /><stop offset="1" stopColor={color} stopOpacity={0} /></linearGradient></defs>
-      <path d={`${d} L${px(values.length - 1)},${H} L${px(0)},${H} Z`} fill={`url(#${id})`} />
-      <path d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={px(values.length - 1)} cy={py(values[values.length - 1])} r={3} fill={color} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-// Micro bar chart; the last bar (today) is full strength, the rest dimmed.
-function Bars({ values, color, height = 36, titles }: { values: number[]; color: string; height?: number; titles?: string[] }) {
-  const max = Math.max(1, ...values);
-  return (
-    <div className="flex items-end gap-[3px]" style={{ height }} aria-hidden>
-      {values.map((v, i) => (
-        <div key={i} title={titles?.[i]} className="flex-1 rounded-[3px]" style={{ height: `${Math.max(v > 0 ? 12 : 6, v / max * 100)}%`, background: v > 0 ? color : 'rgba(255,255,255,0.07)', opacity: v > 0 ? (i === values.length - 1 ? 1 : 0.45) : 1 }} />
-      ))}
-    </div>
-  );
-}
-
-function Meter({ label, value, max, color, unit = 'g' }: { label: string; value: number; max: number | null; color: string; unit?: string }) {
-  const f = max ? Math.min(100, value / max * 100) : 0;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline text-[12.5px] text-zinc-300">{label}<span className="ml-auto text-zinc-400" style={num}><span className="text-zinc-100">{Math.round(value)}</span>{max ? ` / ${max}` : ''} {unit}</span></div>
-      <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${f}%`, background: `linear-gradient(90deg, ${color}99, ${color})`, transition: 'width .6s ease' }} /></div>
-    </div>
-  );
-}
-
-function Delta({ v, unit, goodDown = false, digits = 1 }: { v: number | null; unit: string; goodDown?: boolean; digits?: number }) {
-  if (v === null) return null;
-  const flat = Math.abs(v) < Math.pow(10, -digits) / 2;
-  const good = flat ? null : (v < 0) === goodDown;
-  const Icon = flat ? Minus : v > 0 ? TrendingUp : TrendingDown;
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11.5px] ${good === null ? 'bg-white/[0.06] text-zinc-400' : good ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'}`} style={num}>
-      <Icon size={12} />{v > 0 ? '+' : ''}{v.toFixed(digits)}{unit}
-    </span>
-  );
-}
 
 const PtsBadge = ({ pts }: { pts: number }) => pts > 0
   ? <span className="shrink-0 rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 text-[11px] font-medium leading-[18px] text-cyan-200" style={num}>{pts} pt{pts === 1 ? '' : 's'}</span>
@@ -212,10 +120,6 @@ function TaskRow({ t, today }: { t: Task; today: string }) {
       </span>
     </li>
   );
-}
-
-function Empty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-white/10 px-3 py-3 text-[13px] text-zinc-500"><span className="text-zinc-600">{icon}</span>{children}</div>;
 }
 
 // --- derived data shared by both layouts ---
