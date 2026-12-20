@@ -6,6 +6,8 @@ import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, parseSets, localT
 import { RestBar } from './RestBar';
 import { setRest, startRest } from '../lib/restTimer';
 import { NoteHistory, pastNotes } from './ExerciseNotes';
+import { num as tnum } from './appkit';
+import { GLASS, FROST, Glow, chipCls, primaryCls } from './gymkit';
 import { DraftSet, SetType, buildPayload, flushLogs, getSyncStatus, markSession, queueLog, subscribeSync } from '../lib/offlineLog';
 
 // Jefit-style logging: every set (warm-ups, top set, back-offs, accessories) is a row you can edit.
@@ -59,8 +61,8 @@ function SyncPill() {
   useEffect(() => subscribeSync(() => tick(n => n + 1)), []);
   const s = getSyncStatus();
   if (s.syncing) return <span className="flex items-center gap-1 text-xs text-zinc-400"><Loader2 size={13} className="animate-spin" /> Saving…</span>;
-  if (s.pending && s.error && /unauthori|expired|not authenticated/i.test(s.error)) return <a href="/login?next=/gym" className="flex items-center gap-1 text-xs text-amber-300"><CloudOff size={13} /> {s.pending} waiting to sync · log in again</a>;
-  if (s.pending) return <button onClick={() => void flushLogs()} className="flex items-center gap-1 text-xs text-amber-300 cursor-pointer"><CloudOff size={13} /> {s.pending} waiting to sync{s.error ? ` · ${s.error}` : ''}</button>;
+  if (s.pending && s.error && /unauthori|expired|not authenticated/i.test(s.error)) return <a href="/login?next=/gym" className="flex items-center gap-1 text-xs text-amber-300! no-underline"><CloudOff size={13} /> {s.pending} waiting to sync · log in again</a>;
+  if (s.pending) return <button onClick={() => void flushLogs()} className="flex items-center gap-1 text-xs text-amber-300! cursor-pointer"><CloudOff size={13} /> {s.pending} waiting to sync{s.error ? ` · ${s.error}` : ''}</button>;
   return <span className="flex items-center gap-1 text-xs text-emerald-300"><Cloud size={13} /> Saved</span>;
 }
 export { SyncPill };
@@ -311,36 +313,36 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
   };
 
   const addable = extraNames.filter(n => !blocks.some(b => b.names.includes(n)));
-  const input = 'w-full min-w-0 rounded-md bg-black/30 border border-white/10 px-2 py-2 text-center font-mono text-base tabular-nums text-white outline-none focus:border-cyan-400/70';
+  const input = 'w-full min-w-0 rounded-lg bg-black/30 border border-white/10 px-2 py-2 text-center text-base font-semibold tabular-nums text-white outline-none focus:border-emerald-300/70 focus:bg-black/40 transition-colors';
 
   return (
     <div className="pb-40">
-      <div className="sticky top-[3.4rem] z-20 -mx-5 px-5 lg:mx-0 lg:px-0 py-2 bg-[#0d0e10]/95 border-b border-white/[0.08] flex items-center justify-between gap-3">
+      <div className={`sticky top-[3.4rem] z-20 -mx-5 px-5 lg:mx-0 lg:px-0 py-2 ${FROST} border-b border-white/[0.06] flex items-center justify-between gap-3`}>
         <div className="min-w-0">
-          <div className="text-xs text-cyan-300 font-medium truncate">Workout · {dayName}</div>
-          <div className="font-mono text-lg font-semibold tabular-nums text-white leading-tight">{clock((now - startedAt) / 1000)}</div>
+          <div className="text-[11px] uppercase tracking-[0.1em] text-emerald-300 font-medium truncate">Workout · {dayName}</div>
+          <div className="text-xl font-semibold tracking-tight text-white leading-tight" style={tnum}>{clock((now - startedAt) / 1000)}</div>
         </div>
         <div className="flex items-center gap-3">
           <SyncPill />
-          <button onClick={discard} aria-label="Close" className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"><X size={18} /></button>
-          <button onClick={finish} style={{ color: '#0f172a' }} className="px-3 py-2 rounded-lg bg-cyan-400 text-sm font-semibold cursor-pointer">Finish</button>
+          <button onClick={discard} aria-label="Close" className="p-2 rounded-full border border-white/10 text-zinc-400! hover:text-white! hover:bg-white/10 cursor-pointer"><X size={18} /></button>
+          <button onClick={finish} style={{ color: '#09090b' }} className={`px-4 py-2 rounded-full text-sm font-semibold ${primaryCls}`}>Finish</button>
         </div>
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <button onClick={() => goTo(page - 1)} disabled={page === 0} aria-label="Previous exercise"
-          className="p-2 rounded-lg border border-white/10 text-zinc-300 disabled:opacity-30 cursor-pointer disabled:cursor-default"><ChevronLeft size={16} /></button>
+          className="p-2 rounded-full border border-white/10 bg-white/[0.03] text-zinc-300! disabled:opacity-30 cursor-pointer disabled:cursor-default"><ChevronLeft size={16} /></button>
         <div className="min-w-0 text-center">
-          <div className="text-xs text-zinc-500">Exercise {Math.min(page + 1, blocks.length)} of {blocks.length} · swipe</div>
+          <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500" style={tnum}>Exercise {Math.min(page + 1, blocks.length)} of {blocks.length} · swipe</div>
           <div className="flex items-center justify-center gap-1.5 mt-1.5">
             {blocks.map((b, i) => (
               <button key={b.key} onClick={() => goTo(i)} aria-label={`Go to exercise ${i + 1}`} aria-current={i === page}
-                className={`h-2 rounded-full cursor-pointer transition-all ${i === page ? 'w-5 bg-cyan-400' : isComplete(b) ? 'w-2 bg-emerald-400' : 'w-2 bg-white/20'}`} />
+                className={`h-2 rounded-full cursor-pointer transition-all ${i === page ? 'w-5 bg-emerald-300 shadow-[0_0_8px_#6ee7b7]' : isComplete(b) ? 'w-2 bg-emerald-400/60' : 'w-2 bg-white/20'}`} />
             ))}
           </div>
         </div>
         <button onClick={() => goTo(page + 1)} disabled={page >= blocks.length - 1} aria-label="Next exercise"
-          className="p-2 rounded-lg border border-white/10 text-zinc-300 disabled:opacity-30 cursor-pointer disabled:cursor-default"><ChevronRight size={16} /></button>
+          className="p-2 rounded-full border border-white/10 bg-white/[0.03] text-zinc-300! disabled:opacity-30 cursor-pointer disabled:cursor-default"><ChevronRight size={16} /></button>
       </div>
 
       <div
@@ -360,22 +362,23 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
           let w = 0, k = 0;
           return (
             <div key={b.key} role="listitem" className="snap-center snap-always shrink-0 w-full pr-3">
-            <div className="rounded-xl border border-white/[0.08] bg-[#141518] p-3 space-y-2">
+            <div className={`${GLASS} p-3 space-y-2`}>
+              <Glow />
               <div className="flex items-center gap-3">
                 {mm?.dir ? (
-                  <img src={`/exercises/${mm.dir}/0.jpg`} alt="" className="w-11 h-11 rounded-md object-cover bg-white shrink-0 saturate-[.8]" />
-                ) : <div className="w-11 h-11 rounded-md bg-white/5 shrink-0" />}
+                  <img src={`/exercises/${mm.dir}/0.jpg`} alt="" className="w-11 h-11 rounded-xl object-cover bg-white shrink-0 saturate-[.8] ring-1 ring-white/10" />
+                ) : <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/[0.08] shrink-0" />}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-[15px] font-semibold text-white leading-snug" style={{ margin: 0 }}>{displayName(d.name)}</h3>
                   <div className="text-xs text-zinc-500">{b.hint}</div>
                   {d.base.length > 0 && (
-                    <div className="text-xs text-zinc-500 font-mono tabular-nums">Earlier today: {d.base.map(x => `${x.lb}×${x.reps}`).join(', ')}</div>
+                    <div className="text-xs text-zinc-500" style={tnum}>Earlier today: {d.base.map(x => `${x.lb}×${x.reps}`).join(', ')}</div>
                   )}
                 </div>
                 <button
                   onClick={() => onHistory(historyOpen === d.name ? null : d.name)}
                   aria-label={`Show ${displayName(d.name)} history`}
-                  className={`shrink-0 p-2 rounded-lg border cursor-pointer ${historyOpen === d.name ? 'border-cyan-400/60 text-cyan-300 bg-cyan-400/10' : 'border-white/10 text-zinc-400 hover:text-white'}`}
+                  className={`shrink-0 p-2 rounded-xl border cursor-pointer ${historyOpen === d.name ? 'border-emerald-300/50 text-emerald-300! bg-emerald-300/10' : 'border-white/10 bg-white/[0.03] text-zinc-400! hover:text-white!'}`}
                 >
                   <LineChart size={18} />
                 </button>
@@ -383,38 +386,38 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
 
               {b.options && b.options.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-zinc-500 mr-1">Doing</span>
+                  <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500 mr-1">Doing</span>
                   {b.options.map(o => (
                     <button key={o.plan.name} onClick={() => swapOption(b, o.plan.name)}
-                      className={`px-2.5 py-1 rounded-md text-xs border cursor-pointer ${d.name === o.plan.name ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-200' : 'border-white/10 text-zinc-400'}`}>
+                      className={chipCls(d.name === o.plan.name)}>
                       {displayName(o.plan.name)}
                     </button>
                   ))}
                 </div>
               )}
 
-              <div className="grid grid-cols-[2rem_3.6rem_1fr_1fr_2.6rem_1.4rem] gap-x-1.5 gap-y-1.5 items-center text-[11px] text-zinc-500">
+              <div className="grid grid-cols-[2rem_3.6rem_1fr_1fr_2.6rem_1.4rem] gap-x-1.5 gap-y-1.5 items-center text-[10.5px] uppercase tracking-[0.06em] font-medium text-zinc-500">
                 <span className="text-center">Set</span><span className="text-center">Prev</span>
                 <span className="text-center">{b.isPullUp ? '+ lb' : 'lb'}</span><span className="text-center">Reps</span><span /><span />
                 {d.sets.map((s, i) => {
                   const warm = s.type === 'warm-up';
                   const pv = warm ? prev.warm[w++] : prev.work[k++];
                   const label = warm ? 'W' : s.type === 'drop' ? 'D' : s.type === 'failure' ? 'F' : String(d.sets.slice(0, i + 1).filter(x => x.type !== 'warm-up').length);
-                  const tone = warm ? 'text-amber-300' : s.type === 'drop' ? 'text-violet-300' : s.type === 'failure' ? 'text-rose-300' : 'text-zinc-300';
+                  const tone = warm ? 'text-amber-300! bg-amber-300/10' : s.type === 'drop' ? 'text-violet-300! bg-violet-300/10' : s.type === 'failure' ? 'text-rose-300! bg-rose-300/10' : 'text-zinc-200! bg-white/[0.05]';
                   return (
                     <div key={i} className={`contents ${s.done ? '[&_input]:bg-emerald-400/10 [&_input]:border-emerald-400/30' : ''}`}>
                       <button onClick={() => cycleType(b, i)} title="Tap to change set type (warm-up, normal, drop, failure)"
-                        className={`h-9 rounded-md bg-white/[0.05] font-mono text-sm font-semibold cursor-pointer ${tone}`}>{label}</button>
-                      <span className="text-center font-mono text-[11px] text-zinc-500 tabular-nums">{pv ? `${pv.lb}×${pv.reps}` : '–'}</span>
+                        className={`h-9 rounded-lg text-sm font-semibold normal-case cursor-pointer ${tone}`} style={tnum}>{label}</button>
+                      <span className="text-center text-[11px] normal-case tracking-normal font-normal text-zinc-500" style={tnum}>{pv ? `${pv.lb}×${pv.reps}` : '–'}</span>
                       <input className={input} inputMode="decimal" value={s.lb || ''} placeholder="0" aria-label={`Set ${i + 1} weight`}
                         onFocus={e => e.target.select()} onChange={e => setCell(b, i, { lb: num(e.target.value) })} />
                       <input className={input} inputMode="numeric" value={s.reps || ''} placeholder="0" aria-label={`Set ${i + 1} reps`}
                         onFocus={e => e.target.select()} onChange={e => setCell(b, i, { reps: Math.floor(num(e.target.value)) })} />
                       <button onClick={() => toggleDone(b, i)} aria-label={s.done ? `Untick set ${i + 1}` : `Tick set ${i + 1}`}
-                        className={`h-9 rounded-md flex items-center justify-center cursor-pointer ${s.done ? 'bg-emerald-400 text-slate-900' : 'bg-white/[0.07] text-zinc-400 hover:text-white'}`}>
+                        className={`h-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${s.done ? 'bg-emerald-300 text-zinc-950! shadow-[0_0_14px_-4px_#6ee7b7]' : 'bg-white/[0.06] border border-white/[0.08] text-zinc-400! hover:text-white!'}`}>
                         <Check size={18} />
                       </button>
-                      <button onClick={() => removeSet(b, i)} aria-label={`Remove set ${i + 1}`} className="text-zinc-600 hover:text-rose-300 cursor-pointer"><Trash2 size={14} /></button>
+                      <button onClick={() => removeSet(b, i)} aria-label={`Remove set ${i + 1}`} className="text-zinc-600! hover:text-rose-300! cursor-pointer"><Trash2 size={14} /></button>
                       {(() => {
                         const plates = d.name.includes('Barbell') && s.lb >= 45 ? platesPerSide(s.lb) : '';
                         // Estimated 1RM of this set (Epley, same as what is saved). Pull-ups: total load, with the added part in brackets.
@@ -422,7 +425,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                         const e1 = s.lb > 0 && s.reps > 0 && s.reps <= 10 ? load * (1 + s.reps / 30) : 0;
                         if (!plates && !e1) return null;
                         return (
-                          <span className="col-span-6 -mt-1 pl-[2.4rem] flex justify-between text-[11px] text-zinc-600 font-mono">
+                          <span className="col-span-6 -mt-1 pl-[2.4rem] flex justify-between text-[11px] normal-case tracking-normal font-normal text-zinc-600" style={tnum}>
                             <span>{plates}</span>
                             {e1 > 0 && <span className={`tabular-nums ${warm ? 'text-zinc-700' : 'text-zinc-500'}`}>1RM ≈ {Math.round(e1)}{b.isPullUp ? ` (+${Math.max(0, Math.round(e1 - bodyWeightLb))})` : ''}</span>}
                           </span>
@@ -433,7 +436,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                 })}
               </div>
 
-              <button onClick={() => addSet(b)} className="w-full py-2 rounded-md border border-dashed border-white/15 text-xs text-zinc-400 hover:text-white hover:border-white/30 flex items-center justify-center gap-1 cursor-pointer">
+              <button onClick={() => addSet(b)} className="w-full py-2 rounded-xl border border-dashed border-white/15 text-xs font-medium text-zinc-400! hover:text-white! hover:border-white/30 flex items-center justify-center gap-1 cursor-pointer">
                 <Plus size={14} /> Add set
               </button>
 
@@ -441,10 +444,10 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                 const past = pastNotes(history[d.name] || []);
                 const open = !!openNotes[b.key];
                 return (
-                  <div className="border-t border-white/[0.08] pt-2 space-y-2">
+                  <div className="border-t border-white/[0.06] pt-2 space-y-2">
                     <button onClick={() => setOpenNotes(o => ({ ...o, [b.key]: !o[b.key] }))}
-                      className="w-full flex items-center gap-2 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer">
-                      <StickyNote size={14} className={d.note.trim() ? 'text-cyan-300' : ''} />
+                      className="w-full flex items-center gap-2 text-xs text-zinc-400! hover:text-zinc-200! cursor-pointer">
+                      <StickyNote size={14} className={d.note.trim() ? 'text-emerald-300' : ''} />
                       <span>Notes{past.length ? ` · ${past.length} earlier` : ''}{d.note.trim() ? ' · written today' : ''}</span>
                       {!open && past[0] && <span className="ml-auto min-w-0 truncate text-zinc-600 max-w-[50%]">{past[0].text.replace(/\s+/g, ' ')}</span>}
                     </button>
@@ -455,10 +458,10 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                           onChange={e => patch(b, x => ({ ...x, note: e.target.value }))}
                           rows={3}
                           placeholder="How did it feel? Setup, cues, pain, what to change next time…"
-                          className="w-full rounded-md bg-black/30 border border-white/10 px-3 py-2 text-[13px] text-white outline-none focus:border-cyan-400/70 resize-y"
+                          className="w-full rounded-xl bg-black/30 border border-white/10 px-3 py-2 text-[13px] text-white outline-none focus:border-emerald-300/70 resize-y"
                         />
                         {d.note.trim() && !d.sets.some(x => x.done) && <p className="text-[11px] text-amber-300/80">Saves with your first ticked set.</p>}
-                        <div className="text-[11px] text-zinc-500">All notes for this exercise</div>
+                        <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">All notes for this exercise</div>
                         <NoteHistory notes={past} />
                       </div>
                     )}
@@ -468,9 +471,9 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
 
               <button
                 onClick={() => (bi >= blocks.length - 1 ? finish() : goTo(bi + 1))}
-                style={isComplete(b) ? { color: '#0f172a' } : undefined}
-                className={`w-full py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-1 cursor-pointer ${
-                  isComplete(b) ? 'bg-cyan-400' : 'bg-white/[0.06] text-zinc-300 hover:bg-white/10'
+                style={isComplete(b) ? { color: '#09090b' } : undefined}
+                className={`w-full py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                  isComplete(b) ? primaryCls : 'bg-white/[0.06] border border-white/[0.08] text-zinc-200! hover:bg-white/10'
                 }`}
               >
                 {bi >= blocks.length - 1 ? 'Finish workout' : <>Next exercise <ChevronRight size={16} /></>}
@@ -483,9 +486,9 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
 
       {addable.length > 0 && (
         <div className="mt-4">
-          <label className="text-xs text-zinc-500 block mb-1.5">Add an exercise to this workout</label>
+          <label className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500 block mb-1.5">Add an exercise to this workout</label>
           <select value="" onChange={e => { if (e.target.value) { setExtras(x => [...x, e.target.value]); setTimeout(() => goTo(blocks.length), 50); } }}
-            className="w-full rounded-lg bg-[#141518] border border-white/10 px-3 py-2.5 text-sm text-zinc-200 [color-scheme:dark]">
+            className="w-full rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2.5 text-sm text-zinc-200 [color-scheme:dark]">
             <option value="">Choose…</option>
             {addable.map(n => <option key={n} value={n}>{displayName(n)}</option>)}
           </select>

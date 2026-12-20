@@ -64,6 +64,7 @@ flowchart LR
 | `src/app/lib/offlineLog.ts` | Queue + sync + `buildPayload` (turns entered sets into a cloud row). |
 | `src/app/components/ExerciseHistory.tsx` | Graph (1RM, volume, x bodyweight), ranges, tier ladder, every past session. For the three main lifts each session shows the plan's target (replayed from the history before it) vs what was done, Hit / Missed. |
 | `src/app/components/ExerciseNotes.tsx` | Past notes list. |
+| `src/app/components/gymkit.tsx` | Gym look on top of the hub's `appkit.tsx` (glass cards, emerald `ACC.gym` accent, pills, chips). Button text colours carry `!` because global CSS colours every `<button>`/`<a>`. |
 | `src/app/lib/strengthStandards.ts` | Bodyweight-ratio tiers (Beginner to Elite). Approximate numbers; edit freely. |
 | `src/app/lib/exerciseMedia.ts` | Exercise pictures (public domain, `public/exercises/`), muscle, and display names. |
 | `src/app/pages/GymPage.tsx` | The old tracker at `/gym/tracker`. Separate, kept for now. |

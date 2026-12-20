@@ -19,9 +19,9 @@ export function NoteHistory({ notes }: { notes: PastNote[] }) {
   return (
     <ul className="space-y-2">
       {notes.map(n => (
-        <li key={n.date} className="rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2">
-          <div className="text-[11px] text-zinc-500">{label(n.date)}</div>
-          <p className="text-[13px] text-zinc-200 whitespace-pre-wrap break-words">{n.text}</p>
+        <li key={n.date} className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2">
+          <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500" style={{ fontVariantNumeric: 'tabular-nums' }}>{label(n.date)}</div>
+          <p className="mt-0.5 text-[13px] text-zinc-200 whitespace-pre-wrap break-words">{n.text}</p>
         </li>
       ))}
     </ul>
