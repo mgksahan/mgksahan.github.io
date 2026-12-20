@@ -9,7 +9,7 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 |---|---|---|
 | Today | `FoodToday.tsx` | Date stepper, kcal-left ring, protein/carbs/fat bars vs targets, "Base − Food + Exercise = Remaining" row (Exercise + ⓘ popover only when that day has a `burn` item; active kcal, steps, synced time below), entries by meal with subtotals. Tap an entry to edit all fields in a dialog (`Modal.tsx`: centered on desktop, bottom sheet on phone; Save / Delete / Cancel, Esc or backdrop closes; a recipe entry also shows its recipe version, portion and "Open recipe →"); "+ Add" or "From recipe" per meal. `source: "estimate"` shows an EST. badge; entries with `recipeId` show a RECIPE tag that opens that recipe version. |
 | Recipes | `FoodRecipes.tsx` | Search + list of the latest non-archived version per recipe (date, kcal & protein per serving, else per batch). Detail: batch / per serving / per 100 g totals, ingredients table, version history (tap to view an older one), Log a portion, Edit (new version), Fix typo in this version (in place), Archive / Restore. Editor: name, servings, cooked weight, note, ingredient rows, live totals. `LogPortion` and `RecipePicker` are reused by Today's "From recipe". |
-| Trends | `FoodTrends.tsx` | 7 / 30 days: kcal bars vs base target (no exercise) (amber = over), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
+| Trends | `FoodTrends.tsx` | 7 / 30 days: kcal eaten vs estimated burned per day (`BalanceChart`: burned = maintenance + exercise credit for that day; eaten bar green = deficit, rose = surplus; net kcal per day and over the range), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
 | Goal | `FoodGoal.tsx` | Goal form (`foodgoal` fields) and the computed maintenance, method, kcal + protein targets, projected date. Notes that the base excludes exercise when burn data exists. |
 
 ## Layout
@@ -20,7 +20,7 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 - Phone (< 1024px): header ("‹ Apps", title, sync), segmented tab row, one column per tab.
 - Desktop (Tailwind `lg`, ≥ 1024px, container up to 1760px, same frame as the hub): one header row with "‹ Apps", segmented tabs and (Today) the date stepper.
   Today = a hero row (Fuel ring, Macros meters, Budget "Base − Food + Exercise"), then meals with Protein/Carbs/Fat/kcal columns
-  on the left and sticky 7-day kcal/weight charts on the right;
+  on the left and sticky 7-day eaten-vs-burned and weight charts on the right;
   Recipes = list | detail/editor split pane (`useIsDesktop()` in `ui.ts`); Trends = wide kcal chart, protein + weight side by side;
   Goal = form | targets + "How it's worked out". Mostly `lg:` classes, so the phone markup is unchanged.
 - The "‹ Apps" link has class `shell-hide` (the native app shell hides it and shows its own back button).

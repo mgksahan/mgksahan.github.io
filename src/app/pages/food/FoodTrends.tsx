@@ -1,11 +1,11 @@
 import { useId, useMemo, useState } from 'react';
-import { FoodEntry } from '../../lib/trackStore';
-import { Targets, Weigh, addDays, dailyTotals, todayKey } from '../../lib/food';
+import { FoodEntry, useFood, type Burn } from '../../lib/trackStore';
+import { Targets, Weigh, addDays, dailyTotals, todayKey, exerciseKcal, dayFraction, KCAL_PER_KG } from '../../lib/food';
 import { fmtN, fmtDay, h2Style, useIsDesktop, WEIGHT } from './ui';
 import { Card } from './Card';
 import { ACC, num as tnum } from '../../components/appkit';
 
-// Three single-series charts (one y-scale each): kcal bars vs target, protein line vs target, body weight.
+// Three charts (one y-scale each): kcal eaten vs burned per day, protein line vs target, body weight.
 // Tap or hover a day to read its values.
 
 export function TrendsView({ entries, weights, targets }: { entries: FoodEntry[]; weights: Weigh[]; targets: Targets }) {
@@ -31,7 +31,7 @@ export function TrendsView({ entries, weights, targets }: { entries: FoodEntry[]
         </div>
         <span className="ml-auto text-[12px] text-zinc-400" style={tnum}>{avg !== null ? <>avg <span className="text-zinc-100">{fmtN(avg)}</span> kcal over {logged.length} logged day{logged.length === 1 ? '' : 's'}</> : 'nothing logged yet'}</span>
       </div>
-      <Chart title="Calories" unit="kcal" days={days} vals={kcal} target={targets.baseKcal} kind="bar" color={ACC.food} glow={ACC.food} {...(desk ? { W: 1400, H: 220 } : {})} />
+      <BalanceChart title="Calories · eaten vs burned" days={days} eaten={kcal} targets={targets} glow={ACC.food} {...(desk ? { W: 1400, H: 220 } : {})} />
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-5">
         <Chart title="Protein" unit="g" days={days} vals={prot} target={targets.protein} kind="line" color={ACC.protein} glow={ACC.protein} {...(desk ? { W: 700, H: 200 } : {})} />
         <Chart title="Body weight" unit="kg" days={days} vals={wt} target={null} kind="line" color={WEIGHT} glow={WEIGHT} decimals={1} empty="No weigh-ins in this range" {...(desk ? { W: 700, H: 200 } : {})} />
@@ -99,3 +99,84 @@ export function Chart({ title, unit, days, vals, target, kind, color, decimals =
 }
 
 const lastIdx = (vals: (number | null)[]) => { for (let i = vals.length - 1; i >= 0; i--) if (vals[i] !== null) return i; return null; };
+
+// --- calories in vs out ---
+
+// Estimated kcal burned on a day: base maintenance + the exercise credit for that day (same model as the targets:
+// EXERCISE_FACTOR x active kcal from Fitbit / Health Connect). Today only counts exercise so far.
+export function burnedFor(day: string, today: string, burn: Record<string, Burn>, t: Targets): number | null {
+  if (t.maintenance === null || day > today) return null;
+  return t.maintenance + exerciseKcal(burn[day], t.bmr, dayFraction(day, today));
+}
+
+const BURN = '#a1a1aa';
+const DEF = ACC.gym;    // deficit: ate less than burned
+const SUR = ACC.late;   // surplus
+
+// Per day: a wide faint "burned" bar with the "eaten" bar in front (green under, rose over) and the net on top.
+export function BalanceChart({ title, days, eaten, targets, W = 320, H = 130, glow }: { title: string; days: string[]; eaten: (number | null)[]; targets: Targets; W?: number; H?: number; glow?: string }) {
+  const { burn } = useFood();
+  const today = todayKey();
+  const burned = days.map(d => burnedFor(d, today, burn, targets));
+  const [hover, setHover] = useState<number | null>(null);
+  const n = days.length;
+  const showNet = n <= 10;
+  const padL = 34, padR = 6, padT = showNet ? 16 : 8, padB = 18;
+  const nums = [...eaten, ...burned].filter((v): v is number => v !== null);
+  const hi = Math.max(1, ...nums) * 1.08;
+  const step = (W - padL - padR) / n;
+  const x = (i: number) => padL + step * i + step / 2;
+  const y = (v: number) => padT + (H - padT - padB) * (1 - v / hi);
+  const bwOut = Math.max(3, Math.min(26 * W / 320, step - 2));
+  const bwIn = Math.max(2, bwOut * 0.55);
+  const net = (i: number) => (eaten[i] !== null && burned[i] !== null ? eaten[i]! - burned[i]! : null);
+  const sel = hover ?? lastIdx(eaten);
+  const nets = days.map((_, i) => net(i)).filter((v): v is number => v !== null);
+  const total = nets.reduce((a, b) => a + b, 0);
+  const tickEvery = n > 10 ? 7 : 1;
+  const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtN(Math.abs(v))}`;
+
+  return (
+    <Card glow={glow} className="p-4 lg:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
+        <h2 className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500" style={{ ...h2Style, fontSize: 11 }}>{title}</h2>
+        <span className="text-[12px] text-zinc-400" style={tnum}>
+          {sel !== null ? <>{fmtDay(days[sel])}: <span className="text-zinc-100">{eaten[sel] !== null ? fmtN(eaten[sel]!) : '–'}</span> eaten · <span className="text-zinc-100">{burned[sel] !== null ? fmtN(burned[sel]!) : '–'}</span> burned
+            {net(sel) !== null && <> · <span style={{ color: net(sel)! > 0 ? SUR : DEF }}>{fmtN(Math.abs(net(sel)!))} {net(sel)! > 0 ? 'surplus' : 'deficit'}</span></>}</> : ''}
+        </span>
+      </div>
+      {!nums.length ? <div className="my-2 rounded-xl border border-dashed border-white/10 py-6 text-center text-[13px] text-zinc-500">Nothing logged in this range</div> : (
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none" role="img" aria-label={`${title}: eaten vs burned per day`} onMouseLeave={() => setHover(null)}>
+          {[0, hi / 2, hi].map((t, i) => <g key={i}>
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.05)" />
+            <text x={padL - 4} y={y(t) + 3} textAnchor="end" fontSize="8" fill="#71717a" style={tnum}>{fmtN(t)}</text>
+          </g>)}
+          {burned.map((b, i) => b !== null && (
+            <rect key={'b' + i} x={x(i) - bwOut / 2} y={y(b)} width={bwOut} height={Math.max(0, y(0) - y(b))} rx={Math.min(3, bwOut / 2)}
+              fill={BURN} opacity={sel === i ? 0.3 : 0.2} stroke={BURN} strokeOpacity={0.5} strokeWidth={0.75} strokeDasharray={days[i] === today ? '2 2' : undefined} />
+          ))}
+          {eaten.map((v, i) => {
+            if (v === null) return null;
+            const d = net(i);
+            return <rect key={'e' + i} x={x(i) - bwIn / 2} y={y(v)} width={bwIn} height={Math.max(0, y(0) - y(v))} rx={Math.min(3, bwIn / 2)}
+              fill={d === null ? ACC.food : d > 0 ? SUR : DEF} opacity={sel === i ? 1 : 0.7} />;
+          })}
+          {showNet && days.map((_, i) => {
+            const d = net(i);
+            if (d === null) return null;
+            return <text key={'n' + i} x={x(i)} y={Math.min(y(eaten[i]!), y(burned[i]!)) - 4} textAnchor="middle" fontSize={W > 600 ? 13 : 8} fontWeight={600} fill={d > 0 ? SUR : DEF} style={tnum}>{signed(d)}</text>;
+          })}
+          {sel !== null && <line x1={x(sel)} x2={x(sel)} y1={padT} y2={H - padB} stroke="rgba(255,255,255,0.12)" />}
+          {days.map((d, i) => (n - 1 - i) % tickEvery === 0 && <text key={d} x={x(i)} y={H - 5} textAnchor="middle" fontSize="8" fill="#71717a">{n > 10 ? d.slice(8) : ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d + 'T00:00').getDay()]}</text>)}
+          {days.map((d, i) => <rect key={'h' + d} x={padL + step * i} y={0} width={step} height={H} fill="transparent" onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />)}
+        </svg>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-zinc-500" style={tnum}>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border" style={{ background: `${BURN}22`, borderColor: `${BURN}66` }} />burned</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: DEF }} />eaten, deficit</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: SUR }} />eaten, surplus</span>
+        {nets.length > 0 && <span className="ml-auto">{nets.length} day{nets.length === 1 ? '' : 's'}: <span style={{ color: total > 0 ? SUR : DEF }}>{signed(total)} kcal</span> ≈ {total > 0 ? '+' : '−'}{Math.abs(total / KCAL_PER_KG).toFixed(2)} kg</span>}
+      </div>
+    </Card>
+  );
+}
