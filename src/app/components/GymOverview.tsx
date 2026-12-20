@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { X, Smartphone, ChevronRight, Flame, CalendarDays, Activity, Scale, Dumbbell } from 'lucide-react';
 import { ExerciseHistory, DRAWER } from './ExerciseHistory';
+import { Label, num } from './appkit';
+import { GYM, GLASS, INSET, ACTIVE, Glow, Pill, pillCls } from './gymkit';
 import { displayName, mediaFor } from '../lib/exerciseMedia';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
 import {
@@ -20,7 +22,7 @@ type Detail =
   | { kind: 'day'; day: string };
 
 const DAY_MS = 86400000;
-const CYAN = '#22d3ee';
+const CYAN = GYM;
 const isDated = (r: FitnessRow) => /^\d{4}-\d{2}-\d{2}/.test(r.workout_date);
 const d10 = (r: FitnessRow) => r.workout_date.slice(0, 10);
 const tsOf = (iso: string) => new Date(iso + 'T12:00:00').getTime();
@@ -41,8 +43,14 @@ const daysAgo = (iso: string) => {
 const rowVolume = (r: FitnessRow) => Number(r.total_volume_lbs) || parseSets(r).reduce((s, x) => s + x.lb * x.reps, 0);
 const muscleOf = (name: string) => mediaFor(name)?.muscle ?? 'other';
 
-const panel = 'rounded-xl border border-white/[0.08] bg-[#141518] p-5';
-const label = 'text-xs text-zinc-400';
+const panel = `${GLASS} p-5`;
+const label = 'text-[11px] uppercase tracking-[0.08em] text-zinc-500 font-medium';
+const TIP = { background: 'rgba(15,16,18,0.95)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, fontSize: 12, backdropFilter: 'blur(12px)' };
+
+// Card title row: uppercase label left, quiet hint right (the hub's panel head, without a link)
+const Head = ({ title, hint }: { title: string; hint?: string }) => (
+  <div className="flex items-baseline justify-between gap-3"><Label>{title}</Label>{hint && <span className="text-[11px] text-zinc-600">{hint}</span>}</div>
+);
 
 interface Session { date: string; day: number | null; rows: FitnessRow[]; sets: number; volume: number }
 
@@ -75,32 +83,34 @@ function Spark({ points, fmt, height = 44 }: { points: { t: number; v: number }[
         }}
         onMouseLeave={() => setHover(null)}
       >
-        <path d={`${d} L${W},${height} L0,${height} Z`} fill={CYAN} opacity={0.08} />
+        <defs><linearGradient id={`gs-${height}-${points.length}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={CYAN} stopOpacity={0.28} /><stop offset="1" stopColor={CYAN} stopOpacity={0} /></linearGradient></defs>
+        <path d={`${d} L${W},${height} L0,${height} Z`} fill={`url(#gs-${height}-${points.length})`} />
         <path d={d} fill="none" stroke={CYAN} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         {hover !== null && <line x1={x(p.t)} x2={x(p.t)} y1={0} y2={height} stroke="#a1a1aa" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="2 2" />}
       </svg>
       <span
-        className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-cyan-300 ring-2 ring-[#141518] pointer-events-none"
+        className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-emerald-300 shadow-[0_0_8px_#6ee7b7] pointer-events-none"
         style={{ left: `${(x(p.t) / W) * 100}%`, top: y(p.v) }}
       />
-      <div className="mt-1 font-mono text-[11px] text-zinc-500 tabular-nums h-4">{fmt(p.v, p.t)}</div>
+      <div className="mt-1 text-[11px] text-zinc-500 h-4" style={num}>{fmt(p.v, p.t)}</div>
     </div>
   );
 }
 
 function Stat({ icon, title, value, sub, children }: { icon: React.ReactNode; title: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className={`${panel} flex flex-col gap-1`}>
-      <span className={`${label} flex items-center gap-1.5`}>{icon}{title}</span>
-      <div className="font-mono text-3xl font-semibold tabular-nums text-white leading-tight">{value}</div>
-      {sub && <div className="text-xs text-zinc-400 tabular-nums">{sub}</div>}
+    <div className={`${panel} flex flex-col gap-1.5`}>
+      <Glow />
+      <span className={`${label} flex items-center gap-1.5`}><span className="text-emerald-300/80">{icon}</span>{title}</span>
+      <div className="text-[32px] font-semibold tracking-tight text-white leading-none mt-1" style={num}>{value}</div>
+      {sub && <div className="text-[12.5px] text-zinc-500" style={num}>{sub}</div>}
       {children && <div className="mt-auto pt-2">{children}</div>}
     </div>
   );
 }
 
 const Delta = ({ v, unit = '' }: { v: number; unit?: string }) => (
-  <span className={v > 0 ? 'text-emerald-300' : v < 0 ? 'text-rose-300' : 'text-zinc-400'}>
+  <span className={pillCls(v > 0 ? 'gym' : v < 0 ? 'rose' : 'zinc')} style={num}>
     {v > 0 ? '▲' : v < 0 ? '▼' : '•'} {Math.abs(Math.round(v * 10) / 10)}{unit}
   </span>
 );
@@ -121,10 +131,10 @@ function PanelShell({ title, kicker, onClose, children }: { title: string; kicke
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {kicker && <div className="text-xs text-cyan-300 font-medium">{kicker}</div>}
-            <div className="text-xl font-semibold text-white leading-tight">{title}</div>
+            {kicker && <div className="text-[11px] uppercase tracking-[0.1em] text-emerald-300 font-medium">{kicker}</div>}
+            <div className="text-xl font-semibold text-white leading-tight mt-1">{title}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ color: '#a1a1aa', background: 'transparent' }} className="p-1 rounded-md hover:bg-white/[0.08] cursor-pointer"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" style={{ color: '#a1a1aa', background: 'transparent' }} className="p-1.5 rounded-full border border-white/10 hover:bg-white/[0.08] cursor-pointer"><X size={16} /></button>
         </div>
         {children}
       </aside>
@@ -137,7 +147,7 @@ function SetChips({ row }: { row: FitnessRow }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {parseSets(row).map((s, i) => (
-        <span key={i} className={`px-2 py-0.5 rounded-md font-mono text-xs tabular-nums ${types[i] === 'warm-up' ? 'bg-amber-400/10 text-amber-200/80' : 'bg-white/[0.06] text-zinc-100'}`}>
+        <span key={i} className={`${pillCls(types[i] === 'warm-up' ? 'amber' : 'zinc')} text-xs ${types[i] === 'warm-up' ? '' : 'text-zinc-100'}`} style={num}>
           {Math.round(s.lb)}×{s.reps}
         </span>
       ))}
@@ -151,9 +161,9 @@ function RowButton({ onClick, active, className, children, title }: { onClick: (
     <button
       onClick={onClick}
       title={title}
-      style={{ background: active ? 'rgba(34,211,238,0.08)' : undefined, color: 'inherit' }}
-      className={`w-full text-left cursor-pointer rounded-lg border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${
-        active ? 'border-cyan-400/60' : 'border-white/[0.08] hover:bg-white/[0.04]'
+      style={{ background: active ? 'rgba(110,231,183,0.07)' : undefined, color: 'inherit' }}
+      className={`w-full text-left cursor-pointer rounded-xl border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60 ${
+        active ? 'border-emerald-300/50' : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/[0.12]'
       } ${className ?? ''}`}
     >
       {children}
@@ -274,45 +284,46 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
     return m;
   }, [sessions]);
 
-  if (loading) return <p className="px-10 py-10 text-sm text-zinc-500">Loading your history…</p>;
+  if (loading) return <p className="px-8 2xl:px-12 py-10 text-sm text-zinc-500">Loading your history…</p>;
 
-  const LEVEL_BG = ['bg-white/[0.04]', 'bg-cyan-400/25', 'bg-cyan-400/45', 'bg-cyan-400/70', 'bg-cyan-300'];
+  const LEVEL_BG = ['bg-white/[0.05]', 'bg-emerald-300/25', 'bg-emerald-300/45', 'bg-emerald-300/70', 'bg-emerald-300'];
 
   return (
-    <div className={`px-10 py-8 w-full transition-[padding] duration-300 ${detail ? 'xl:pr-[29.5rem]' : ''}`}>
-      <div className="max-w-7xl mx-auto min-w-0 space-y-6">
+    <div className={`px-8 2xl:px-12 py-8 w-full transition-[padding] duration-300 ${detail ? 'xl:pr-[29.5rem]' : ''}`}>
+      <div className="max-w-[1760px] mx-auto min-w-0 space-y-5">
         {/* Where you are */}
         <div className="flex items-end justify-between gap-6 flex-wrap">
           <div>
-            <span className="text-xs font-medium text-cyan-300">Week {weekNum} of the plan · overview</span>
-            <div className="text-4xl font-semibold tracking-tight text-white leading-tight mt-1.5">Training overview</div>
-            <p className="text-sm text-zinc-400 mt-1.5">
+            <span className="text-[12px] uppercase tracking-[0.12em] text-zinc-500 font-medium" style={num}>Week {weekNum} of the plan · overview</span>
+            <div className="font-semibold text-white mt-1" style={{ fontSize: 30, lineHeight: 1.15, letterSpacing: '-0.01em' }}>Training overview</div>
+            <p className="text-[13.5px] text-zinc-400 mt-1" style={num}>
               {sessions[0] ? `Last workout ${daysAgo(sessions[0].date)} · ${sessions.length} sessions logged` : 'No sessions yet'}
-              {overall && <> · overall <span className={overall.tier >= 0 ? TIER_TEXT[overall.tier] : ''}>{overall.name}</span></>}
+              {overall && <> · overall <span className={`font-medium ${overall.tier >= 0 ? TIER_TEXT[overall.tier] : ''}`}>{overall.name}</span></>}
             </p>
           </div>
           <button
             onClick={() => open({ kind: 'day', day: nextDayObj.day_index })}
-            style={{ color: 'inherit', background: isOpen({ kind: 'day', day: nextDayObj.day_index }) ? 'rgba(34,211,238,0.08)' : 'transparent' }}
-            className="flex items-center gap-3 rounded-xl border border-cyan-400/40 px-4 py-3 text-left cursor-pointer hover:bg-cyan-400/[0.06]"
+            style={{ color: 'inherit' }}
+            className={`${GLASS} flex items-center gap-3 px-4 py-3 text-left cursor-pointer border-emerald-300/30! hover:border-emerald-300/60! ${isOpen({ kind: 'day', day: nextDayObj.day_index }) ? ACTIVE : ''}`}
           >
-            <span className="w-2 h-2 rounded-full bg-cyan-400" aria-hidden />
+            <Glow />
+            <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_10px_#6ee7b7]" aria-hidden />
             <span>
-              <span className="block text-[11px] text-cyan-300">Up next · Day {nextDayObj.day_index}</span>
+              <span className="block text-[10.5px] uppercase tracking-[0.1em] font-medium text-emerald-300">Up next · Day {nextDayObj.day_index}</span>
               <span className="block text-[15px] font-semibold text-white">{shortDayName(nextDayObj.name)}</span>
             </span>
-            <span className="flex items-center gap-1 text-[11px] text-zinc-500 ml-2"><Smartphone size={12} /> log on phone</span>
+            <Pill className="ml-2 text-zinc-400"><Smartphone size={12} /> log on phone</Pill>
           </button>
         </div>
 
         {/* Hero stats */}
-        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
-          <Stat icon={<CalendarDays size={13} />} title="This week" value={<>{stats.thisWeek}<span className="text-base text-zinc-500"> / {routine.days.length}</span></>} sub="sessions vs plan">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+          <Stat icon={<CalendarDays size={13} />} title="This week" value={<>{stats.thisWeek}<span className="text-base font-medium text-zinc-500"> / {routine.days.length}</span></>} sub="sessions vs plan">
             <div className="flex gap-1">
               {Array.from({ length: 7 }, (_, d) => {
                 const date = addDays(thisMonday, d);
                 const s = byDate.get(date);
-                return <span key={d} title={`${weekdayShort(date)} ${shortDate(date)}${s ? ' · trained' : ''}`} className={`flex-1 h-2 rounded-sm ${s ? 'bg-cyan-400' : date > today ? 'bg-white/[0.03]' : 'bg-white/[0.08]'}`} />;
+                return <span key={d} title={`${weekdayShort(date)} ${shortDate(date)}${s ? ' · trained' : ''}`} className={`flex-1 h-2.5 rounded-full ${s ? 'bg-emerald-300' : date > today ? 'bg-white/[0.03]' : 'bg-white/[0.08]'}`} />;
               })}
             </div>
           </Stat>
@@ -321,62 +332,62 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
           <Stat icon={<Dumbbell size={13} />} title="Volume · 4 weeks" value={fmtK(stats.vol4)} sub={<><Delta v={stats.volChange} unit="%" /> vs 4 weeks before</>}>
             <Spark points={weeks.map(w => ({ t: tsOf(w.start), v: w.volume }))} height={32} fmt={(v, t) => `wk of ${shortDate(isoOf(new Date(t)))} · ${fmtK(v)} lb`} />
           </Stat>
-          <Stat icon={<Scale size={13} />} title="Body weight" value={<>{Math.round(bw.latest * 10) / 10}<span className="text-base text-zinc-500"> lb</span></>} sub={<><Delta v={bw.change} unit=" lb" /> in 30 days</>}>
+          <Stat icon={<Scale size={13} />} title="Body weight" value={<>{Math.round(bw.latest * 10) / 10}<span className="text-base font-medium text-zinc-500"> lb</span></>} sub={<><Delta v={bw.change} unit=" lb" /> in 30 days</>}>
             <Spark points={bw.pts} height={32} fmt={(v, t) => `${shortDate(isoOf(new Date(t)))} · ${v.toFixed(1)} lb`} />
           </Stat>
         </div>
 
         {/* Strength */}
         <div>
-          <div className="flex items-baseline justify-between mb-3">
-            <div className="text-sm font-semibold text-zinc-200">Strength · estimated 1RM</div>
-            <span className="text-[11px] text-zinc-500">click a lift for its history</span>
-          </div>
+          <div className="mb-3"><Head title="Strength · estimated 1RM" hint="click a lift for its history" /></div>
           <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
             {lifts.map(l => (
-              <RowButton key={l.name} onClick={() => open({ kind: 'lift', name: l.name })} active={isOpen({ kind: 'lift', name: l.name })} className="bg-[#141518] p-4 space-y-2">
+              <button key={l.name} onClick={() => open({ kind: 'lift', name: l.name })} style={{ color: 'inherit' }}
+                className={`${GLASS} w-full text-left cursor-pointer p-5 space-y-2.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60 hover:border-white/15 ${isOpen({ kind: 'lift', name: l.name }) ? ACTIVE : ''}`}>
+                <Glow />
                 <div className="flex items-baseline justify-between">
-                  <span className="text-[13px] font-medium text-zinc-200">{SHORT_NAME[l.name] ?? l.name}</span>
-                  {l.rank && <span className={`text-xs ${l.rank.tier >= 0 ? TIER_TEXT[l.rank.tier] : 'text-zinc-400'}`}>{l.rank.name}</span>}
+                  <Label>{SHORT_NAME[l.name] ?? l.name}</Label>
+                  {l.rank && <span className={`text-xs font-medium ${l.rank.tier >= 0 ? TIER_TEXT[l.rank.tier] : 'text-zinc-400'}`}>{l.rank.name}</span>}
                 </div>
-                <div className="font-mono text-2xl font-semibold tabular-nums text-white leading-none">
-                  {l.est ? Math.round(l.est) : '—'}<span className="text-xs font-normal text-zinc-500"> lb</span>
-                  {l.change3m !== 0 && <span className="text-xs font-normal ml-2"><Delta v={l.change3m} unit=" · 3 mo" /></span>}
+                <div className="flex items-baseline gap-2 text-[32px] font-semibold tracking-tight text-white leading-none" style={num}>
+                  {l.est ? Math.round(l.est) : '—'}<span className="text-sm font-medium text-zinc-500 -ml-1">lb</span>
+                  {l.change3m !== 0 && <span className="ml-auto text-xs font-normal tracking-normal"><Delta v={l.change3m} unit=" · 3 mo" /></span>}
                 </div>
                 <Spark points={l.pts} height={40} fmt={(v, t) => `${shortDate(isoOf(new Date(t)))} · ${Math.round(v)} lb`} />
                 <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                   <div className={`h-full rounded-full ${l.rank && l.rank.tier >= 0 ? TIER_BAR[l.rank.tier] : 'bg-zinc-600'}`} style={{ width: `${Math.round((l.rank?.progress ?? 0) * 100)}%` }} />
                 </div>
-                <div className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                <div className="text-[11.5px] text-zinc-500" style={num}>
                   {l.rank ? `${l.rank.ratio.toFixed(2)}× BW` : 'no data'}
                   {l.rank?.next && l.est ? ` · +${Math.max(1, Math.ceil(l.rank.next.ratio * bodyWeightLb - l.est))} lb to ${l.rank.next.name}` : ''}
                 </div>
-              </RowButton>
+              </button>
             ))}
           </div>
         </div>
 
-        {/* Volume + consistency | muscle split */}
-        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(24rem,1fr))]">
-          <div className={`${panel} space-y-4`}>
-            <div className="flex items-baseline justify-between">
-              <div className="text-sm font-semibold text-zinc-200">Weekly volume</div>
-              <span className="text-[11px] text-zinc-500">lb lifted · last 12 weeks</span>
-            </div>
-            <div style={{ height: 150 }}>
+        {/* Volume + consistency | muscle split | recent sessions, then the plan. Wide screens: one row of three,
+            and the plan as a row of day cards; narrower desktops: two columns. */}
+        <div className="grid gap-4 grid-cols-2 2xl:grid-cols-12 items-stretch">
+          <div className={`${panel} flex flex-col gap-4 2xl:col-span-5`}>
+            <Glow />
+            <Head title="Weekly volume" hint="lb lifted · last 12 weeks" />
+            <div className="flex-1 min-h-[170px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeks} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
+                  <defs><linearGradient id="vol-bar" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={CYAN} stopOpacity={0.95} /><stop offset="1" stopColor={CYAN} stopOpacity={0.45} /></linearGradient></defs>
+                  <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} interval={1} />
                   <YAxis tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={fmtK} width={48} />
                   <Tooltip
                     cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                    contentStyle={{ background: '#0d0e10', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, fontSize: 12 }}
+                    contentStyle={TIP}
                     labelStyle={{ color: '#e4e4e7' }}
+                    itemStyle={{ color: CYAN }}
                     formatter={(v: number, _n, item) => [`${v.toLocaleString()} lb · ${(item.payload as { sessions: number }).sessions} sessions`, 'Volume']}
                     labelFormatter={l => `Week of ${l}`}
                   />
-                  <Bar isAnimationActive={false} dataKey="volume" fill={CYAN} radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  <Bar isAnimationActive={false} dataKey="volume" fill="url(#vol-bar)" radius={[5, 5, 2, 2]} maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -387,7 +398,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
               </div>
               <div className="flex gap-[3px]">
                 <div className="flex flex-col gap-[3px] pr-1 text-[9px] text-zinc-600 leading-none">
-                  {['M', '', 'W', '', 'F', '', 'S'].map((d, i) => <span key={i} className="h-3 flex items-center">{d}</span>)}
+                  {['M', '', 'W', '', 'F', '', 'S'].map((d, i) => <span key={i} className="h-3.5 flex items-center">{d}</span>)}
                 </div>
                 {grid.map((col, w) => (
                   <div key={w} className="flex-1 flex flex-col gap-[3px]">
@@ -398,10 +409,10 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
                         title={`${longDate(c.date)} · ${c.s.sets} sets · ${fmtK(c.s.volume)} lb`}
                         aria-label={`${longDate(c.date)} session`}
                         style={{ padding: 0 }}
-                        className={`h-3 rounded-[3px] cursor-pointer ${LEVEL_BG[c.level]} ${isOpen({ kind: 'session', date: c.date }) ? 'ring-2 ring-white' : 'hover:ring-1 hover:ring-white/60'}`}
+                        className={`h-3.5 rounded-[4px] cursor-pointer ${LEVEL_BG[c.level]} ${isOpen({ kind: 'session', date: c.date }) ? 'ring-2 ring-white' : 'hover:ring-1 hover:ring-white/60'}`}
                       />
                     ) : (
-                      <span key={c.date} title={c.future ? undefined : longDate(c.date)} className={`h-3 rounded-[3px] ${c.future ? '' : LEVEL_BG[0]}`} />
+                      <span key={c.date} title={c.future ? undefined : longDate(c.date)} className={`h-3.5 rounded-[4px] ${c.future ? '' : LEVEL_BG[0]}`} />
                     ))}
                   </div>
                 ))}
@@ -409,49 +420,40 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
             </div>
           </div>
 
-          <div className={`${panel} space-y-3`}>
-            <div className="flex items-baseline justify-between">
-              <div className="text-sm font-semibold text-zinc-200">Muscle split</div>
-              <span className="text-[11px] text-zinc-500">working sets · last 4 weeks</span>
-            </div>
+          <div className={`${panel} space-y-3 2xl:col-span-3`}>
+            <Head title="Muscle split" hint="sets · 4 weeks" />
             {muscles.length === 0 && <p className="text-[13px] text-zinc-500">Nothing logged in the last 4 weeks.</p>}
-            <ul className="space-y-1">
+            <ul className="space-y-0.5">
               {muscles.map(m => (
                 <li key={m.muscle}>
-                  <RowButton onClick={() => open({ kind: 'muscle', muscle: m.muscle })} active={isOpen({ kind: 'muscle', muscle: m.muscle })} className="px-3 py-2 border-transparent">
+                  <RowButton onClick={() => open({ kind: 'muscle', muscle: m.muscle })} active={isOpen({ kind: 'muscle', muscle: m.muscle })} className="px-2.5 py-2 border-transparent! bg-transparent">
                     <div className="flex items-center gap-3">
-                      <span className="w-28 shrink-0 text-[13px] text-zinc-200">{cap(m.muscle)}</span>
-                      <span className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
-                        <span className="block h-full rounded-full bg-cyan-400/80" style={{ width: `${(m.sets / maxMuscle) * 100}%` }} />
+                      <span className="w-24 shrink-0 truncate text-[13px] text-zinc-200">{cap(m.muscle)}</span>
+                      <span className="flex-1 h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                        <span className="block h-full rounded-full" style={{ width: `${(m.sets / maxMuscle) * 100}%`, background: `linear-gradient(90deg, ${CYAN}99, ${CYAN})` }} />
                       </span>
-                      <span className="w-14 text-right font-mono text-xs tabular-nums text-zinc-300">{m.sets} sets</span>
+                      <span className="w-14 text-right text-xs text-zinc-300" style={num}>{m.sets} sets</span>
                     </div>
                   </RowButton>
                 </li>
               ))}
             </ul>
           </div>
-        </div>
 
-        {/* Recent sessions | the plan */}
-        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(24rem,1fr))]">
-          <div className={`${panel} space-y-3`}>
-            <div className="flex items-baseline justify-between">
-              <div className="text-sm font-semibold text-zinc-200">Recent sessions</div>
-              <span className="text-[11px] text-zinc-500">click for sets</span>
-            </div>
+          <div className={`${panel} space-y-3 2xl:col-span-4`}>
+            <Head title="Recent sessions" hint="click for sets" />
             <ol className="relative space-y-2 pl-4 before:absolute before:left-[5px] before:top-2 before:bottom-2 before:w-px before:bg-white/10">
               {sessions.slice(0, 8).map(s => {
                 const day = s.day ? routine.days.find(d => Number(d.day_index) === s.day) : null;
                 return (
                   <li key={s.date} className="relative">
-                    <span className="absolute -left-4 top-3.5 w-[11px] h-[11px] rounded-full border-2 border-[#141518] bg-cyan-400" aria-hidden />
+                    <span className="absolute -left-4 top-3.5 w-[11px] h-[11px] rounded-full border-2 border-[#121314] bg-emerald-300" aria-hidden />
                     <RowButton onClick={() => open({ kind: 'session', date: s.date })} active={isOpen({ kind: 'session', date: s.date })} className="px-3 py-2.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[13px] font-medium text-white">{day ? shortDayName(day.name) : 'Extra session'}</span>
-                        <span className="text-[11px] text-zinc-500">{weekdayShort(s.date)} {shortDate(s.date)} · {daysAgo(s.date)}</span>
+                        <span className="text-[13.5px] font-medium text-white">{day ? shortDayName(day.name) : 'Extra session'}</span>
+                        <span className="text-[11.5px] text-zinc-500" style={num}>{weekdayShort(s.date)} {shortDate(s.date)} · {daysAgo(s.date)}</span>
                       </div>
-                      <div className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+                      <div className="mt-1 text-[11.5px] text-zinc-400" style={num}>
                         {s.rows.length} exercises · {s.sets} working sets · {fmtK(s.volume)} lb
                       </div>
                     </RowButton>
@@ -461,28 +463,25 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
             </ol>
           </div>
 
-          <div className={`${panel} space-y-3`}>
-            <div className="flex items-baseline justify-between">
-              <div className="text-sm font-semibold text-zinc-200">The plan · {routine.days.length}-day cycle</div>
-              <span className="text-[11px] text-zinc-500">click a day for its targets</span>
-            </div>
-            <ul className="space-y-2">
+          <div className={`${panel} space-y-3 2xl:col-span-12`}>
+            <Head title={`The plan · ${routine.days.length}-day cycle`} hint="click a day for its targets" />
+            <ul className="grid gap-2 2xl:grid-cols-5 2xl:gap-3">
               {routine.days.map(d => {
                 const info = lastByDay.get(Number(d.day_index));
                 const next = Number(d.day_index) === nextDay;
                 return (
-                  <li key={d.id}>
-                    <RowButton onClick={() => open({ kind: 'day', day: d.day_index })} active={isOpen({ kind: 'day', day: d.day_index })} className="px-3 py-2.5">
-                      <div className="flex items-center gap-3">
-                        <span className={`w-7 h-7 shrink-0 rounded-md flex items-center justify-center font-mono text-xs ${next ? 'bg-cyan-400 text-slate-900 font-semibold' : 'bg-white/[0.06] text-zinc-300'}`}>{d.day_index}</span>
+                  <li key={d.id} className="min-w-0">
+                    <RowButton onClick={() => open({ kind: 'day', day: d.day_index })} active={isOpen({ kind: 'day', day: d.day_index })} className={`px-3 py-2.5 2xl:p-4 h-full ${next ? 'border-emerald-300/30' : ''}`}>
+                      <div className="flex items-center gap-3 2xl:items-start">
+                        <span className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-semibold ${next ? 'bg-emerald-300 text-zinc-950 shadow-[0_0_14px_-2px_#6ee7b7]' : 'bg-white/[0.06] text-zinc-300'}`} style={num}>{d.day_index}</span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-[13px] font-medium text-white">{shortDayName(d.name)}{next && <span className="ml-2 text-[11px] text-cyan-300 font-normal">up next</span>}</span>
-                            <span className="text-[11px] text-zinc-500 tabular-nums">{info ? `${info.count}× · last ${shortDate(info.last)}` : 'not done yet'}</span>
+                          <div className="flex items-baseline justify-between gap-2 2xl:flex-col 2xl:gap-1">
+                            <span className="text-[13.5px] font-medium text-white">{shortDayName(d.name)}{next && <Pill tone="gym" className="ml-2">up next</Pill>}</span>
+                            <span className="text-[11.5px] text-zinc-500" style={num}>{info ? `${info.count}× · last ${shortDate(info.last)}` : 'not done yet'}</span>
                           </div>
-                          <div className="text-[11px] text-zinc-500 truncate">{focusOf(d.name)} · {d.exercises.map(e => displayName(e.name)).join(', ')}</div>
+                          <div className="text-[11.5px] text-zinc-500 truncate 2xl:whitespace-normal 2xl:line-clamp-2 2xl:mt-1.5">{focusOf(d.name)} · {d.exercises.map(e => displayName(e.name)).join(', ')}</div>
                         </div>
-                        <ChevronRight size={14} className="text-zinc-600 shrink-0" />
+                        <ChevronRight size={14} className="text-zinc-600 shrink-0 2xl:hidden" />
                       </div>
                     </RowButton>
                   </li>
@@ -523,24 +522,24 @@ function SessionDetail({ session, routine, onClose, onLift }: { session: Session
     <PanelShell kicker={longDate(session.date)} title={day ? shortDayName(day.name) : 'Extra session'} onClose={onClose}>
       <div className="grid grid-cols-3 gap-2">
         {[['Exercises', session.rows.length], ['Working sets', session.sets], ['Volume', `${fmtK(session.volume)} lb`]].map(([k, v]) => (
-          <div key={k} className="rounded-lg bg-black/25 border border-white/[0.08] p-2.5">
-            <div className="text-[11px] text-zinc-500">{k}</div>
-            <div className="font-mono text-lg font-semibold tabular-nums text-white">{v}</div>
+          <div key={k} className={`${INSET} p-3`}>
+            <Label>{k}</Label>
+            <div className="text-xl font-semibold text-white mt-1" style={num}>{v}</div>
           </div>
         ))}
       </div>
       <ul className="space-y-2">
         {rows.map(r => (
           <li key={r.exercise_name}>
-            <RowButton onClick={() => onLift(r.exercise_name)} className="px-3 py-2.5 space-y-2 bg-black/20">
+            <RowButton onClick={() => onLift(r.exercise_name)} className="px-3 py-2.5 space-y-2">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[13px] font-medium text-zinc-100">{displayName(r.exercise_name)}</span>
-                <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                <span className="text-[11.5px] text-zinc-500" style={num}>
                   {Number(r.one_rep_max_lbs) > 0 ? `1RM ${Math.round(Number(r.one_rep_max_lbs))} · ` : ''}vol {fmtK(rowVolume(r))}
                 </span>
               </div>
               <SetChips row={r} />
-              {r.notes && <p className="text-[12px] text-zinc-400 italic">“{r.notes}”</p>}
+              {r.notes && <p className="text-[12px] text-zinc-400 italic border-l-2 border-emerald-300/30 pl-2">“{r.notes}”</p>}
             </RowButton>
           </li>
         ))}
@@ -577,7 +576,7 @@ function MuscleDetail({ muscle, sessions, thisMonday, onClose, onLift }: {
               <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
               <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} interval={2} />
               <YAxis tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} width={32} />
-              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={{ background: '#0d0e10', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, fontSize: 12 }}
+              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={TIP} itemStyle={{ color: CYAN }}
                 labelStyle={{ color: '#e4e4e7' }} labelFormatter={l => `Week of ${l}`} formatter={(v: number) => [`${v} sets`, cap(muscle)]} />
               <Bar isAnimationActive={false} dataKey="sets" fill={CYAN} radius={[4, 4, 0, 0]} maxBarSize={22} />
             </BarChart>
@@ -592,7 +591,7 @@ function MuscleDetail({ muscle, sessions, thisMonday, onClose, onLift }: {
               <RowButton onClick={() => onLift(name)} className="px-3 py-2.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-[13px] font-medium text-zinc-100">{displayName(name)}</span>
-                  <span className="font-mono text-[11px] text-zinc-500 tabular-nums">{v.best ? `best 1RM ${Math.round(v.best)} lb` : ''}</span>
+                  <span className="text-[11.5px] text-zinc-500" style={num}>{v.best ? `best 1RM ${Math.round(v.best)} lb` : ''}</span>
                 </div>
                 <div className="text-[11px] text-zinc-500">{v.count} sessions · last {daysAgo(v.last)}</div>
               </RowButton>
@@ -617,7 +616,7 @@ function DayDetail({ day, planHistory, bodyWeightLb, next, onClose, onLift }: {
   };
   return (
     <PanelShell kicker={`Day ${day.day_index}${next ? ' · up next' : ''} · ${focusOf(day.name)}`} title={shortDayName(day.name)} onClose={onClose}>
-      <p className="text-[12px] text-zinc-400 flex items-center gap-1.5"><Smartphone size={13} className="shrink-0" /> Current targets. Start and log this workout from /gym on your phone.</p>
+      <p className="text-[12px] text-zinc-400 flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"><Smartphone size={13} className="shrink-0" /> Current targets. Start and log this workout from /gym on your phone.</p>
       <ul className="space-y-2">
         {plans.map((p, i) => {
           const name = p === null ? day.exercises[i].name : Array.isArray(p) ? (p.reduce((b, o) => ((o.lastDate ?? '') > (b.lastDate ?? '') ? o : b), p[0])).plan.name : p.name;
@@ -628,14 +627,14 @@ function DayDetail({ day, planHistory, bodyWeightLb, next, onClose, onLift }: {
                   <span className="text-[13px] font-medium text-zinc-100">{displayName(name)}</span>
                   <span className="text-[11px] text-zinc-500">{cap(muscleOf(name))}</span>
                 </div>
-                <div className="mt-1 font-mono text-[13px] tabular-nums">
+                <div className="mt-1 text-[13px]" style={num}>
                   {p === null ? <span className="text-zinc-500">no history yet</span>
                     : Array.isArray(p) ? (() => { const o = p.reduce((b, x) => ((x.lastDate ?? '') > (b.lastDate ?? '') ? x : b), p[0]); return (
-                      <span className="text-zinc-200">{o.plan.lb !== null ? `${o.estimated ? '~' : ''}${o.plan.lb} lb` : '—'} <span className="text-cyan-300">{o.plan.sets}×{o.plan.repLow}–{o.plan.repHigh}</span></span>
+                      <span className="text-zinc-200">{o.plan.lb !== null ? `${o.estimated ? '~' : ''}${o.plan.lb} lb` : '—'} <span className="text-emerald-300">{o.plan.sets}×{o.plan.repLow}–{o.plan.repHigh}</span></span>
                     ); })()
                     : (
                       <span className="text-zinc-200">
-                        Top {lbl(p.top.lb, p.isPullUp)} <span className="text-cyan-300">×{p.top.reps}</span>
+                        Top {lbl(p.top.lb, p.isPullUp)} <span className="text-emerald-300">×{p.top.reps}</span>
                         <span className="text-zinc-400"> · {p.backoff.sets}×{p.backoff.reps} @ {lbl(p.backoff.lb, p.isPullUp)}</span>
                         <span className="block text-[11px] text-zinc-500">{p.phase === 'deload' ? 'Deload' : `Wave week ${p.phase} of 4`} · cycle {p.cycle} · est. max {Math.round(p.estMaxLb)} lb</span>
                       </span>

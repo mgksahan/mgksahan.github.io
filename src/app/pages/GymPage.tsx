@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { GYM, ghostCls, primaryCls } from '../components/gymkit';
 import { apiService } from '../../apiService';
 import { useAuth } from '../context/AuthContext';
 import routinesData from '../data/routines.json';
@@ -1837,21 +1838,21 @@ export function GymPage() {
   // 1. SESSION RECOVERY DIALOG
   if (recoverySession) {
     return (
-      <div className="flex-1 flex flex-col justify-center items-center p-6 bg-zinc-950 text-white select-none">
-        <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-6 text-center backdrop-blur-md">
-          <div className="mx-auto w-12 h-12 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center animate-pulse">
+      <div className="flex-1 flex flex-col justify-center items-center p-6 bg-background text-white! select-none">
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0f1012]/90 backdrop-blur-xl shadow-2xl p-6 space-y-6 text-center backdrop-blur-md">
+          <div className="mx-auto w-12 h-12 bg-amber-500/10 text-amber-500! rounded-full flex items-center justify-center animate-pulse">
             <AlertTriangle size={28} />
           </div>
           <div className="space-y-2">
             <h3 className="text-xl font-bold tracking-tight">Session in Progress</h3>
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-zinc-400!">
               A workout session from earlier today was found ({recoverySession.selectedDayName}).
             </p>
           </div>
           <div className="flex flex-col gap-2">
             <button
               onClick={handleRecoverSession}
-              className="w-full h-12 bg-cyan-500 hover:bg-cyan-600 text-white font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full h-12 bg-emerald-300 hover:bg-emerald-200 text-zinc-950! font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <RotateCcw size={16} /> Resume Session
             </button>
@@ -1860,7 +1861,7 @@ export function GymPage() {
                 localStorage.removeItem('gym_active_session');
                 setRecoverySession(null);
               }}
-              className="w-full h-12 border border-zinc-800 text-zinc-400 hover:bg-zinc-900 font-semibold rounded-xl cursor-pointer transition-colors"
+              className="w-full h-12 border border-white/10 text-zinc-400! hover:bg-white/[0.06] font-semibold rounded-xl cursor-pointer transition-colors"
             >
               Discard
             </button>
@@ -1873,37 +1874,37 @@ export function GymPage() {
   // 2. CONGRATULATIONS / FINISHED SUMMARY VIEW
   if (workoutFinished) {
     return (
-      <div className="flex-1 flex flex-col justify-center items-center p-6 bg-zinc-950 text-white select-none">
-        <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-6 text-center backdrop-blur-md animate-scale-up">
-          <div className="mx-auto w-16 h-16 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center animate-bounce">
+      <div className="flex-1 flex flex-col justify-center items-center p-6 bg-background text-white! select-none">
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0f1012]/90 backdrop-blur-xl shadow-2xl p-6 space-y-6 text-center backdrop-blur-md animate-scale-up">
+          <div className="mx-auto w-16 h-16 bg-emerald-500/10 text-emerald-500! rounded-full flex items-center justify-center animate-bounce">
             <Award size={36} />
           </div>
           
           <div className="space-y-1">
-            <h2 className="text-2xl font-extrabold tracking-tight text-white">Workout Saved!</h2>
-            <p className="text-xs text-emerald-500 font-bold uppercase tracking-wider flex items-center justify-center gap-1">
+            <h2 className="text-2xl font-semibold tracking-tight text-white!">Workout Saved!</h2>
+            <p className="text-xs text-emerald-500! font-bold uppercase tracking-wider flex items-center justify-center gap-1">
               <CheckCircle2 size={12} /> Sync Complete to DynamoDB
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 py-4 border-y border-zinc-800/80 bg-zinc-950/40 rounded-lg">
+          <div className="grid grid-cols-3 gap-2 py-4 border-y border-white/[0.08] bg-black/25 rounded-lg">
             <div className="space-y-1">
-              <span className="text-[10px] text-zinc-500 font-bold uppercase block">Duration</span>
-              <span className="text-sm font-extrabold text-white tabular-nums">{finishedSummary?.duration}</span>
+              <span className="text-[10px] text-zinc-500! font-bold uppercase block">Duration</span>
+              <span className="text-sm font-semibold text-white! tabular-nums">{finishedSummary?.duration}</span>
             </div>
             <div className="space-y-1">
-              <span className="text-[10px] text-zinc-500 font-bold uppercase block">Exercises</span>
-              <span className="text-sm font-extrabold text-white tabular-nums">{finishedSummary?.exercisesCount}</span>
+              <span className="text-[10px] text-zinc-500! font-bold uppercase block">Exercises</span>
+              <span className="text-sm font-semibold text-white! tabular-nums">{finishedSummary?.exercisesCount}</span>
             </div>
             <div className="space-y-1">
-              <span className="text-[10px] text-zinc-500 font-bold uppercase block">Volume</span>
-              <span className="text-sm font-extrabold text-white tabular-nums">{finishedSummary?.volume} lbs</span>
+              <span className="text-[10px] text-zinc-500! font-bold uppercase block">Volume</span>
+              <span className="text-sm font-semibold text-white! tabular-nums">{finishedSummary?.volume} lbs</span>
             </div>
           </div>
 
           <button
             onClick={handleCloseFinishedView}
-            className="w-full h-12 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl cursor-pointer transition-colors"
+            className="w-full h-12 bg-emerald-400 hover:bg-emerald-300 text-zinc-950! font-bold rounded-xl cursor-pointer transition-colors"
           >
             Back to Portal
           </button>
@@ -1919,10 +1920,10 @@ export function GymPage() {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="flex-1 flex flex-col bg-zinc-950 text-white select-none pb-20 animate-fade-in"
+        className="flex-1 flex flex-col bg-background text-white! select-none pb-20 animate-fade-in"
       >
         {/* Top Header Stopwatch Navigation */}
-        <div className="sticky top-0 z-30 bg-zinc-950/80 border-b border-zinc-900 backdrop-blur px-4 py-3 flex items-center justify-between">
+        <div className="sticky top-0 z-30 bg-background/80 border-b border-white/[0.06] backdrop-blur px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => {
               if (window.confirm('Cancel workout? All unsaved active set logs will be deleted.')) {
@@ -1930,20 +1931,20 @@ export function GymPage() {
                 localStorage.removeItem('gym_active_session');
               }
             }}
-            className="text-xs font-bold text-cyan-500 px-3 py-2 rounded-xl hover:bg-cyan-500/10 cursor-pointer transition-colors"
+            className="text-xs font-bold text-emerald-300! px-3 py-2 rounded-xl hover:bg-emerald-300/10 cursor-pointer transition-colors"
           >
             Cancel
           </button>
 
-          <div className="text-xl font-black tabular-nums tracking-tight text-white flex items-center gap-1.5">
-            <Clock size={16} className="text-cyan-500 animate-pulse" />
+          <div className="text-xl font-semibold tabular-nums tracking-tight text-white! flex items-center gap-1.5">
+            <Clock size={16} className="text-emerald-300! animate-pulse" />
             {formatTime(workoutElapsedTime)}
           </div>
 
           <button
             onClick={handleFinishWorkout}
             disabled={isSubmitting}
-            className="text-xs font-bold bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/50 text-white px-4 py-2 rounded-xl cursor-pointer transition-all shadow-sm flex items-center gap-1.5"
+            className="text-xs font-bold bg-emerald-400 hover:bg-emerald-300 disabled:bg-emerald-400/50 text-zinc-950! px-4 py-2 rounded-xl cursor-pointer transition-all shadow-sm flex items-center gap-1.5"
           >
             {isSubmitting ? 'Saving...' : 'Finish'}
           </button>
@@ -1953,16 +1954,16 @@ export function GymPage() {
         {restTimeLeft > 0 && (
           <div className="sticky top-[53px] z-20 bg-emerald-500/20 border-b border-emerald-500/30 px-4 py-2.5 flex items-center justify-between animate-pulse">
             <div className="flex items-center gap-2">
-              <Clock className="text-emerald-400 animate-spin" size={16} />
+              <Clock className="text-emerald-400! animate-spin" size={16} />
               <div className="flex flex-col">
-                <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest">Rest Timer ticking</span>
-                <span className="text-base font-black text-emerald-300 tabular-nums leading-none">{restTimeLeft} seconds</span>
+                <span className="text-[9px] font-bold text-emerald-400! uppercase tracking-widest">Rest Timer ticking</span>
+                <span className="text-base font-semibold text-emerald-300! tabular-nums leading-none">{restTimeLeft} seconds</span>
               </div>
             </div>
             <div className="flex gap-1.5">
               <button
                 onClick={() => setRestTimeLeft(prev => prev + 10)}
-                className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 text-[10px] font-bold rounded-lg text-emerald-300 active:scale-95"
+                className="px-2.5 py-1 bg-white/[0.05] border border-white/10 text-[10px] font-bold rounded-lg text-emerald-300! active:scale-95"
               >
                 +10s
               </button>
@@ -1974,7 +1975,7 @@ export function GymPage() {
                   }
                   return prev - 10;
                 })}
-                className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 text-[10px] font-bold rounded-lg text-emerald-300 active:scale-95"
+                className="px-2.5 py-1 bg-white/[0.05] border border-white/10 text-[10px] font-bold rounded-lg text-emerald-300! active:scale-95"
               >
                 -10s
               </button>
@@ -1983,7 +1984,7 @@ export function GymPage() {
                   setRestTimeLeft(0);
                   setIsRestTimerActive(false);
                 }}
-                className="px-2.5 py-1 bg-cyan-500/80 hover:bg-cyan-500 text-white text-[10px] font-bold rounded-lg active:scale-95"
+                className="px-2.5 py-1 bg-emerald-300/80 hover:bg-emerald-300 text-white! text-[10px] font-bold rounded-lg active:scale-95"
               >
                 Skip
               </button>
@@ -1992,16 +1993,16 @@ export function GymPage() {
         )}
 
         {/* Swipe-enabled Horizontal Slider View */}
-        <div className="flex-1 flex flex-col justify-between px-4 py-4 space-y-4">
+        <div className="flex-1 flex flex-col justify-between px-4 py-4 space-y-4 w-full max-w-3xl mx-auto">
           
           {/* Header Indicators */}
           <div className="space-y-2">
-            <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex justify-between items-center select-none">
+            <div className="text-[10px] font-bold text-zinc-500! uppercase tracking-widest flex justify-between items-center select-none">
               <span className="flex items-center gap-1.5 truncate max-w-[65%]">
-                <Dumbbell size={11} className="text-cyan-500 flex-shrink-0" />
+                <Dumbbell size={11} className="text-emerald-300! flex-shrink-0" />
                 {selectedDay ? `${selectedRoutine?.name} › ${selectedDay.name}` : 'Custom Workout Session'}
               </span>
-              <span className="font-black text-cyan-300 tabular-nums flex-shrink-0">
+              <span className="font-semibold text-emerald-200! tabular-nums flex-shrink-0">
                 Exercise {activeExerciseIndex + 1} of {activeExercises.length}
               </span>
             </div>
@@ -2014,7 +2015,7 @@ export function GymPage() {
                   onClick={() => setActiveExerciseIndex(idx)}
                   className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                     idx === activeExerciseIndex 
-                      ? 'w-8 bg-cyan-500' 
+                      ? 'w-8 bg-emerald-300' 
                       : 'w-2 bg-zinc-800 hover:bg-zinc-700'
                   }`}
                   title={ex.name}
@@ -2040,16 +2041,16 @@ export function GymPage() {
 
               return (
                 <div className="flex-1 flex flex-col justify-between space-y-4">
-                  <div className="border border-zinc-900 bg-zinc-900/10 rounded-3xl p-4 space-y-4 shadow-lg flex-1">
+                  <div className="border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] rounded-3xl p-4 space-y-4 shadow-lg flex-1">
                     
                     {/* Header info */}
-                    <div className="flex items-center justify-between pb-2 border-b border-zinc-900/60">
+                    <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
                       <div className="space-y-0.5">
-                        <h4 className="font-extrabold text-sm tracking-tight text-white leading-tight">
+                        <h4 className="font-semibold text-sm tracking-tight text-white! leading-tight">
                           {ex.name}
                         </h4>
-                        <span className="text-[9px] text-zinc-400 font-bold tracking-wider uppercase flex items-center gap-1">
-                          <Check size={9} className="text-emerald-500" />
+                        <span className="text-[9px] text-zinc-400! font-bold tracking-wider uppercase flex items-center gap-1">
+                          <Check size={9} className="text-emerald-500!" />
                           {completedSetsCount} / {ex.sets.length} sets logged
                         </span>
                       </div>
@@ -2060,7 +2061,7 @@ export function GymPage() {
                             e.stopPropagation();
                             handleRemoveExercise(exIdx);
                           }}
-                          className="p-2 text-zinc-500 hover:text-cyan-500 rounded-lg hover:bg-cyan-500/10 cursor-pointer"
+                          className="p-2 text-zinc-500! hover:text-emerald-300! rounded-lg hover:bg-emerald-300/10 cursor-pointer"
                           title="Remove exercise"
                         >
                           <Trash2 size={13} />
@@ -2070,7 +2071,7 @@ export function GymPage() {
 
                     {/* AI Progression Coach panel - Rendered contextually on main lift card */}
                     {selectedRoutine?.id === 'powerbuilding' && isMainLift && (
-                      <div className="bg-zinc-950/60 border border-zinc-900 rounded-2xl p-3.5 space-y-3 shadow-inner">
+                      <div className="bg-black/25 border border-white/[0.06] rounded-2xl p-3.5 space-y-3 shadow-inner">
                         {(() => {
                           const coach = getCoachRecommendation(ex.name);
                           const W = coach.targetWeight;
@@ -2078,20 +2079,20 @@ export function GymPage() {
                           return (
                             <div className="space-y-3">
                               <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-cyan-500 uppercase tracking-wider">
+                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300! uppercase tracking-wider">
                                   <TrendingUp size={12} /> AI Progression Coach
                                 </div>
-                                <div className="text-[9px] font-bold text-zinc-400 bg-zinc-900/40 px-2 py-1 rounded border border-zinc-900/60">
-                                  Calculated Week: <span className="text-cyan-300 font-black">Week {coach.week}</span>
+                                <div className="text-[9px] font-bold text-zinc-400! bg-white/[0.04] px-2 py-1 rounded border border-white/[0.06]">
+                                  Calculated Week: <span className="text-emerald-200! font-semibold">Week {coach.week}</span>
                                 </div>
                               </div>
 
-                              <div className="text-[10px] leading-relaxed text-zinc-300 bg-zinc-900/40 p-2.5 rounded-xl border border-zinc-900/60">
-                                <span className="font-bold text-cyan-400 block mb-1">Coaching Log Analysis:</span>
+                              <div className="text-[10px] leading-relaxed text-zinc-300! bg-white/[0.04] p-2.5 rounded-xl border border-white/[0.06]">
+                                <span className="font-bold text-emerald-300! block mb-1">Coaching Log Analysis:</span>
                                 {coach.message}
-                                <span className="block mt-1.5 font-extrabold text-white text-[11px] border-t border-zinc-900/50 pt-1 flex justify-between items-center">
+                                <span className="block mt-1.5 font-semibold text-white! text-[11px] border-t border-white/[0.06] pt-1 flex justify-between items-center">
                                   <span>Suggested Sets & Reps:</span>
-                                  <span className="text-emerald-450 font-black">
+                                  <span className="text-emerald-300! font-semibold">
                                     {coach.sets} sets × {coach.reps} reps @ {ex.name === 'Weighted Pull-Up' ? `+${W} kg added` : `${W} kg`}
                                   </span>
                                 </span>
@@ -2100,26 +2101,26 @@ export function GymPage() {
                               <div className="flex items-center justify-between gap-4 text-[9px]">
                                 {ex.name === 'Weighted Pull-Up' && (
                                   <div className="flex items-center gap-1">
-                                    <span className="text-zinc-500 font-bold uppercase">Body Weight:</span>
+                                    <span className="text-zinc-500! font-bold uppercase">Body Weight:</span>
                                     <input
                                       type="number"
                                       value={pbBodyWeight}
                                       onChange={(e) => handleBodyWeightChange(Number(e.target.value))}
-                                      className="w-12 h-6 bg-zinc-950 border border-zinc-800 rounded text-center font-bold text-white focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                                      className="w-12 h-6 bg-background border border-white/10 rounded text-center font-bold text-white! focus:outline-none focus:ring-1 focus:ring-emerald-300"
                                     />
-                                    <span className="text-zinc-500 font-bold">kg</span>
+                                    <span className="text-zinc-500! font-bold">kg</span>
                                   </div>
                                 )}
 
                                 <div className="flex items-center gap-1 ml-auto">
-                                  <span className="text-zinc-500 font-bold uppercase">Estimated 1RM:</span>
+                                  <span className="text-zinc-500! font-bold uppercase">Estimated 1RM:</span>
                                   <input
                                     type="number"
                                     value={override1RMs[ex.name] !== undefined ? override1RMs[ex.name] : Math.round(coach.est1RM * 10) / 10}
                                     onChange={(e) => handleOverride1RM(ex.name, Number(e.target.value))}
-                                    className="w-14 h-6 bg-zinc-950 border border-zinc-800 rounded text-center font-bold text-white focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                                    className="w-14 h-6 bg-background border border-white/10 rounded text-center font-bold text-white! focus:outline-none focus:ring-1 focus:ring-emerald-300"
                                   />
-                                  <span className="text-zinc-500 font-bold">kg</span>
+                                  <span className="text-zinc-500! font-bold">kg</span>
                                 </div>
                               </div>
                             </div>
@@ -2129,9 +2130,9 @@ export function GymPage() {
                     )}
 
                     {/* Rest Time Customizer */}
-                    <div className="flex items-center justify-between text-xs text-zinc-400 border-b border-zinc-900/60 pb-2">
+                    <div className="flex items-center justify-between text-xs text-zinc-400! border-b border-white/[0.06] pb-2">
                       <span className="font-semibold flex items-center gap-1">
-                        <Clock size={11} className="text-zinc-500" /> Rest Timer setting:
+                        <Clock size={11} className="text-zinc-500!" /> Rest Timer setting:
                       </span>
                       <select
                         value={ex.timer}
@@ -2139,7 +2140,7 @@ export function GymPage() {
                           const val = Number(e.target.value);
                           setActiveExercises(prev => prev.map((item, i) => i === exIdx ? { ...item, timer: val } : item));
                         }}
-                        className="bg-zinc-950 border border-zinc-850 text-[10px] font-bold rounded-lg px-2 py-1 text-white focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                        className="bg-background border border-white/10 text-[10px] font-bold rounded-lg px-2 py-1 text-white! focus:outline-none focus:ring-1 focus:ring-emerald-300"
                       >
                         <option value={0}>Off / None</option>
                         <option value={10}>10 seconds</option>
@@ -2159,7 +2160,7 @@ export function GymPage() {
                     <div className="overflow-x-auto select-none">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-zinc-900/80 text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                          <tr className="border-b border-white/[0.06] text-[10px] font-bold text-zinc-500! uppercase tracking-widest">
                             <th className="pb-2 pl-1 w-12 text-center">Set</th>
                             <th className="pb-2">Previous</th>
                             <th className="pb-2 text-center w-20">Weight</th>
@@ -2167,7 +2168,7 @@ export function GymPage() {
                             <th className="pb-2 pr-1 text-center w-12">Log</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-900/30">
+                        <tbody className="divide-y divide-white/[0.05]">
                           {ex.sets.map((set, setIdx) => {
                             const prevSet = previousSets[setIdx] || previousSets[previousSets.length - 1];
                             const prevFormatted = prevSet ? prevSet.replace('x', ' × ') + ' kg' : '—';
@@ -2178,18 +2179,18 @@ export function GymPage() {
                                 key={setIdx} 
                                 className={`transition-colors ${
                                   set.completed 
-                                    ? 'bg-emerald-500/5 text-emerald-400 font-bold' 
+                                    ? 'bg-emerald-500/5 text-emerald-400! font-bold' 
                                     : isSetWarmup
-                                      ? 'bg-amber-500/5 text-amber-500 font-medium'
-                                      : 'text-zinc-300'
+                                      ? 'bg-amber-500/5 text-amber-500! font-medium'
+                                      : 'text-zinc-300!'
                                 }`}
                               >
-                                <td className="py-2.5 text-center font-black">
+                                <td className="py-2.5 text-center font-semibold">
                                   {isSetWarmup 
                                     ? `W${setIdx + 1}` 
                                     : setIdx + 1 - (ex.sets.filter(s => (s as any).isWarmup).length || 0)}
                                 </td>
-                                <td className="py-2.5 text-[10px] font-bold text-zinc-500 tabular-nums">
+                                <td className="py-2.5 text-[10px] font-bold text-zinc-500! tabular-nums">
                                   {prevFormatted}
                                 </td>
                                 <td className="py-2.5 text-center">
@@ -2199,7 +2200,7 @@ export function GymPage() {
                                     placeholder="0"
                                     value={set.weight}
                                     onChange={(e) => handleUpdateSet(exIdx, setIdx, 'weight', e.target.value)}
-                                    className="w-16 h-8 bg-zinc-950 border border-zinc-850 rounded-lg text-center font-extrabold text-xs text-white focus:outline-none focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500"
+                                    className="w-16 h-8 bg-background border border-white/10 rounded-lg text-center font-semibold text-xs text-white! focus:outline-none focus:ring-1 focus:ring-emerald-300 focus:border-emerald-300"
                                   />
                                 </td>
                                 <td className="py-2.5 text-center">
@@ -2208,7 +2209,7 @@ export function GymPage() {
                                     placeholder="0"
                                     value={set.reps}
                                     onChange={(e) => handleUpdateSet(exIdx, setIdx, 'reps', e.target.value)}
-                                    className="w-12 h-8 bg-zinc-950 border border-zinc-850 rounded-lg text-center font-extrabold text-xs text-white focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                                    className="w-12 h-8 bg-background border border-white/10 rounded-lg text-center font-semibold text-xs text-white! focus:outline-none focus:ring-1 focus:ring-emerald-300"
                                   />
                                 </td>
                                 <td className="py-2.5 pr-1 text-center">
@@ -2216,8 +2217,8 @@ export function GymPage() {
                                     onClick={() => handleToggleSetCompleted(exIdx, setIdx)}
                                     className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-all ${
                                       set.completed
-                                        ? 'bg-emerald-500 border-emerald-500 text-white'
-                                        : 'border-zinc-800 bg-zinc-950 text-zinc-600 hover:text-zinc-400'
+                                        ? 'bg-emerald-500 border-emerald-500 text-white!'
+                                        : 'border-white/10 bg-background text-zinc-600! hover:text-zinc-400!'
                                     }`}
                                   >
                                     <Check size={14} className="stroke-[3]" />
@@ -2234,14 +2235,14 @@ export function GymPage() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleAddSet(exIdx)}
-                        className="flex-1 h-9 border border-dashed border-zinc-800 bg-zinc-950/20 hover:bg-zinc-900/40 rounded-xl text-[11px] font-bold text-zinc-400 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="flex-1 h-9 border border-dashed border-white/10 bg-black/20 hover:bg-white/[0.06] rounded-xl text-[11px] font-bold text-zinc-400! flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <Plus size={12} /> Add Set
                       </button>
                       {ex.sets.length > 1 && (
                         <button
                           onClick={() => handleRemoveSet(exIdx)}
-                          className="h-9 px-3 border border-zinc-850 hover:bg-cyan-500/5 text-cyan-300 text-[11px] font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                          className="h-9 px-3 border border-white/10 hover:bg-emerald-300/5 text-emerald-200! text-[11px] font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer"
                         >
                           <Trash2 size={12} /> Remove
                         </button>
@@ -2250,20 +2251,20 @@ export function GymPage() {
 
                     {/* In-workout Progression History */}
                     {sortedHistory.length > 0 && (
-                      <div className="pt-3 border-t border-zinc-900/80 space-y-2">
-                        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-1">
-                          <History size={10} className="text-zinc-500" /> Past Session History
+                      <div className="pt-3 border-t border-white/[0.06] space-y-2">
+                        <span className="text-[10px] font-bold text-zinc-500! uppercase tracking-widest flex items-center gap-1">
+                          <History size={10} className="text-zinc-500!" /> Past Session History
                         </span>
-                        <div className="space-y-1 max-h-32 overflow-y-auto pr-1 select-none divide-y divide-zinc-900/30">
+                        <div className="space-y-1 max-h-32 overflow-y-auto pr-1 select-none divide-y divide-white/[0.05]">
                           {sortedHistory.slice(0, 3).map((h, i) => (
                             <div key={i} className="py-2 flex justify-between items-center text-[10px]">
                               <div className="space-y-0.5">
-                                <span className="font-bold text-zinc-300 block">{h.workout_date}</span>
-                                <span className="text-zinc-500 block font-medium">Sets: {h.raw_logs.replace(/,/g, ', ')}</span>
+                                <span className="font-bold text-zinc-300! block">{h.workout_date}</span>
+                                <span className="text-zinc-500! block font-medium">Sets: {h.raw_logs.replace(/,/g, ', ')}</span>
                               </div>
                               <div className="text-right space-y-0.5">
-                                <span className="text-zinc-300 font-bold block">1RM: {h.one_rep_max_kg} kg</span>
-                                <span className="text-zinc-500 block font-medium">Vol: {h.total_volume_lbs} lbs</span>
+                                <span className="text-zinc-300! font-bold block">1RM: {h.one_rep_max_kg} kg</span>
+                                <span className="text-zinc-500! block font-medium">Vol: {h.total_volume_lbs} lbs</span>
                               </div>
                             </div>
                           ))}
@@ -2275,13 +2276,13 @@ export function GymPage() {
               );
             })()
           ) : (
-            <div className="py-12 border border-zinc-900 border-dashed rounded-3xl text-center bg-zinc-950 p-6 space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 text-cyan-500 flex items-center justify-center mx-auto">
+            <div className="py-12 border border-white/[0.06] border-dashed rounded-3xl text-center bg-background p-6 space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-300/10 text-emerald-300! flex items-center justify-center mx-auto">
                 <Dumbbell size={24} />
               </div>
               <div className="space-y-1">
-                <h4 className="font-bold text-sm text-white">Active session is empty</h4>
-                <p className="text-xs text-zinc-500 max-w-[220px] mx-auto">
+                <h4 className="font-bold text-sm text-white!">Active session is empty</h4>
+                <p className="text-xs text-zinc-500! max-w-[220px] mx-auto">
                   Click the button below to add exercises.
                 </p>
               </div>
@@ -2297,14 +2298,14 @@ export function GymPage() {
                 }
               }}
               disabled={activeExerciseIndex === 0}
-              className="flex-1 h-12 border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 disabled:opacity-30 rounded-2xl text-xs font-bold text-zinc-300 flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
+              className="flex-1 h-12 border border-white/10 bg-background hover:bg-white/[0.06] disabled:opacity-30 rounded-2xl text-xs font-bold text-zinc-300! flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
             >
               <ChevronLeft size={16} /> Previous
             </button>
 
             <button
               onClick={() => setIsAddExerciseOpen(true)}
-              className="h-12 w-12 border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 rounded-2xl flex items-center justify-center text-zinc-300 cursor-pointer active:scale-[0.98]"
+              className="h-12 w-12 border border-white/10 bg-background hover:bg-white/[0.06] rounded-2xl flex items-center justify-center text-zinc-300! cursor-pointer active:scale-[0.98]"
               title="Add exercise on the fly"
             >
               <Plus size={18} />
@@ -2313,7 +2314,7 @@ export function GymPage() {
             {activeExerciseIndex < activeExercises.length - 1 ? (
               <button
                 onClick={() => setActiveExerciseIndex(prev => prev + 1)}
-                className="flex-1 h-12 bg-cyan-500 hover:bg-cyan-600 text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
+                className="flex-1 h-12 bg-emerald-300 hover:bg-emerald-200 text-zinc-950! font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
               >
                 Next <ChevronRight size={16} />
               </button>
@@ -2321,7 +2322,7 @@ export function GymPage() {
               <button
                 onClick={handleFinishWorkout}
                 disabled={isSubmitting}
-                className="flex-1 h-12 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/50 text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
+                className="flex-1 h-12 bg-emerald-400 hover:bg-emerald-300 disabled:bg-emerald-400/50 text-zinc-950! font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
               >
                 {isSubmitting ? 'Saving...' : 'Finish Workout'}
               </button>
@@ -2331,29 +2332,29 @@ export function GymPage() {
 
         {/* Search Exercise Full Drawer Modal */}
         {isAddExerciseOpen && (
-          <div className="fixed inset-0 z-50 bg-zinc-950 flex flex-col animate-slide-up select-none">
+          <div className="fixed inset-0 z-50 bg-background flex flex-col animate-slide-up select-none">
             {/* Modal Header */}
-            <div className="px-4 py-3 border-b border-zinc-900 bg-zinc-950 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-white/[0.06] bg-background flex items-center justify-between">
               <button
                 onClick={() => { setIsAddExerciseOpen(false); setSearchQuery(''); }}
-                className="p-2 text-zinc-400 hover:text-white cursor-pointer"
+                className="p-2 text-zinc-400! hover:text-white! cursor-pointer"
               >
                 <ArrowLeft size={20} />
               </button>
-              <h3 className="text-sm font-extrabold text-white">Search Exercise</h3>
+              <h3 className="text-sm font-semibold text-white!">Search Exercise</h3>
               <div className="w-9 h-9"></div> {/* spacing placeholder */}
             </div>
 
             {/* Modal Search Input */}
-            <div className="px-4 py-3 bg-zinc-950 border-b border-zinc-900">
+            <div className="px-4 py-3 bg-background border-b border-white/[0.06]">
               <div className="relative">
-                <Search size={14} className="absolute left-3.5 top-3.5 text-zinc-500" />
+                <Search size={14} className="absolute left-3.5 top-3.5 text-zinc-500!" />
                 <input
                   type="text"
                   placeholder="Bench press, curls, squats..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-11 pl-9 pr-4 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500"
+                  className="w-full h-11 pl-9 pr-4 bg-white/[0.05] border border-white/10 rounded-xl text-xs text-white! placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-emerald-300 focus:border-emerald-300"
                   autoFocus
                 />
               </div>
@@ -2366,17 +2367,17 @@ export function GymPage() {
                   <button
                     key={idx}
                     onClick={() => handleAddExerciseToWorkout(exName)}
-                    className="w-full text-left py-3.5 text-xs text-zinc-200 hover:text-white font-bold transition-colors block border-zinc-900/30 active:bg-zinc-900/20"
+                    className="w-full text-left py-3.5 text-xs text-zinc-200! hover:text-white! font-bold transition-colors block border-white/[0.06] active:bg-white/[0.03]"
                   >
                     {exName}
                   </button>
                 ))
               ) : (
                 <div className="py-8 text-center space-y-3">
-                  <p className="text-xs text-zinc-500">No exercise found matching "{searchQuery}"</p>
+                  <p className="text-xs text-zinc-500!">No exercise found matching "{searchQuery}"</p>
                   <button
                     onClick={handleCreateCustomExercise}
-                    className="h-9 px-4 bg-cyan-500 text-white rounded-lg text-[10px] font-bold hover:bg-cyan-600 transition-colors"
+                    className="h-9 px-4 bg-emerald-300 text-white! rounded-lg text-[10px] font-bold hover:bg-emerald-300 transition-colors"
                   >
                     Create Custom "{searchQuery}"
                   </button>
@@ -2391,37 +2392,34 @@ export function GymPage() {
 
   // 4. MAIN WORKOUT DASHBOARD / ROUTINES SELECTOR (Default State)
   return (
-    <div className="flex-1 flex flex-col bg-zinc-950 text-white select-none pb-8 animate-fade-in">
+    <div className="flex-1 flex flex-col bg-background text-white! select-none pb-8 animate-fade-in">
       {/* App Header */}
-      <div className="sticky top-0 z-30 bg-zinc-950 border-b border-zinc-900 px-5 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Dumbbell size={22} className="text-cyan-500 animate-pulse" />
-          <h1 className="text-lg font-black tracking-tight text-white font-outfit uppercase">Gym Dashboard</h1>
+      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl border-b border-white/[0.06] px-5 lg:px-8 2xl:px-12 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: `${GYM}1f`, color: GYM }}><Dumbbell size={15} /></span>
+          <h1 className="font-semibold text-white!" style={{ margin: 0, fontSize: 15, lineHeight: 1.3, letterSpacing: '-0.01em', maxWidth: 'none' }}>Classic tracker</h1>
+          <span className="hidden sm:inline text-[11px] uppercase tracking-[0.12em] font-medium text-zinc-500!">Routines · Jefit-style logging</span>
         </div>
         
         {/* Subtle quick back link to main website */}
         <div className="flex items-center gap-2">
-          <a
-            href="/gym"
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest border border-zinc-800 rounded-xl px-3 py-1.5 hover:bg-zinc-900/40"
-          >
-            Plan
-          </a>
-          <a
-            href="/fitness"
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest border border-zinc-800 rounded-xl px-3 py-1.5 hover:bg-zinc-900/40"
-          >
-            Visualizer
-          </a>
+          <a href="/gym" className={ghostCls}>Plan</a>
+          <a href="/fitness" className={ghostCls}>Visualizer</a>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+      <div className="flex-1 overflow-y-auto px-5 lg:px-8 2xl:px-12 py-6 lg:py-8 w-full max-w-[1760px] mx-auto grid gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start">
+        <div className="space-y-4 min-w-0">
+        <div>
+          <span className="text-[12px] uppercase tracking-[0.12em] text-zinc-500! font-medium">Gym · classic tracker</span>
+          <div className="font-semibold text-white! mt-1" style={{ fontSize: 26, lineHeight: 1.15, letterSpacing: '-0.01em' }}>Your routines</div>
+          <p className="text-[13.5px] text-zinc-400! mt-1">The old tracker, kept for now. The plan lives on <a href="/gym" className="text-emerald-300! no-underline">Peak</a>.</p>
+        </div>
 
         {!authLoading && !isAdmin && (
           <a
             href="/login?next=/gym"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200!"
           >
             <span className="flex items-center gap-2">
               <AlertTriangle size={16} className="shrink-0" />
@@ -2433,16 +2431,16 @@ export function GymPage() {
         
         {/* Last Workout Quick Info Card */}
         {analyzeLastSession && (
-          <div className="border border-zinc-900 bg-zinc-900/20 rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm animate-fade-in">
+          <div className="border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm animate-fade-in">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[9px] font-bold text-cyan-500 uppercase tracking-widest flex items-center gap-1 leading-none">
+                <span className="text-[9px] font-bold text-emerald-300! uppercase tracking-widest flex items-center gap-1 leading-none">
                   <Flame size={10} /> Last session completed
                 </span>
-                <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase ${
+                <span className={`text-[8px] font-semibold px-1.5 py-0.5 rounded uppercase ${
                   analyzeLastSession.isOnProgram 
-                    ? 'bg-emerald-500/10 text-emerald-450 border border-emerald-500/20' 
-                    : 'bg-amber-500/10 text-amber-450 border border-amber-500/20'
+                    ? 'bg-emerald-500/10 text-emerald-300! border border-emerald-500/20' 
+                    : 'bg-amber-500/10 text-amber-300! border border-amber-500/20'
                 }`}>
                   {analyzeLastSession.isOnProgram 
                     ? `On Program (Week ${analyzeLastSession.expectedWeek})` 
@@ -2451,32 +2449,32 @@ export function GymPage() {
                       : 'Off Program / Custom'}
                 </span>
                 {analyzeLastSession.isJefitImport && (
-                  <span className="text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase bg-blue-500/10 text-blue-450 border border-blue-500/20">
+                  <span className="text-[8px] font-semibold px-1.5 py-0.5 rounded uppercase bg-sky-300/10 text-blue-300! border border-sky-300/20">
                     Jefit Import
                   </span>
                 )}
               </div>
-              <h4 className="font-extrabold text-sm text-white">{analyzeLastSession.dayName}</h4>
-              <span className="text-[10px] text-zinc-500 font-medium block">
-                Performed on: <span className="text-zinc-300 font-bold">{analyzeLastSession.date}</span>
+              <h4 className="font-semibold text-sm text-white!">{analyzeLastSession.dayName}</h4>
+              <span className="text-[10px] text-zinc-500! font-medium block">
+                Performed on: <span className="text-zinc-300! font-bold">{analyzeLastSession.date}</span>
               </span>
-              <div className="text-[9px] text-zinc-400 font-semibold space-y-0.5 pt-1">
+              <div className="text-[9px] text-zinc-400! font-semibold space-y-0.5 pt-1">
                 {analyzeLastSession.lifts.map((l: any, idx: number) => (
                   <div key={idx} className="flex items-center gap-1">
-                    <span className="text-zinc-500">•</span>
+                    <span className="text-zinc-500!">•</span>
                     <span>{l.liftName}:</span>
-                    <span className="text-white font-bold">{l.setsCount} sets × {l.maxReps} reps</span>
+                    <span className="text-white! font-bold">{l.setsCount} sets × {l.maxReps} reps</span>
                     {l.matchesPrescription ? (
-                      <span className="text-emerald-500 text-[8px]">(Matches Week {l.matchedWeek})</span>
+                      <span className="text-emerald-500! text-[8px]">(Matches Week {l.matchedWeek})</span>
                     ) : (
-                      <span className="text-amber-500 text-[8px]">(Adjusted)</span>
+                      <span className="text-amber-500! text-[8px]">(Adjusted)</span>
                     )}
                   </div>
                 ))}
               </div>
             </div>
             <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-              analyzeLastSession.isOnProgram ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'
+              analyzeLastSession.isOnProgram ? 'bg-emerald-500/10 text-emerald-500!' : 'bg-amber-500/10 text-amber-500!'
             }`}>
               <CheckCircle2 size={20} />
             </div>
@@ -2486,16 +2484,16 @@ export function GymPage() {
 
 
         {/* Global Cycle Week Card */}
-        <div className="border border-zinc-900 bg-zinc-900/20 rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm">
+        <div className="border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm">
           <div className="space-y-1">
-            <span className="text-[9px] font-bold text-cyan-500 uppercase tracking-widest flex items-center gap-1 leading-none">
+            <span className="text-[9px] font-bold text-emerald-300! uppercase tracking-widest flex items-center gap-1 leading-none">
               <Clock size={10} /> Powerbuilding Training Cycle
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-sm text-white">Week {pbWeek}</span>
-              <span className="text-[10px] text-zinc-500 font-medium">of 4-week cycle</span>
+              <span className="font-semibold text-sm text-white!">Week {pbWeek}</span>
+              <span className="text-[10px] text-zinc-500! font-medium">of 4-week cycle</span>
             </div>
-            <span className="text-[9px] text-zinc-400 font-semibold block leading-tight">
+            <span className="text-[9px] text-zinc-400! font-semibold block leading-tight">
               {pbWeek === 1 ? 'Phase 1: Volume Accumulation (4 sets × 5 reps @ 75% 1RM)' :
                pbWeek === 2 ? 'Phase 2: Volume Accumulation (4 sets × 4 reps @ 80% 1RM)' :
                pbWeek === 3 ? 'Phase 3: Heavy Peaking (3 sets × 3 reps @ 85% 1RM)' :
@@ -2505,14 +2503,14 @@ export function GymPage() {
           <div className="flex items-center gap-1">
             <button
               onClick={() => handleGlobalWeekChange(pbWeek > 1 ? pbWeek - 1 : 4)}
-              className="h-8 w-8 bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 text-zinc-300 font-bold rounded-lg text-xs cursor-pointer flex items-center justify-center transition-colors"
+              className="h-8 w-8 bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-300! font-bold rounded-lg text-xs cursor-pointer flex items-center justify-center transition-colors"
               title="Previous Week"
             >
               -
             </button>
             <button
               onClick={() => handleGlobalWeekChange(pbWeek < 4 ? pbWeek + 1 : 1)}
-              className="h-8 w-8 bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 text-zinc-300 font-bold rounded-lg text-xs cursor-pointer flex items-center justify-center transition-colors"
+              className="h-8 w-8 bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-300! font-bold rounded-lg text-xs cursor-pointer flex items-center justify-center transition-colors"
               title="Next Week"
             >
               +
@@ -2524,29 +2522,31 @@ export function GymPage() {
         <div className="space-y-2">
           <button
             onClick={handleStartEmptyWorkout}
-            className="w-full h-12 bg-cyan-500 hover:bg-cyan-600 text-white font-bold rounded-2xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-xs shadow-md active:scale-[0.99]"
+            className={`w-full h-12 font-semibold rounded-2xl flex items-center justify-center gap-1.5 text-sm active:scale-[0.99] ${primaryCls}`}
           >
             <Play size={14} fill="currentColor" /> Start Empty Workout
           </button>
         </div>
         
+        </div>
+
         {/* Routines Database Section */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold text-zinc-500 uppercase tracking-widest">
+        <div className="space-y-3 min-w-0">
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-500! uppercase tracking-widest">
             <div className="flex items-center gap-1">
-              <TrendingUp size={12} className="text-cyan-500" />
+              <TrendingUp size={12} className="text-emerald-300!" />
               Your Routines
             </div>
             <div className="flex gap-2">
               <button
                 onClick={handleCreateRoutine}
-                className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 text-[10px] font-bold rounded-lg text-cyan-400 active:scale-95 cursor-pointer transition-all hover:bg-zinc-850"
+                className="px-2.5 py-1 bg-white/[0.05] border border-white/10 text-[10px] font-bold rounded-lg text-emerald-300! active:scale-95 cursor-pointer transition-all hover:bg-white/10"
               >
                 + Create Custom
               </button>
               <button
                 onClick={handleRestoreDefaultRoutines}
-                className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 text-[10px] font-bold rounded-lg text-zinc-500 active:scale-95 cursor-pointer transition-all hover:text-zinc-300 hover:bg-zinc-850"
+                className="px-2.5 py-1 bg-white/[0.05] border border-white/10 text-[10px] font-bold rounded-lg text-zinc-500! active:scale-95 cursor-pointer transition-all hover:text-zinc-300! hover:bg-white/10"
                 title="Restore default templates"
               >
                 Restore Defaults
@@ -2554,7 +2554,7 @@ export function GymPage() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="grid gap-4 2xl:grid-cols-2 items-start">
             {routines.map((routine) => {
               const isSelected = selectedRoutine?.id === routine.id;
               
@@ -2562,7 +2562,7 @@ export function GymPage() {
                 <div 
                   key={routine.id}
                   className={`border rounded-2xl transition-all ${
-                    isSelected ? 'border-zinc-800 bg-zinc-900/10' : 'border-zinc-900 bg-zinc-950/20'
+                    isSelected ? 'border-emerald-300/30 bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]' : 'border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]'
                   }`}
                 >
                   {/* Routine Header */}
@@ -2571,35 +2571,35 @@ export function GymPage() {
                     className="p-4 flex items-center justify-between cursor-pointer select-none"
                   >
                     <div className="space-y-1 flex-1 pr-2">
-                      <h3 className="font-extrabold text-sm text-white tracking-tight leading-tight">{routine.name}</h3>
+                      <h3 className="font-semibold text-sm text-white! tracking-tight leading-tight">{routine.name}</h3>
                       {routine.description && (
-                        <p className="text-[10px] text-zinc-500 font-semibold line-clamp-1">{routine.description}</p>
+                        <p className="text-[10px] text-zinc-500! font-semibold line-clamp-1">{routine.description}</p>
                       )}
-                      <span className="text-[9px] font-bold text-cyan-500/80 uppercase tracking-widest block">
+                      <span className="text-[9px] font-bold text-emerald-300/80! uppercase tracking-widest block">
                         {routine.days.length} Workout Days
                       </span>
                     </div>
-                    <div className="text-zinc-500">
+                    <div className="text-zinc-500!">
                       {isSelected ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </div>
                   </div>
  
                   {/* Routine Days List */}
                   {isSelected && (
-                    <div className="px-4 pb-4 pt-1 border-t border-zinc-900/60 divide-y divide-zinc-900/40">
+                    <div className="px-4 pb-4 pt-1 border-t border-white/[0.06] divide-y divide-white/[0.05]">
                       
                       {/* Edit/Delete Actions Bar */}
                       <div className="py-2.5 flex items-center gap-2">
                         <button
                           onClick={() => handleEditRoutine(routine)}
-                          className="flex-1 h-9 border border-zinc-850 hover:bg-zinc-900 text-xs font-bold rounded-xl text-zinc-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          className="flex-1 h-9 border border-white/10 hover:bg-white/[0.06] text-xs font-bold rounded-xl text-zinc-300! flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <Edit size={12} /> Edit Routine Configuration
                         </button>
                         {routine.id !== 'powerbuilding' && (
                           <button
                             onClick={() => handleDeleteRoutine(routine.id)}
-                            className="px-3 h-9 border border-zinc-850 hover:bg-cyan-500/5 text-cyan-300 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                            className="px-3 h-9 border border-white/10 hover:bg-emerald-300/5 text-emerald-200! text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             title="Delete Routine"
                           >
                             <Trash2 size={12} />
@@ -2619,30 +2619,30 @@ export function GymPage() {
                             >
                               <div className="space-y-0.5 flex-1 pr-2">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-bold text-xs text-zinc-200 block leading-snug">{day.name}</span>
+                                  <span className="font-bold text-xs text-zinc-200! block leading-snug">{day.name}</span>
                                   {isRecommended && (
-                                    <span className="text-[8px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 uppercase tracking-wider animate-pulse">
+                                    <span className="text-[8px] font-semibold px-1.5 py-0.5 rounded bg-emerald-300/10 text-emerald-300! border border-emerald-300/20 uppercase tracking-wider animate-pulse">
                                       Next Up
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider block">
+                                <span className="text-[10px] text-zinc-500! font-semibold uppercase tracking-wider block">
                                   {day.exercises.length} Exercises configured
                                 </span>
                               </div>
-                              <div className="text-zinc-600">
+                              <div className="text-zinc-600!">
                                 {isDaySelected ? <ChevronUp size={14} /> : <ChevronRight size={14} />}
                               </div>
                             </div>
  
                             {isDaySelected && (
-                              <div className="space-y-3 pl-2.5 border-l border-zinc-900 animate-fade-in">
+                              <div className="space-y-3 pl-2.5 border-l border-white/[0.06] animate-fade-in">
                                 {/* Exercises Quick Preview List */}
                                 <div className="space-y-1">
                                   {day.exercises.map((ex, exIdx) => (
-                                    <div key={exIdx} className="text-[10px] text-zinc-500 font-semibold flex justify-between items-center">
+                                    <div key={exIdx} className="text-[10px] text-zinc-500! font-semibold flex justify-between items-center">
                                       <span className="truncate pr-2">· {ex.name}</span>
-                                      <span className="text-zinc-600 text-[9px] uppercase font-bold tabular-nums min-w-[70px] text-right">
+                                      <span className="text-zinc-600! text-[9px] uppercase font-bold tabular-nums min-w-[70px] text-right">
                                         {ex.setcount} sets · {ex.timer}s
                                       </span>
                                     </div>
@@ -2651,7 +2651,7 @@ export function GymPage() {
  
                                 <button
                                   onClick={() => handleStartDayWorkout(day, routine)}
-                                  className="w-full h-9 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-sm"
+                                  className="w-full h-9 bg-emerald-400 hover:bg-emerald-300 text-zinc-950! font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-sm"
                                 >
                                   <Play size={10} fill="currentColor" /> Start Workout Day
                                 </button>

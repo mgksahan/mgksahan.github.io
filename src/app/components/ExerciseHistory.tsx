@@ -5,6 +5,8 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { FitnessRow, MAIN_LIFTS, PLAN_START, epley, parseSets, planMainLift, toKg, workingSets } from '../lib/gymPlan';
 import { displayName } from '../lib/exerciseMedia';
 import { STANDARDS, TIERS, TIER_BAR, TIER_TEXT, rankOf } from '../lib/strengthStandards';
+import { Label, num } from './appkit';
+import { GYM, INSET, SHEET, chipCls, pillCls } from './gymkit';
 
 type Metric = 'oneRm' | 'volume' | 'multiplier' | 'added' | 'addedMult';
 type Range = '1M' | '3M' | '6M' | '1Y' | 'ALL' | 'CUSTOM';
@@ -65,7 +67,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
   const today = localToday();
   return (
     <div className="space-y-2">
-      <span className="text-xs text-zinc-400">Sessions · {sessions.length}</span>
+      <Label>Sessions · {sessions.length}</Label>
       <ul className="space-y-2">
         {sessions.slice(0, shown).map(r => {
           const types = r.set_types ? r.set_types.split(',') : [];
@@ -79,25 +81,25 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
           });
           const vol = Number(r.total_volume_lbs) || sets.reduce((n, s) => n + s.lb * s.reps, 0);
           return (
-            <li key={r.workout_date} className="rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2.5">
+            <li key={r.workout_date} className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[13px] font-medium text-zinc-200">{r.workout_date.slice(0, 10) === today ? 'Today' : sessionDate(r.workout_date)}</span>
-                <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                <span className="text-[11.5px] text-zinc-500" style={num}>
                   {Number(r.one_rep_max_lbs) > 0 ? `1RM ${Math.round(Number(r.one_rep_max_lbs))} lb · ` : ''}vol {Math.round(vol).toLocaleString()}
                 </span>
               </div>
               {targets.get(r.workout_date) && (() => {
                 const t = targets.get(r.workout_date)!;
                 return (
-                  <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] tabular-nums">
-                    <span className={`px-1.5 py-0.5 rounded ${t.hit ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'}`}>{t.hit ? 'Hit' : 'Missed'}</span>
+                  <div className="mt-1.5 flex items-center gap-2 text-[11.5px]" style={num}>
+                    <span className={pillCls(t.hit ? 'gym' : 'rose')}>{t.hit ? 'Hit' : 'Missed'}</span>
                     <span className="text-zinc-400">Target {Math.round(t.lb)}×{t.reps} · did {Math.round(t.did.lb)}×{t.did.reps} · {t.wave}</span>
                   </div>
                 );
               })()}
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {sets.map((s, i) => (
-                  <span key={i} className={`px-2 py-0.5 rounded-md font-mono text-xs tabular-nums ${s.warm ? 'bg-amber-400/10 text-amber-200/80' : 'bg-white/[0.06] text-zinc-100'}`}>
+                  <span key={i} className={`${pillCls(s.warm ? 'amber' : 'zinc')} text-xs ${s.warm ? '' : 'text-zinc-100'}`} style={num}>
                     {s.added === null ? `${Math.round(s.lb * 10) / 10}×${s.reps}` : `+${Math.round(s.added * 10) / 10}×${s.reps}`}
                     {s.total !== null && <span className="text-zinc-500"> ({Math.round(s.total)})</span>}
                   </span>
@@ -109,7 +111,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
         })}
       </ul>
       {sessions.length > shown && (
-        <button onClick={() => setShown(n => n + 10)} className="w-full py-2 rounded-lg border border-white/10 text-xs text-zinc-300 hover:bg-white/[0.06] cursor-pointer">
+        <button onClick={() => setShown(n => n + 10)} className="w-full py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-medium text-zinc-300! hover:bg-white/[0.07] cursor-pointer">
           Show older sessions ({sessions.length - shown} more)
         </button>
       )}
@@ -119,7 +121,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
 }
 
 // Desktop overview (GymOverview): a right-hand drawer, fixed to the viewport, instead of the phone's bottom sheet
-export const DRAWER = 'panel-in fixed inset-y-0 right-0 z-50 w-[27rem] max-w-full overflow-y-auto border-l border-white/15 bg-[#141518] p-5 shadow-2xl shadow-black/50';
+export const DRAWER = `panel-in fixed inset-y-0 right-0 z-50 w-[27rem] max-w-full overflow-y-auto border-l ${SHEET} p-5`;
 
 export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = false }: {
   drawer?: boolean;
@@ -191,10 +193,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
   const firstT = points[0]?.t;
   const lastT = points[points.length - 1]?.t;
 
-  const pill = (active: boolean) =>
-    `px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-      active ? 'bg-cyan-400/15 text-cyan-200 ring-1 ring-cyan-400/40' : 'text-zinc-400 hover:text-zinc-200'
-    }`;
+  const pill = chipCls;
 
   return (
     <>
@@ -203,16 +202,16 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
         role="region"
         key={name}
         aria-label={`${displayName(name)} history`}
-        className={drawer ? `${DRAWER} space-y-4` : `panel-in fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-2xl border border-white/15 bg-[#141518] p-5 space-y-4
-                   xl:static xl:z-auto xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:rounded-xl xl:border-white/[0.08] xl:sticky xl:top-24 xl:self-start`}
+        className={drawer ? `${DRAWER} space-y-4` : `panel-in fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-3xl border ${SHEET} p-5 space-y-4
+                   xl:static xl:z-auto xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:rounded-2xl xl:border-white/[0.08] xl:sticky xl:top-24 xl:self-start`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-xs font-medium text-cyan-300">History</span>
-            <h2 style={{ margin: 0 }} className="text-lg font-semibold text-white leading-tight">{displayName(name)}</h2>
+            <span className="text-[11px] uppercase tracking-[0.1em] font-medium text-emerald-300">History</span>
+            <h2 style={{ margin: '0.2rem 0 0' }} className="text-lg font-semibold text-white leading-tight">{displayName(name)}</h2>
           </div>
-          <button onClick={onClose} aria-label="Close history" className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
-            <X size={18} />
+          <button onClick={onClose} aria-label="Close history" className="p-1.5 rounded-full border border-white/10 text-zinc-400! hover:text-white! hover:bg-white/10 cursor-pointer">
+            <X size={16} />
           </button>
         </div>
 
@@ -220,7 +219,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
           <p className="text-sm text-zinc-400">No logged sessions yet. Log it in Jefit and sync.</p>
         ) : (
           <>
-            <div className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 p-1">
+            <div className="flex flex-wrap gap-1.5">
               {(name === 'Weighted Pull-Up' ? [...METRICS, ...ADDED_METRICS] : METRICS).map(m => (
                 <button key={m.id} title={m.hint} onClick={() => setMetric(m.id)} className={pill(metric === m.id)}>{m.label}</button>
               ))}
@@ -232,17 +231,17 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
                 { label: 'Best', value: values.length ? fmtValue(metric, best) : '–' },
                 { label: 'Change', value: change === null ? '–' : `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, tone: change === null ? '' : change >= 0 ? 'text-emerald-300' : 'text-amber-300' },
               ].map(s => (
-                <div key={s.label} className="rounded-lg bg-black/25 border border-white/[0.08] px-3 py-2">
-                  <span className="text-xs text-zinc-500 block">{s.label}</span>
-                  <span className={`font-mono text-[15px] font-semibold tabular-nums ${s.tone || 'text-white'}`}>{s.value}</span>
+                <div key={s.label} className={`${INSET} px-3 py-2.5`}>
+                  <Label>{s.label}</Label>
+                  <span className={`block mt-1 text-[17px] font-semibold tracking-tight ${s.tone || 'text-white'}`} style={num}>{s.value}</span>
                 </div>
               ))}
             </div>
 
             {rank && (
-              <div className="rounded-lg border border-white/[0.08] p-3 space-y-2">
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 space-y-2">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-zinc-400">Strength rank</span>
+                  <Label>Strength rank</Label>
                   <span className={`text-sm font-semibold ${rank.tier >= 0 ? TIER_TEXT[rank.tier] : 'text-zinc-400'}`}>{rank.name}</span>
                 </div>
                 <div className="grid grid-cols-5 gap-1">
@@ -255,7 +254,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
                     </div>
                   ))}
                 </div>
-                <p className="font-mono text-xs text-zinc-400 tabular-nums">
+                <p className="text-xs text-zinc-400" style={num}>
                   {rank.ratio.toFixed(2)}× bodyweight
                   {rank.next && ` · +${Math.max(1, Math.ceil(rank.next.ratio * bwNow - estNow))} lb to ${rank.next.name}`}
                 </p>
@@ -272,22 +271,22 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
                   <AreaChart data={visible} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
                     <defs>
                       <linearGradient id="hist-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.22} />
-                        <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
+                        <stop offset="0%" stopColor={GYM} stopOpacity={0.28} />
+                        <stop offset="100%" stopColor={GYM} stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                    <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
                     <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtDate}
                       tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={32} />
                     <YAxis domain={['auto', 'auto']} width={44} tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false}
                       tickFormatter={v => (isRatio(metric) ? Number(v).toFixed(2) : Math.round(Number(v)).toLocaleString())} />
                     <Tooltip
-                      cursor={{ stroke: 'rgba(34,211,238,0.4)' }}
+                      cursor={{ stroke: 'rgba(110,231,183,0.4)' }}
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const p = payload[0].payload as { t: number; oneRm: number; volume: number; multiplier: number; added: number; addedMult: number };
                         return (
-                          <div className="rounded-xl border border-white/15 bg-[#0a0f1c]/95 px-3 py-2 text-[11px] text-zinc-300 shadow-xl">
+                          <div className="rounded-xl border border-white/10 bg-[#0f1012]/95 backdrop-blur-xl px-3 py-2 text-[11px] text-zinc-300 shadow-xl" style={num}>
                             <div className="font-bold text-white mb-1">{fmtDay(p.t)}</div>
                             <div>1RM <b className="text-white tabular-nums">{Math.round(p.oneRm)} lb</b> <span className="text-zinc-500">({toKg(p.oneRm).toFixed(1)} kg)</span></div>
                             <div>Volume <b className="text-white tabular-nums">{Math.round(p.volume).toLocaleString()} lb</b></div>
@@ -297,8 +296,8 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
                         );
                       }}
                     />
-                    <Area type="monotone" dataKey={metric} stroke="#22d3ee" strokeWidth={2.5} fill="url(#hist-fill)"
-                      dot={{ r: 3, fill: '#22d3ee', strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive animationDuration={700} />
+                    <Area type="monotone" dataKey={metric} stroke={GYM} strokeWidth={2.5} fill="url(#hist-fill)"
+                      dot={{ r: 3, fill: GYM, strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive animationDuration={700} />
                   </AreaChart>
                 </ResponsiveContainer>
               )}
@@ -323,10 +322,10 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
               {range === 'CUSTOM' && (
                 <div className="flex items-center gap-2 text-[11px] text-zinc-400">
                   <input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)}
-                    className="bg-black/30 border border-white/15 rounded-lg px-2 py-1 text-zinc-200 [color-scheme:dark]" />
+                    className="bg-white/[0.04] border border-white/10 rounded-full px-3 py-1 text-zinc-200 [color-scheme:dark]" />
                   <span>to</span>
                   <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)}
-                    className="bg-black/30 border border-white/15 rounded-lg px-2 py-1 text-zinc-200 [color-scheme:dark]" />
+                    className="bg-white/[0.04] border border-white/10 rounded-full px-3 py-1 text-zinc-200 [color-scheme:dark]" />
                 </div>
               )}
               <p className="text-[11px] text-zinc-500">{visible.length} session{visible.length === 1 ? '' : 's'} shown</p>

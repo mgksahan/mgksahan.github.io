@@ -9,6 +9,8 @@ import { ExerciseHistory } from '../components/ExerciseHistory';
 import { WorkoutSession, SyncPill } from '../components/WorkoutSession';
 import { RestBar } from '../components/RestBar';
 import { GymOverview } from '../components/GymOverview';
+import { Glass, Label, num } from '../components/appkit';
+import { GYM, GLASS, INSET, ACTIVE, FROST, Glow, Pill, chipCls, ghostCls, primaryCls } from '../components/gymkit';
 import { setRest } from '../lib/restTimer';
 import { SESSION_STATE, markSession } from '../lib/offlineLog';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
@@ -83,13 +85,13 @@ function Thumb({ name, size }: { name: string; size: number }) {
   const box = { width: size, height: size };
   if (!m || !m.dir) {
     return (
-      <div style={box} className="shrink-0 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500">
+      <div style={box} className="shrink-0 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-500">
         <Dumbbell size={size / 2.5} />
       </div>
     );
   }
   return (
-    <div style={box} className="relative shrink-0 rounded-lg overflow-hidden bg-white border border-white/10">
+    <div style={box} className="relative shrink-0 rounded-xl overflow-hidden bg-white ring-1 ring-white/10">
       <img src={`/exercises/${m.dir}/0.jpg`} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover saturate-[.8]" />
       <img src={`/exercises/${m.dir}/1.jpg`} alt={`${name.trim()} movement`} loading="lazy" className="ex-flip absolute inset-0 w-full h-full object-cover saturate-[.8]" />
     </div>
@@ -105,7 +107,7 @@ function Clickable({ onClick, label, className, children }: { onClick: () => voi
       aria-label={label}
       onClick={onClick}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
-      className={`cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg ${className ?? ''}`}
+      className={`cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60 rounded-lg ${className ?? ''}`}
     >
       {children}
     </div>
@@ -114,8 +116,8 @@ function Clickable({ onClick, label, className, children }: { onClick: () => voi
 
 function Details({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <details className="group border-t border-white/[0.08] pt-2.5">
-      <summary className="list-none cursor-pointer flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200 select-none">
+    <details className="group border-t border-white/[0.06] pt-2.5">
+      <summary className="list-none cursor-pointer flex items-center gap-1 text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500 hover:text-zinc-200 select-none">
         <ChevronDown size={14} className="transition-transform group-open:rotate-180" /> {label}
       </summary>
       <div className="mt-2 space-y-1 text-[13px] text-zinc-400">{children}</div>
@@ -123,51 +125,52 @@ function Details({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-const card = 'rounded-xl border bg-[#141518] p-4 space-y-3 transition-colors';
+const card = `${GLASS} p-4 space-y-3 transition-colors`;
 
 function MainLiftRow({ plan, selected, onSelect }: { plan: MainLiftPlan; selected: string | null; onSelect: (name: string) => void }) {
   const deload = plan.phase === 'deload';
   const warmups = plan.warmups.map(w => `${!plan.isPullUp && w.lb === 45 ? 'Bar' : weightLabel(plan, w.lb).replace(' lb', '')}×${w.reps}`);
   const mm = mediaFor(plan.name);
   return (
-    <li className={`${card} sm:p-5 sm:space-y-4 ${selected === plan.name ? 'border-cyan-400/70' : 'border-cyan-400/25'}`}>
+    <li className={`${card} sm:p-5 sm:space-y-4 border-emerald-300/20! ${selected === plan.name ? ACTIVE : ''}`}>
+      <Glow />
       <Clickable onClick={() => onSelect(plan.name)} label={`Show ${plan.name} history`} className="flex items-center gap-3">
         <Thumb name={plan.name} size={80} />
         <div className="min-w-0 flex-1">
-          <div className="text-xs text-cyan-300 font-medium">Main lift</div>
+          <Pill tone="gym" className="mb-1">Main lift</Pill>
           <h3 className="text-lg font-semibold text-white leading-tight" style={{ margin: 0 }}>{displayName(plan.name)}</h3>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             {mm ? `${cap(mm.muscle)} · ` : ''}
             {plan.projected ? 'Projected · ' : ''}
             {deload ? `Deload · cycle ${plan.cycle}` : `Week ${plan.phase} of 4 · cycle ${plan.cycle}`}
           </p>
         </div>
-        <LineChart size={18} className={`shrink-0 ${selected === plan.name ? 'text-cyan-300' : 'text-zinc-600'}`} aria-hidden />
+        <LineChart size={18} className={`shrink-0 ${selected === plan.name ? 'text-emerald-300' : 'text-zinc-600'}`} aria-hidden />
       </Clickable>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-lg bg-black/25 border border-white/[0.08] p-3">
-          <span className="text-xs text-zinc-400">Top set</span>
-          <div className="font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-white leading-none mt-1.5">
-            {weightLabel(plan, plan.top.lb)} <span className="text-cyan-300">×{plan.top.reps}</span>
+        <div className={`${INSET} p-3`}>
+          <Label>Top set</Label>
+          <div className="text-[26px] sm:text-3xl font-semibold tracking-tight text-white leading-none mt-2" style={num}>
+            {weightLabel(plan, plan.top.lb)} <span className="text-emerald-300">×{plan.top.reps}</span>
           </div>
-          {!plan.isPullUp && <span className="font-mono text-xs text-zinc-500 tabular-nums">{toKg(plan.top.lb).toFixed(1)} kg</span>}
+          {!plan.isPullUp && <span className="text-xs text-zinc-500" style={num}>{toKg(plan.top.lb).toFixed(1)} kg</span>}
         </div>
-        <div className="rounded-lg border border-white/[0.08] p-3">
-          <span className="text-xs text-zinc-400">Then back-offs</span>
-          <div className="font-mono text-lg sm:text-xl font-semibold tabular-nums text-zinc-100 leading-none mt-2">
+        <div className={`${INSET} bg-transparent p-3`}>
+          <Label>Then back-offs</Label>
+          <div className="text-lg sm:text-xl font-semibold text-zinc-100 leading-none mt-2.5" style={num}>
             {plan.backoff.sets}×{plan.backoff.reps}
-            <span className="text-zinc-400 text-sm"> @ {weightLabel(plan, plan.backoff.lb)}</span>
+            <span className="text-zinc-400 text-sm font-medium"> @ {weightLabel(plan, plan.backoff.lb)}</span>
           </div>
-          {!plan.isPullUp && <span className="font-mono text-xs text-zinc-500 tabular-nums">{toKg(plan.backoff.lb).toFixed(1)} kg</span>}
+          {!plan.isPullUp && <span className="text-xs text-zinc-500" style={num}>{toKg(plan.backoff.lb).toFixed(1)} kg</span>}
         </div>
       </div>
 
       <div>
-        <span className="text-xs text-zinc-400">Warm up first</span>
-        <div className="flex flex-wrap gap-1.5 mt-1.5">
+        <Label>Warm up first</Label>
+        <div className="flex flex-wrap gap-1.5 mt-2">
           {warmups.map((w, i) => (
-            <span key={i} className="px-2 py-1 rounded-md bg-white/[0.05] font-mono text-xs text-zinc-200 tabular-nums">{w}</span>
+            <Pill key={i} tone="amber" className="px-2.5 py-0.5 text-xs">{w}</Pill>
           ))}
         </div>
       </div>
@@ -204,19 +207,19 @@ function AccessoryRow({ options, selected, onSelect }: { options: AccessoryOptio
   const mm = mediaFor(p.name);
   const active = selected !== null && options.some(x => x.plan.name === selected);
   return (
-    <li className={`${card} ${active ? 'border-cyan-400/60' : 'border-white/[0.08]'}`}>
+    <li className={`${card} ${active ? ACTIVE : ''}`}>
       <Clickable onClick={() => onSelect(p.name)} label={`Show ${displayName(p.name)} history`} className="flex items-center gap-3">
         <Thumb name={p.name} size={64} />
         <div className="min-w-0 flex-1">
-          {mm && <div className="text-xs text-zinc-400">{cap(mm.muscle)}</div>}
-          <h3 className="text-[15px] font-semibold text-white leading-snug" style={{ margin: 0 }}>{displayName(p.name)}</h3>
+          {mm && <Label>{cap(mm.muscle)}</Label>}
+          <h3 className="text-[15px] font-semibold text-white leading-snug mt-0.5" style={{ margin: 0 }}>{displayName(p.name)}</h3>
         </div>
         <div className="shrink-0 text-right">
-          <div className="font-mono text-xl font-semibold tabular-nums text-white leading-none">
+          <div className="text-[22px] font-semibold tracking-tight text-white leading-none" style={num}>
             {p.lb !== null ? `${o.estimated ? '~' : ''}${p.lb}` : '—'}
-            <span className="text-xs font-normal text-zinc-400"> lb</span>
+            <span className="text-xs font-normal text-zinc-500"> lb</span>
           </div>
-          <div className="font-mono text-[13px] text-cyan-300 tabular-nums mt-1">{p.sets}×{p.repLow}–{p.repHigh}</div>
+          <Pill tone="gym" className="mt-1.5">{p.sets}×{p.repLow}–{p.repHigh}</Pill>
         </div>
       </Clickable>
 
@@ -224,14 +227,12 @@ function AccessoryRow({ options, selected, onSelect }: { options: AccessoryOptio
 
       {options.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-zinc-500 mr-1">Swap for</span>
+          <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500 mr-1">Swap for</span>
           {options.map((opt, i) => (
             <button
               key={opt.plan.name}
               onClick={() => { setIndex(i); if (active) onSelect(opt.plan.name); }}
-              className={`px-2.5 py-1 rounded-md text-xs border cursor-pointer transition-colors ${
-                i === index ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-200' : 'border-white/10 text-zinc-400 hover:text-zinc-200'
-              }`}
+              className={chipCls(i === index)}
             >
               {displayName(opt.plan.name)}
             </button>
@@ -260,27 +261,27 @@ function ReviewRow({ exercise, entry, selected, onSelect }: {
   const top = entry ? entry.sets.reduce((b, s) => (s.lb > b.lb || (s.lb === b.lb && s.reps > b.reps) ? s : b), entry.sets[0]) : null;
   const mm = mediaFor(name);
   return (
-    <li className={`${card} ${selected === name ? 'border-cyan-400/60' : 'border-white/[0.08]'}`}>
+    <li className={`${card} ${selected === name ? ACTIVE : ''}`}>
       <Clickable onClick={() => onSelect(name)} label={`Show ${displayName(name)} history`} className="flex items-center gap-3">
         <Thumb name={name} size={64} />
         <div className="min-w-0 flex-1">
-          {mm && <div className="text-xs text-zinc-400">{cap(mm.muscle)}</div>}
-          <h3 className="text-[15px] font-semibold text-white leading-snug" style={{ margin: 0 }}>{displayName(name)}</h3>
+          {mm && <Label>{cap(mm.muscle)}</Label>}
+          <h3 className="text-[15px] font-semibold text-white leading-snug mt-0.5" style={{ margin: 0 }}>{displayName(name)}</h3>
           <div className="text-xs text-zinc-500">{entry ? weekday(entry.date) : 'Not logged this week'}</div>
         </div>
         {top && (
           <div className="shrink-0 text-right">
-            <div className="font-mono text-xl font-semibold tabular-nums text-white leading-none">
-              {Math.round(top.lb)}<span className="text-xs font-normal text-zinc-400"> lb</span>
+            <div className="text-[22px] font-semibold tracking-tight text-white leading-none" style={num}>
+              {Math.round(top.lb)}<span className="text-xs font-normal text-zinc-500"> lb</span>
             </div>
-            <div className="font-mono text-[13px] text-cyan-300 tabular-nums mt-1">×{top.reps} top</div>
+            <Pill tone="gym" className="mt-1.5">×{top.reps} top</Pill>
           </div>
         )}
       </Clickable>
       {entry && (
         <div className="flex flex-wrap gap-1.5">
           {entry.sets.map((s, i) => (
-            <span key={i} className="px-2 py-1 rounded-md bg-white/[0.05] font-mono text-xs text-zinc-200 tabular-nums">{Math.round(s.lb)}×{s.reps}</span>
+            <Pill key={i} className="px-2.5 py-0.5 text-xs text-zinc-200">{Math.round(s.lb)}×{s.reps}</Pill>
           ))}
         </div>
       )}
@@ -294,9 +295,10 @@ function RankCard({ ranks, bodyWeightLb }: { ranks: { name: string; est: number 
   const rows = ranks.map(r => ({ ...r, rank: r.est ? rankOf(r.name, r.est / bodyWeightLb) : null }));
   const overall = overallRank(rows.map(r => r.rank));
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#141518] p-4 space-y-3">
+    <Glass glow={GYM} className="p-4">
+      <div className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <span className="text-xs text-zinc-400">Strength rank</span>
+        <Label>Strength rank</Label>
         {overall && <span className={`text-sm font-semibold ${overall.tier >= 0 ? TIER_TEXT[overall.tier] : 'text-zinc-400'}`}>{overall.name}</span>}
       </div>
       <div className="space-y-3">
@@ -305,7 +307,7 @@ function RankCard({ ranks, bodyWeightLb }: { ranks: { name: string; est: number 
             <div className="flex items-baseline justify-between text-[13px]">
               <span className="text-zinc-200">{SHORT_NAME[r.name]}</span>
               {r.rank ? (
-                <span className="font-mono text-xs tabular-nums text-zinc-400">
+                <span className="text-xs text-zinc-400" style={num}>
                   <span className={r.rank.tier >= 0 ? TIER_TEXT[r.rank.tier] : ''}>{r.rank.name}</span> · {r.rank.ratio.toFixed(2)}×
                 </span>
               ) : <span className="text-xs text-zinc-600">no data</span>}
@@ -317,14 +319,15 @@ function RankCard({ ranks, bodyWeightLb }: { ranks: { name: string; est: number 
               />
             </div>
             {r.rank?.next && r.est && (
-              <div className="font-mono text-[11px] text-zinc-500 tabular-nums mt-1">
+              <div className="text-[11px] text-zinc-500 mt-1" style={num}>
                 +{Math.max(1, Math.ceil(r.rank.next.ratio * bodyWeightLb - r.est))} lb to {r.rank.next.name}
               </div>
             )}
           </div>
         ))}
       </div>
-    </div>
+      </div>
+    </Glass>
   );
 }
 
@@ -351,9 +354,9 @@ function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; se
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs text-zinc-500">Your sessions · swipe through time</span>
+        <Label>Your sessions · swipe through time</Label>
         {selectedKey !== 'f:0' && (
-          <button onClick={() => { onSelect('f:0'); centre('f:0', true); }} className="text-xs text-cyan-300 hover:text-cyan-200 cursor-pointer">Jump to next up</button>
+          <button onClick={() => { onSelect('f:0'); centre('f:0', true); }} className="text-xs font-medium text-emerald-300! hover:text-emerald-200! cursor-pointer">Jump to next up</button>
         )}
       </div>
       <div ref={box} className="flex items-stretch gap-2 overflow-x-auto pb-2 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -369,30 +372,30 @@ function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; se
             <div key={it.key} className="contents">
               {newWeek && (
                 <div className="shrink-0 flex flex-col justify-center pl-2 pr-1 text-[11px] text-zinc-500 whitespace-nowrap">
-                  <span className={`font-medium ${it.weekNum === thisWeekNum ? 'text-cyan-300' : 'text-zinc-300'}`}>Week {it.weekNum}</span>
-                  <span>{it.weekRange}</span>
-                  {it.weekNum === thisWeekNum && <span className="text-cyan-300/80">this week</span>}
+                  <span className={`uppercase tracking-[0.08em] font-medium ${it.weekNum === thisWeekNum ? 'text-emerald-300' : 'text-zinc-400'}`}>Week {it.weekNum}</span>
+                  <span style={num}>{it.weekRange}</span>
+                  {it.weekNum === thisWeekNum && <span className="text-emerald-300/80">this week</span>}
                 </div>
               )}
               {it.kind === 'missed' ? (
-                <div data-key={it.key} className="shrink-0 w-[8.25rem] rounded-xl border border-dashed border-red-400/50 bg-red-500/[0.07] p-3 text-left">
-                  <span className="text-[11px] text-red-300 font-medium">Missed</span>
-                  <div className="mt-1.5 text-[13px] font-semibold text-red-200/90 leading-tight">{shortDayName(day.name)}</div>
-                  <div className="mt-1 text-[11px] text-red-300/70">Day {it.day}</div>
+                <div data-key={it.key} className="shrink-0 w-[8.25rem] rounded-2xl border border-dashed border-rose-300/35 bg-rose-400/[0.06] p-3 text-left">
+                  <span className="text-[10.5px] uppercase tracking-[0.08em] text-rose-300 font-medium">Missed</span>
+                  <div className="mt-1.5 text-[13px] font-semibold text-rose-100/90 leading-tight">{shortDayName(day.name)}</div>
+                  <div className="mt-1 text-[11px] text-rose-300/70">Day {it.day}</div>
                 </div>
               ) : (
               <button
                 data-key={it.key}
                 onClick={() => { onSelect(it.key); centre(it.key, true); }}
                 aria-current={active}
-                className={`snap-center shrink-0 w-[8.25rem] rounded-xl border p-3 text-left cursor-pointer transition-colors ${
-                  active ? 'border-cyan-400/60 bg-cyan-400/[0.08]' : 'border-white/[0.08] bg-[#141518] hover:bg-white/[0.04]'
+                className={`snap-center shrink-0 w-[8.25rem] p-3 text-left cursor-pointer transition-colors ${GLASS} ${
+                  active ? ACTIVE : 'hover:border-white/15'
                 } ${projected ? 'border-dashed' : ''}`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className={`text-[11px] whitespace-nowrap ${isNext ? 'text-cyan-300 font-medium' : 'text-zinc-500'}`}>{label}</span>
+                  <span className={`text-[10.5px] uppercase tracking-[0.08em] font-medium whitespace-nowrap ${isNext ? 'text-emerald-300' : 'text-zinc-500'}`}>{label}</span>
                   {done && <Check size={13} className="text-emerald-300 shrink-0" />}
-                  {isNext && <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" aria-hidden />}
+                  {isNext && <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_10px_#6ee7b7] shrink-0" aria-hidden />}
                 </div>
                 <div className="mt-1.5 text-[13px] font-semibold text-white leading-tight">{shortDayName(day.name)}</div>
                 <div className="mt-1 text-[11px] text-zinc-500">Day {it.day}{projected ? ' · projected' : ''}</div>
@@ -602,10 +605,10 @@ export function GymPlanPage() {
     }
   };
 
-  const ghost = 'text-xs text-zinc-300 border border-white/10 rounded-lg px-2.5 sm:px-3 py-1.5 hover:bg-white/[0.06] flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
+  const ghost = ghostCls;
 
   return (
-    <div className={`flex-1 flex flex-col text-white animate-fade-in bg-[#0d0e10] ${canLog && !logging ? 'pb-32' : 'pb-10'}`}>
+    <div className={`flex-1 flex flex-col text-white animate-fade-in bg-background ${canLog && !logging ? 'pb-32' : 'pb-10'}`}>
       <style>{`
         @keyframes exflip { 0%, 35% { opacity: 0 } 50%, 85% { opacity: 1 } 100% { opacity: 0 } }
         .ex-flip { animation: exflip 2s ease-in-out infinite }
@@ -617,11 +620,11 @@ export function GymPlanPage() {
         @media (prefers-reduced-motion: reduce) { .ex-flip { animation: none; opacity: 0 } .panel-in { animation: none } }
       `}</style>
 
-      <header className="sticky top-0 z-30 bg-[#0d0e10]/95 border-b border-white/[0.08] px-5 lg:px-10 py-3 flex items-center justify-between gap-3">
+      <header className={`sticky top-0 z-30 ${FROST} border-b border-white/[0.06] px-5 lg:px-8 2xl:px-12 py-3 flex items-center justify-between gap-3`}>
         <div className="flex items-center gap-2.5">
-          <span className="w-2 h-2 rounded-sm bg-cyan-400" aria-hidden />
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: `${GYM}1f`, color: GYM }}><Dumbbell size={15} /></span>
           <span className="text-[15px] font-semibold tracking-tight">Peak</span>
-          <span className="hidden sm:inline text-xs text-zinc-500">Powerbuilding plan</span>
+          <span className="hidden sm:inline text-[11px] uppercase tracking-[0.12em] font-medium text-zinc-500">Powerbuilding plan</span>
         </div>
         <nav className="flex items-center gap-2">
           {isAdmin && !logging && <span className="hidden sm:block"><SyncPill /></span>}
@@ -650,13 +653,13 @@ export function GymPlanPage() {
         {/* LEFT: where am I */}
         <aside className={`space-y-6 lg:sticky lg:top-20 ${logging ? 'hidden lg:block' : ''}`}>
           <div>
-            <span className="text-xs font-medium text-cyan-300">
+            <span className="text-[12px] uppercase tracking-[0.12em] font-medium text-emerald-300">
               {showDone && doneSession ? `Done ${daysAgo(doneSession.date)}` : cur.k === 0 ? 'Up next' : cur.offset > 0 ? 'Next week · projected' : 'Coming up'} · Day {day.day_index} of {routine.days.length}
             </span>
-            <h1 className="text-3xl lg:text-4xl font-semibold tracking-tight leading-[1.1] text-white" style={{ margin: '0.5rem 0 0' }}>{shortDayName(day.name)}</h1>
-            <p className="text-sm text-zinc-300 mt-2">{focusOf(day.name)}</p>
+            <h1 className="font-semibold text-white" style={{ margin: '0.4rem 0 0', fontSize: 30, lineHeight: 1.15, letterSpacing: '-0.01em', maxWidth: 'none' }}>{shortDayName(day.name)}</h1>
+            <p className="text-[13.5px] text-zinc-400 mt-1.5">{focusOf(day.name)}</p>
             {!loading && (
-              <p className="text-[13px] text-zinc-400 mt-3 tabular-nums">
+              <p className="text-[13px] text-zinc-300 mt-3" style={num}>
                 {reviewing
                   ? `${doneCount} of ${day.exercises.length} exercises logged · ${totalSets} working sets`
                   : `${day.exercises.length} exercises · ${totalSets} working sets`}
@@ -704,7 +707,7 @@ export function GymPlanPage() {
             <ol className="space-y-3">
               {plans.map((p, i) =>
                 p === null ? (
-                  <li key={i} className="rounded-xl border border-white/[0.08] px-4 py-3 text-[13px] text-zinc-400">
+                  <li key={i} className="rounded-2xl border border-dashed border-white/10 px-4 py-3 text-[13px] text-zinc-400">
                     <span className="font-medium text-zinc-200">{day.exercises[i].name}</span>: no history yet. Log a session in Jefit and sync.
                   </li>
                 ) : Array.isArray(p) ? (
@@ -730,19 +733,19 @@ export function GymPlanPage() {
       </div>
       {canLog && !logging && hasActiveSession && <RestBar raised />}
       {canLog && !logging && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0d0e10]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.06] ${FROST} px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]`}>
           <div className="mx-auto max-w-md flex flex-col items-stretch gap-1.5">
             <button
               onClick={() => { setSelected(null); setLogging(true); }}
-              style={{ color: '#0f172a' }}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-cyan-400 py-3.5 text-base font-semibold cursor-pointer hover:bg-cyan-300"
+              style={{ color: '#09090b' }}
+              className={`w-full flex items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-semibold ${primaryCls}`}
             >
               <Play size={17} /> {hasActiveSession ? 'Resume workout' : 'Start workout'} · {shortDayName(day.name)}
             </button>
             {hasActiveSession && (
               <button
                 onClick={() => { if (window.confirm('Discard the unfinished workout? Sets you already ticked stay saved.')) { markSession(localToday(), 'finished'); setHistory(h => ({ ...h, [SESSION_STATE]: [{ exercise_name: SESSION_STATE, workout_date: localToday(), raw_logs: 'finished' }] })); try { localStorage.removeItem('peak_active_session'); localStorage.setItem('peak_finished_date', localToday()); } catch { /* ignore */ } setRest(null); bumpSession(n => n + 1); } }}
-                className="text-xs text-zinc-500 hover:text-zinc-300 cursor-pointer py-1"
+                className="text-xs text-zinc-500! hover:text-zinc-300! cursor-pointer py-1"
               >
                 Discard unfinished workout
               </button>
