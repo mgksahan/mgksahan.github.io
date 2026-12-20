@@ -11,7 +11,7 @@ export function PtsPicker({ value, onChange, size = 'md' }: { value: number; onC
     <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Story points">
       {PTS_SCALE.map(n => (
         <button type="button" key={n} onClick={() => onChange(value === n ? 0 : n)} aria-pressed={value === n} title={`${n} point${n > 1 ? 's' : ''}`}
-          className={`rounded-full border font-mono tabular-nums ${sm ? 'min-w-[26px] px-1.5 py-0 text-[12px]' : 'min-w-[30px] px-2 py-0.5 text-[13px]'} ${value === n ? 'border-cyan-300 bg-cyan-300/15 text-white! font-semibold' : 'border-white/10 text-zinc-400! hover:text-white!'}`}>{n}</button>
+          className={`rounded-full border tabular-nums transition-colors ${sm ? 'min-w-[26px] px-1.5 py-0 text-[12px]' : 'min-w-[30px] px-2 py-0.5 text-[13px]'} ${value === n ? 'border-cyan-300/40 bg-cyan-300/15 text-cyan-100! font-semibold' : 'border-white/[0.08] bg-white/[0.03] text-zinc-400! hover:text-white!'}`}>{n}</button>
       ))}
     </div>
   );
@@ -45,11 +45,11 @@ export function PtsBadge({ t, onSet, className = '' }: { t: Pointed; onSet?: (n:
   return (
     <span ref={ref} className={`relative inline-flex ${className}`}>
       <button type="button" onClick={toggle} title={tip} aria-label={tip} aria-expanded={!!open}
-        className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px font-mono text-[11px] font-bold whitespace-nowrap tabular-nums ${n ? (t.done && !t.missed ? 'border-cyan-300/40 bg-cyan-300/20 text-cyan-200!' : 'border-cyan-300/40 text-cyan-300!') : 'border-white/10 text-zinc-600! hover:text-zinc-300!'}`}>
-        {claude && <span aria-hidden className="text-violet-300">✦</span>}{n ? `${n} pts` : 'pts'}
+        className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 text-[11px] font-medium leading-[18px] whitespace-nowrap tabular-nums transition-colors ${n ? (t.done && !t.missed ? 'border-cyan-300/15 bg-cyan-300/[0.06] text-cyan-200/70!' : 'border-cyan-300/25 bg-cyan-300/10 text-cyan-200! hover:bg-cyan-300/20') : 'border-dashed border-white/10 text-zinc-600! hover:text-zinc-300!'}`}>
+        {claude && <span aria-hidden className="text-violet-300">✦</span>}{n ? `${n} pt${n === 1 ? '' : 's'}` : 'pts'}
       </button>
       {open && createPortal(
-        <span ref={pop} style={{ position: 'fixed', top: open.top, left: open.left, width: 240 }} className="z-[200] rounded-lg border border-white/10 bg-[#1c1d21] p-2 shadow-xl flex flex-col gap-1.5">
+        <span ref={pop} style={{ position: 'fixed', top: open.top, left: open.left, width: 240 }} className="z-[200] rounded-xl border border-white/[0.1] bg-[#17181b]/95 backdrop-blur p-2.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] flex flex-col gap-1.5">
           <PtsPicker size="sm" value={n} onChange={v => { set(v); setOpen(null); }} />
           {claude && t.ptsNote && <span className="text-[11px] text-zinc-400 leading-snug"><span className="text-violet-300">✦</span> {t.ptsNote}</span>}
           {n > 0 && <button type="button" onClick={() => { set(0); setOpen(null); }} className="self-start text-[11px] text-zinc-500! hover:text-red-300!">Clear points</button>}
