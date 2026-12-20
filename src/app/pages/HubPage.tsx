@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
-import { KanbanSquare, Utensils, Dumbbell, Scale, Check, Footprints, Flame, Timer, Pause, Sparkles } from 'lucide-react';
+import { KanbanSquare, Utensils, Dumbbell, Scale, Check, Footprints, Flame, Timer, Pause, Sparkles, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../../apiService';
 import { useTrack, useFood, startSync, toggleTaskDone, earnedPts, taskPts, type TrackState, type Cat, type Task, type Burn } from '../lib/trackStore';
 import { Glass, Label, Big, PanelHead, Ring, Spark, Bars, Meter, Delta, Empty, ACC, num } from '../components/appkit';
+import { useStrengthTrend, TREND_SESSIONS, type Dir, type LiftTrend, type StrengthTrend } from '../lib/liftTrend';
 import { computeTargets, sum, todayKey, addDays, ymd, parseYmd, activeFor, dayFraction, weighInsFromFitness, type Weigh } from '../lib/food';
 
 // Personal "super app" hub at /app (owner only).
 // Phone (<1024px): greeting, live timer, a compact hero strip, one tile per sub-app with a mini chart, and the next tasks.
 // Desktop: a control center: greeting header, hero row (points, kcal ring, weight, focus time), then live panels
-// (Organizer timer + up next, Food macros, Body activity, Gym sessions), each linking into its sub-app.
+// (Organizer timer + up next, Food macros, Body activity, Gym sessions + strength trend), each linking into its sub-app.
+// Panels are 3 columns at lg and 4 at 2xl (Organizer + Food, then Body + Gym, each half width with an inner split).
 
 const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
 const fmtClock = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -128,6 +130,7 @@ function useHubData(now: number) {
   const s = useTrack();
   const weights = useWeights();
   const gymDays = useGymDays();
+  const strength = useStrengthTrend(weights);
   const food = useFoodToday(weights);
   const today = todayKey();
   const pts = ptsByDay(s, 14);
@@ -142,7 +145,7 @@ function useHubData(now: number) {
   const next = upNext(s, today, 7);
   const dueToday = Object.values(s.tasks).filter(x => !x.done && x.due && x.due <= today);
   const ptsOnTable = dueToday.reduce((a, x) => a + taskPts(x), 0);
-  return { s, today, food, weights, w30, latest, wDelta, gymDays, pts, ptsToday, avg7, byCat, tracked, next, dueToday, ptsOnTable };
+  return { s, today, food, weights, w30, latest, wDelta, gymDays, strength, pts, ptsToday, avg7, byCat, tracked, next, dueToday, ptsOnTable };
 }
 type HubData = ReturnType<typeof useHubData>;
 
@@ -308,9 +311,10 @@ function OrganizerPanel({ d, now }: { d: HubData; now: number }) {
 function FoodPanel({ d }: { d: HubData }) {
   const { targets, eaten, recent } = d.food;
   return (
-    <Glass glow={ACC.food} className="p-5">
+    <Glass glow={ACC.food} className="p-5 2xl:col-span-2">
       <div className="flex flex-col gap-4">
         <PanelHead to="/app/food" title="Food" icon={<Utensils size={17} />} color={ACC.food} />
+        <div className="grid gap-4 2xl:grid-cols-2 2xl:gap-6">
         <div className="flex flex-col gap-3">
           <Meter label="Protein" value={eaten.protein} max={targets.protein} color={ACC.protein} />
           <Meter label="Carbs" value={eaten.carbs} max={targets.carbs} color={ACC.carbs} />
@@ -324,6 +328,7 @@ function FoodPanel({ d }: { d: HubData }) {
               <span className="ml-auto shrink-0 text-zinc-400" style={num}>{Math.round(e.kcal)}<span className="text-zinc-600"> kcal</span></span>
             </div>
           ))}
+        </div>
         </div>
       </div>
     </Glass>
@@ -390,29 +395,96 @@ function gymStats(d: HubData) {
   return { set, last, ago: last ? daysAgo(last, d.today) : null, week };
 }
 
+const DIR_COLOR: Record<Dir, string> = { up: ACC.gym, flat: '#a1a1aa', down: ACC.late };
+function TrendIcon({ dir, size = 14 }: { dir: Dir | null; size?: number }) {
+  const Icon = dir === 'up' ? TrendingUp : dir === 'down' ? TrendingDown : Minus;
+  return <Icon size={size} style={{ color: dir ? DIR_COLOR[dir] : '#52525b' }} aria-hidden className="shrink-0" />;
+}
+
+// One dot per session (oldest left): size = e1RM within this lift's 5-session range, colour = up/down vs the session before.
+function LiftDots({ l, small }: { l: LiftTrend; small?: boolean }) {
+  const vals = l.sessions.map(x => x.e1rm);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const [min, max] = small ? [4, 7] : [6, 12];
+  const pad = Math.max(0, TREND_SESSIONS - l.sessions.length);
+  return (
+    <span className={`flex items-center shrink-0 ${small ? 'gap-[3px]' : 'gap-1.5'}`} style={{ height: max }} aria-label={`${l.short}: last ${l.sessions.length} sessions`}>
+      {Array.from({ length: pad }, (_, i) => <span key={`p${i}`} className="rounded-full bg-white/[0.07]" style={{ width: min, height: min }} />)}
+      {l.sessions.map((x, i) => {
+        const f = hi > lo ? (x.e1rm - lo) / (hi - lo) : 0.5;
+        const sz = Math.round(min + f * (max - min));
+        const prev = i ? l.sessions[i - 1].e1rm : null;
+        const ch = prev === null ? 0 : (x.e1rm - prev) / prev;
+        const color = prev === null || Math.abs(ch) < 0.005 ? '#71717a' : ch > 0 ? ACC.gym : ACC.late;
+        return <span key={x.date} title={`${x.date}: ~${Math.round(x.e1rm)} lb est. 1RM`} className="rounded-full shrink-0" style={{ width: sz, height: sz, background: color }} />;
+      })}
+    </span>
+  );
+}
+
+const verdictText = (t: StrengthTrend) => t.dir === 'up' ? 'Strength up' : t.dir === 'down' ? 'Strength down' : t.dir === 'flat' ? 'Strength holding' : 'Strength';
+
+function StrengthTrendCard({ t }: { t: StrengthTrend }) {
+  return (
+    <div className="flex flex-col gap-2.5 min-w-0">
+      <Label>Strength · last {TREND_SESSIONS} sessions</Label>
+      {t.rated === 0 ? <Empty icon={<Dumbbell size={15} />}>Not enough lift history yet</Empty> : (
+        <>
+          <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: t.dir ? `${DIR_COLOR[t.dir]}14` : 'rgba(255,255,255,0.03)' }}>
+            <TrendIcon dir={t.dir} size={18} />
+            <span className="text-[15px] font-semibold" style={{ color: t.dir ? DIR_COLOR[t.dir] : undefined }}>{verdictText(t)}</span>
+            <span className="ml-auto text-[12px] text-zinc-400" style={num}>{t.up} of {t.rated} lifts up</span>
+          </div>
+          <ul className="m-0 p-0 list-none flex flex-col">
+            {t.lifts.map(l => {
+              const last = l.sessions[l.sessions.length - 1];
+              return (
+                <li key={l.name} className="grid grid-cols-[56px_1fr_auto_68px] items-center gap-3 py-[7px] border-b border-white/[0.05] last:border-0 text-[13px]">
+                  <span className="text-zinc-200 truncate">{l.short}</span>
+                  {l.sessions.length ? <LiftDots l={l} /> : <span className="text-[12px] text-zinc-600">no data</span>}
+                  <span className="text-zinc-400 text-right" style={num}>{last ? <>{Math.round(last.e1rm)}<span className="text-zinc-600"> lb</span></> : ''}</span>
+                  <span className="flex items-center justify-end gap-1 text-[12px]" style={{ ...num, color: l.dir ? DIR_COLOR[l.dir] : '#52525b' }}>
+                    <TrendIcon dir={l.dir} size={13} />{l.pct === null ? '–' : `${l.pct > 0 ? '+' : ''}${l.pct.toFixed(1)}%`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <span className="text-[10.5px] text-zinc-600">Est. 1RM per session (best set). Dot size = level, colour = vs previous session.</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 function GymPanel({ d }: { d: HubData }) {
   const g = gymStats(d);
   return (
-    <Glass glow={ACC.gym} className="p-5">
+    <Glass glow={ACC.gym} className="p-5 2xl:col-span-2">
       <div className="flex flex-col gap-4">
         <PanelHead to="/gym" title="Gym" icon={<Dumbbell size={17} />} color={ACC.gym} />
-        <div className="flex items-end gap-4">
-          <div className="flex flex-col gap-1">
-            <Label>Last workout</Label>
-            <span className="text-[22px] font-semibold text-white leading-tight">{g.ago === null ? '–' : agoText(g.ago)}</span>
+        <div className="grid gap-5 2xl:grid-cols-2 2xl:gap-6">
+          <div className="flex flex-col gap-4 min-w-0">
+            <div className="flex items-end gap-4">
+              <div className="flex flex-col gap-1">
+                <Label>Last workout</Label>
+                <span className="text-[22px] font-semibold text-white leading-tight">{g.ago === null ? '–' : agoText(g.ago)}</span>
+              </div>
+              <div className="ml-auto flex flex-col items-end gap-1">
+                <Label>This week</Label>
+                <span className="text-[22px] font-semibold leading-tight" style={{ ...num, color: ACC.gym }}>{g.week}</span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <GymDots days={g.set} today={d.today} n={14} />
+              <div className="flex text-[10.5px] text-zinc-600"><span>14 days</span><span className="ml-auto">today</span></div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[12.5px]">
+              <Link to="/gym" className="rounded-lg bg-emerald-300/10 px-3 py-2 text-emerald-200! hover:bg-emerald-300/20 no-underline text-center transition-colors">Today's plan</Link>
+              <Link to="/fitness" className="rounded-lg bg-white/[0.05] px-3 py-2 text-zinc-300! hover:bg-white/10 no-underline text-center transition-colors">Lift history</Link>
+            </div>
           </div>
-          <div className="ml-auto flex flex-col items-end gap-1">
-            <Label>This week</Label>
-            <span className="text-[22px] font-semibold leading-tight" style={{ ...num, color: ACC.gym }}>{g.week}</span>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <GymDots days={g.set} today={d.today} n={14} />
-          <div className="flex text-[10.5px] text-zinc-600"><span>14 days</span><span className="ml-auto">today</span></div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 text-[12.5px]">
-          <Link to="/gym" className="rounded-lg bg-emerald-300/10 px-3 py-2 text-emerald-200! hover:bg-emerald-300/20 no-underline text-center transition-colors">Today's plan</Link>
-          <Link to="/fitness" className="rounded-lg bg-white/[0.05] px-3 py-2 text-zinc-300! hover:bg-white/10 no-underline text-center transition-colors">Lift history</Link>
+          <StrengthTrendCard t={d.strength} />
         </div>
       </div>
     </Glass>
@@ -501,7 +573,12 @@ function PhoneView({ d, now }: { d: HubData; now: number }) {
         </Tile>
         <Tile to="/gym" title="Gym" icon={<Dumbbell size={17} />} color={ACC.gym}
           glance={g.ago === null ? 'Workouts' : `${agoText(g.ago)} · ${g.week} this week`}>
-          <GymDots days={g.set} today={d.today} n={7} />
+          {d.strength.rated > 0 ? (
+            <div className="flex items-center gap-2 min-w-0" title={`${verdictText(d.strength)}: ${d.strength.up} of ${d.strength.rated} lifts up`}>
+              <TrendIcon dir={d.strength.dir} size={16} />
+              <div className="flex flex-wrap gap-x-2 gap-y-1 min-w-0">{d.strength.lifts.filter(l => l.sessions.length).map(l => <LiftDots key={l.name} l={l} small />)}</div>
+            </div>
+          ) : <GymDots days={g.set} today={d.today} n={7} />}
         </Tile>
         <Tile to="/fitness" title="Body" icon={<Scale size={17} />} color={ACC.body}
           glance={b?.steps != null ? `${b.steps.toLocaleString()} steps today` : 'Weight & body'}>
@@ -530,7 +607,7 @@ export function Hub({ name }: { name?: string } = {}) {
   }, []);
 
   return (
-    <div className={`w-full mx-auto px-4 py-6 sm:py-10 flex flex-col ${desktop ? 'max-w-[1200px] lg:px-8 gap-5' : 'max-w-xl gap-4'}`} style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
+    <div className={`w-full mx-auto px-4 py-6 sm:py-10 flex flex-col ${desktop ? 'max-w-[1760px] lg:px-8 2xl:px-12 gap-5' : 'max-w-xl gap-4'}`} style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
       <Header now={now} name={name} d={d} compact={!desktop} />
       {desktop ? (
         <>
@@ -540,7 +617,7 @@ export function Hub({ name }: { name?: string } = {}) {
             <WeightHero d={d} />
             <FocusHero d={d} />
           </div>
-          <div className="grid grid-cols-3 gap-4 items-start">
+          <div className="grid grid-cols-3 2xl:grid-cols-4 gap-4 items-stretch">
             <OrganizerPanel d={d} now={now} />
             <FoodPanel d={d} />
             <BodyPanel d={d} />
