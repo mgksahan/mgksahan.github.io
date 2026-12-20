@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen, Utensi
 import { Burn, FoodEntry, Meal, saveFood, removeFood, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Targets, portionText, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
-import { Chart } from './FoodTrends';
+import { Chart, BalanceChart } from './FoodTrends';
 import { field, btnPrimary, btnGhost, label, tag, MACRO, WEIGHT, fmtN, fmtDay, h2Style } from './ui';
 import { Modal } from './Modal';
 import { Card } from './Card';
@@ -41,7 +41,7 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
 
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_480px] lg:items-start lg:gap-5">
       <aside className="hidden lg:flex flex-col gap-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
-        <MiniTrend day={day} entries={entries} weights={weights} target={targets.baseKcal} />
+        <MiniTrend day={day} entries={entries} weights={weights} targets={targets} />
       </aside>
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
@@ -92,14 +92,14 @@ function MacroCols({ e, cls = 'text-[13px] text-zinc-400', kcalCls = 'text-sm te
   );
 }
 
-// Desktop only: last 7 days (ending on the shown day) of kcal vs base target and body weight
-function MiniTrend({ day, entries, weights, target }: { day: string; entries: FoodEntry[]; weights: Weigh[]; target: number | null }) {
+// Desktop only: last 7 days (ending on the shown day) of kcal eaten vs burned, and body weight
+function MiniTrend({ day, entries, weights, targets }: { day: string; entries: FoodEntry[]; weights: Weigh[]; targets: Targets }) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(day, i - 6)), [day]);
   const totals = useMemo(() => dailyTotals(entries), [entries]);
   const wBy = Object.fromEntries(weights.map(w => [w.date, w.kg]));
   return (
     <>
-      <Chart title="Calories · 7 days" unit="kcal" days={days} vals={days.map(d => totals[d]?.kcal ?? null)} target={target} kind="bar" color={ACC.food} H={100} glow={ACC.food} />
+      <BalanceChart title="Eaten vs burned · 7 days" days={days} eaten={days.map(d => totals[d]?.kcal ?? null)} targets={targets} H={120} glow={ACC.food} />
       <Chart title="Weight · 7 days" unit="kg" days={days} vals={days.map(d => wBy[d] ?? null)} target={null} kind="line" color={WEIGHT} decimals={1} empty="No weigh-ins this week" H={100} glow={WEIGHT} />
     </>
   );
