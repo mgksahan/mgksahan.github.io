@@ -29,6 +29,8 @@ flowchart LR
   store <--> ls[("localStorage track_state_v1")]
   store -- "PUT/DELETE /track/{kind}/{id}, GET /track" --> api["TrackFunction → TrackerItems"]
   ui -- "fetchFitnessHistory('Body Weight')" --> fit["/fitness (Renpho, lbs)"]
+  ui -- "fetchFitnessHistory('__WEIGH_TAGS__')" --> fit
+  body["/fitness Body page"] -- "POST /fitness __WEIGH_TAGS__ row (offline queue)" --> fit
   claude["Claude (MCP)"] -- "writes food + recipe items" --> api
   phone["Android app<br/>(Health Connect / Fitbit)"] -- "PUT /track/burn/{date}" --> api
 ```
@@ -50,6 +52,16 @@ flowchart LR
 - `foodgoal` item: id `current`, `{targetWeight, ratePerWeek (kg/wk, negative = lose), startDate, startWeight?, heightCm?, age?, sex?, activity?, proteinPerKg?, kcalOverride?}`.
 - `burn` item (read-only on the web, written by the Android app): id = date, `{date, activeKcal?, totalKcal?, steps?, source: "health-connect", syncedAt, updatedAt}`. Exposed as `useFood().burn` (by date).
 - Weigh-ins: Renpho rows `{workout_date, one_rep_max_lbs}` → kg, cached in localStorage `food_weights_v1` for offline use.
+- **Weigh-in tags** (`lib/weighTags.ts`, set on the Body page `/fitness`): per date, "Pooped" and "Drink" (pre-workout /
+  morning drink, default 0.45 kg, adjustable with −/+ on that page, stored per device in `weigh_drink_kg`). Stored as a
+  pseudo-exercise row `__WEIGH_TAGS__` per date in the fitness table (`raw_logs` = `poop,drink` | `poop` | `drink` | `none`,
+  `one_rep_max_kg` = drink kg subtracted that day), written through the gym's offline queue (`offlineLog.queueLog`). Not a
+  field on the Body Weight row because the Renpho sync rewrites every Body Weight row daily with a full PutItem.
+  Cached in localStorage `weigh_tags_v1` (unsynced local edits win over the cloud until it matches: `weigh_tags_dirty`).
+  `weighInsFromFitness` returns `kg` = scale − drink for tagged days (plus `raw` and `tag`), so Food targets, Food charts and
+  the hub weight hero all use the adjusted weight. It applies the cached tags and refreshes them in the background, so tags
+  set on another device show up on the next open. Poop is never adjusted numerically; the Body page can filter the chart and
+  28-day trend to post-poop or pre-poop weigh-ins. The MCP `food_summary` still uses raw Renpho weights (follow-up).
 - The backend must know every kind (including `recipe`) before the frontend ships (an unknown kind stalls the sync queue).
 
 ## Targets math (`src/app/lib/food.ts`, pure; keep in step with the backend)
