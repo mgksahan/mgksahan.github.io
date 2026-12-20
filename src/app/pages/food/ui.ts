@@ -1,16 +1,22 @@
 import { useSyncExternalStore } from 'react';
+import { ACC } from '../../components/appkit';
 
-// Shared styling for the Food app (same conventions as the Track page)
-export const card = 'rounded-xl border border-white/10 bg-[#141518] p-4';
-export const field = 'w-full min-w-0 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#141518]';
-export const btnPrimary = 'rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-cyan-200 disabled:opacity-40 disabled:cursor-default';
-export const btnGhost = 'rounded-lg border border-white/10 px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white!';
-export const label = 'text-[11px] uppercase tracking-[0.08em] text-zinc-500';
+// Shared styling for the Food app: the /app hub look (components/appkit.tsx): glass cards, amber food accent,
+// small uppercase labels, zinc text, tabular numbers. Cards that want the accent glow use <Card glow> from ./Card.
+export const glass = 'rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]';
+export const card = `${glass} p-4`;
+export const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-300/60 focus:bg-white/[0.06] transition-colors [&>option]:bg-[#141518]';
+export const btnPrimary = 'rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-amber-200 disabled:opacity-40 disabled:cursor-default transition-colors';
+export const btnGhost = 'rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white! hover:bg-white/[0.06] transition-colors';
+export const label = 'text-[11px] uppercase tracking-[0.08em] text-zinc-500 font-medium';
+// Small pill tags on entries (recipe link, estimate)
+export const tag = 'shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide';
 export const MACRO = {
-  protein: { label: 'Protein', bar: 'bg-cyan-300', hex: '#67e8f9' },
-  carbs: { label: 'Carbs', bar: 'bg-amber-300', hex: '#fcd34d' },
-  fat: { label: 'Fat', bar: 'bg-fuchsia-300', hex: '#f0abfc' },
+  protein: { label: 'Protein', hex: ACC.protein },
+  carbs: { label: 'Carbs', hex: ACC.carbs },
+  fat: { label: 'Fat', hex: ACC.fat },
 } as const;
+export const WEIGHT = ACC.body;   // body weight charts use the hub's Body accent
 export const fmtN = (n: number) => Math.round(n).toLocaleString();
 export const fmtDay = (k: string) => {
   const [y, m, d] = k.split('-').map(Number);

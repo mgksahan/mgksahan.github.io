@@ -2,12 +2,17 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, Plus, Trash2, Search, Archive, ArchiveRestore, Pencil, Utensils } from 'lucide-react';
 import { Meal, Portion, Recipe, RecipeIngredient, archiveRecipe, saveFood, saveRecipe, saveRecipeVersion, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Totals, familyOf, latestRecipes, portionEntry, portionFraction, recipeTotals, todayKey, versionsOf } from '../../lib/food';
-import { card, field, btnPrimary, btnGhost, label, fmtN, fmtDay, h2Style, useIsDesktop } from './ui';
+import { card, field, btnPrimary, btnGhost, label, tag, fmtN, fmtDay, h2Style, useIsDesktop } from './ui';
+import { Card } from './Card';
+import { ACC, Empty, num as tnum } from '../../components/appkit';
 
 // Recipes tab: batch recipes made of ingredients; log a portion of one as a normal food entry (a snapshot with recipeId).
 // Editing saves a new version by default; Claude (MCP) also writes versions. See docs/food-app.md.
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+const backBtn = 'rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 text-zinc-400! hover:text-white! hover:bg-white/[0.06] transition-colors';
+// Macro cells use the hub's macro accents
+const MC: Record<string, string> = { kcal: ACC.food, P: ACC.protein, C: ACC.carbs, F: ACC.fat };
 const scale = (t: Totals, f: number): Totals => ({ kcal: t.kcal * f, protein: t.protein * f, carbs: t.carbs * f, fat: t.fat * f, fibre: t.fibre * f });
 
 interface Props { openId: string | null; setOpenId: (id: string | null) => void; day: string }
@@ -29,9 +34,9 @@ export function RecipesView({ openId, setOpenId, day }: Props) {
   // Phone: list, or the open recipe / editor full width. Desktop: list on the left, detail / editor on the right.
   if (!desk) return pane ?? list;
   return (
-    <div className="grid grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+    <div className="grid grid-cols-[380px_minmax(0,1fr)] 2xl:grid-cols-[440px_minmax(0,1fr)] gap-5 items-start">
       <div className="sticky top-4">{list}</div>
-      {pane ?? <div className="rounded-xl border border-dashed border-white/15 px-4 py-10 text-center text-[13px] text-zinc-400">Pick a recipe to see its totals, ingredients and versions</div>}
+      {pane ?? <div className="rounded-2xl border border-dashed border-white/10 px-4 py-12 text-center text-[13px] text-zinc-500">Pick a recipe to see its totals, ingredients and versions</div>}
     </div>
   );
 }
@@ -52,10 +57,10 @@ function RecipeList({ all, selectedFamily, onOpen, onNew }: { all: Record<string
   const archived = heads.filter(r => r.archived && match(r));
   const row = (r: Recipe) => (
     <button key={r.id} onClick={() => onOpen(r.id)} aria-current={familyOf(r) === selectedFamily || undefined}
-      className={`w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/5 last:border-b-0 hover:bg-white/[0.03] ${familyOf(r) === selectedFamily ? 'bg-white/[0.06] shadow-[inset_2px_0_0_#67e8f9]' : ''}`}>
+      className={`w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] transition-colors ${familyOf(r) === selectedFamily ? 'bg-amber-300/[0.07] shadow-[inset_2px_0_0_#fcd34d]' : ''}`}>
       <div className="flex-1 min-w-0">
-        <div className="text-sm text-white truncate">{r.name || 'Untitled'}</div>
-        <div className="text-[12px] text-zinc-500 truncate tabular-nums">{fmtDay(r.date)} · {perLine(r)}</div>
+        <div className="text-sm text-zinc-100 truncate">{r.name || 'Untitled'}</div>
+        <div className="text-[12px] text-zinc-500 truncate" style={tnum}>{fmtDay(r.date)} · {perLine(r)}</div>
       </div>
     </button>
   );
@@ -67,13 +72,12 @@ function RecipeList({ all, selectedFamily, onOpen, onNew }: { all: Record<string
         <button onClick={onNew} className={`${btnPrimary} !px-3 inline-flex items-center gap-1`}><Plus size={14} />New</button>
       </div>
       {live.length > 0
-        ? <section className={`${card} !p-0 overflow-hidden`}>{live.map(row)}</section>
-        : <div className="rounded-xl border border-dashed border-white/15 px-4 py-3 text-center text-[13px] text-zinc-400">
-            {ql ? 'No recipe matches' : 'No recipes yet. Tap New, or send Claude a recipe.'}</div>}
+        ? <Card glow={ACC.food} className="overflow-hidden">{live.map(row)}</Card>
+        : <Empty icon={<Utensils size={15} />}>{ql ? 'No recipe matches' : 'No recipes yet. Tap New, or send Claude a recipe.'}</Empty>}
       {archived.length > 0 && (
         <>
           <button onClick={() => setShowArchived(s => !s)} className="self-start text-[12px] text-zinc-500! hover:text-zinc-300!">{showArchived ? 'Hide' : 'Show'} archived ({archived.length})</button>
-          {showArchived && <section className={`${card} !p-0 overflow-hidden opacity-70`}>{archived.map(row)}</section>}
+          {showArchived && <Card className="overflow-hidden opacity-70">{archived.map(row)}</Card>}
         </>
       )}
     </div>
@@ -84,9 +88,9 @@ function MacroCells({ t, title }: { t: Totals; title: string }) {
   return (
     <div className="flex flex-col gap-1">
       <div className={label}>{title}</div>
-      <div className="grid grid-cols-5 gap-1 text-center tabular-nums">
+      <div className="grid grid-cols-5 gap-1.5 text-center" style={tnum}>
         {([['kcal', fmtN(t.kcal)], ['P', r1(t.protein)], ['C', r1(t.carbs)], ['F', r1(t.fat)], ['Fibre', r1(t.fibre)]] as const).map(([k, v]) => (
-          <div key={k} className="rounded-lg bg-white/[0.04] px-1 py-1.5"><div className="text-[14px] font-semibold text-white">{v}</div><div className="text-[10px] text-zinc-500">{k}</div></div>
+          <div key={k} className="rounded-xl bg-white/[0.04] px-1 py-2"><div className="text-[15px] font-semibold leading-tight" style={{ color: MC[k] ?? '#fff' }}>{v}</div><div className="text-[10px] uppercase tracking-wider text-zinc-500 mt-0.5">{k}</div></div>
         ))}
       </div>
     </div>
@@ -103,46 +107,46 @@ function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Reco
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <button className="rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white! lg:hidden" onClick={() => setOpenId(null)} aria-label="Back to recipes"><ChevronLeft size={16} /></button>
-        <h2 className="flex-1 min-w-0 truncate text-base font-semibold text-white" style={{ ...h2Style, fontSize: 16 }}>{r.name || 'Untitled'}</h2>
-        {r.archived && <span className="rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-white/10 text-zinc-400">archived</span>}
+        <button className={`${backBtn} lg:hidden`} onClick={() => setOpenId(null)} aria-label="Back to recipes"><ChevronLeft size={16} /></button>
+        <h2 className="flex-1 min-w-0 truncate font-semibold text-white" style={{ ...h2Style, fontSize: 20, letterSpacing: '-0.01em' }}>{r.name || 'Untitled'}</h2>
+        {r.archived && <span className={`${tag} bg-white/10 text-zinc-400`}>archived</span>}
       </div>
       {isOld && (
-        <div className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[12px] text-amber-200 flex items-center gap-2">
+        <div className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[12px] text-amber-200 flex items-center gap-2">
           <span className="flex-1">Older version from {fmtDay(r.date)}.</span>
-          <button className="text-cyan-300! font-semibold" onClick={() => setOpenId(head.id)}>View latest</button>
+          <button className="text-amber-300! hover:text-amber-100! font-semibold" onClick={() => setOpenId(head.id)}>View latest</button>
         </div>
       )}
-      <div className={`${card} flex flex-col gap-3`}>
-        <div className="text-[12px] text-zinc-400">
+      <Card glow={ACC.food} className="p-4 lg:p-5 flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:gap-4">
+        <div className="text-[12px] text-zinc-400 lg:col-span-3" style={tnum}>
           {[fmtDay(r.date), r.servings ? `${r.servings} serving${r.servings === 1 ? '' : 's'}` : '', r.cookedWeightG ? `${fmtN(r.cookedWeightG)} g cooked` : ''].filter(Boolean).join(' · ')}
         </div>
-        {r.note && <div className="text-[13px] text-zinc-300 whitespace-pre-wrap">{r.note}</div>}
+        {r.note && <div className="text-[13px] text-zinc-300 whitespace-pre-wrap lg:col-span-3">{r.note}</div>}
         <MacroCells t={t} title="Whole batch" />
         {!!r.servings && <MacroCells t={scale(t, 1 / r.servings)} title="Per serving" />}
         {!!r.cookedWeightG && <MacroCells t={scale(t, 100 / r.cookedWeightG)} title="Per 100 g" />}
-      </div>
+      </Card>
 
-      {logged && <div className="rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-[12px] text-emerald-200">Logged {logged}.</div>}
+      {logged && <div className="rounded-xl border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-[12px] text-emerald-200">Logged {logged}.</div>}
       {logging
         ? <LogPortion r={r} date={day} onDone={msg => { setLogging(false); setLogged(msg); }} />
-        : <button className={btnPrimary} onClick={() => { setLogging(true); setLogged(null); }}>Log a portion</button>}
+        : <button className={`${btnPrimary} lg:self-start lg:px-6`} onClick={() => { setLogging(true); setLogged(null); }}>Log a portion</button>}
 
-      <section className={`${card} !p-0 overflow-hidden`}>
-        <div className="px-4 py-2.5 border-b border-white/5 text-sm font-semibold text-white">Ingredients</div>
-        <table className="w-full text-[12px] tabular-nums">
-          <thead><tr className="text-zinc-500 text-[11px]"><th className="text-left font-normal px-4 py-1.5">Item</th><th className="text-right font-normal px-1">kcal</th><th className="text-right font-normal px-1">P</th><th className="text-right font-normal px-1">C</th><th className="text-right font-normal pl-1 pr-4">F</th></tr></thead>
+      <Card className="overflow-hidden">
+        <div className="px-4 lg:px-5 py-3 border-b border-white/[0.05] text-sm font-semibold text-white">Ingredients</div>
+        <table className="w-full text-[12.5px]" style={tnum}>
+          <thead><tr className="text-zinc-500 text-[10.5px] uppercase tracking-[0.08em]"><th className="text-left font-medium px-4 lg:px-5 py-2">Item</th><th className="text-right font-medium px-1 lg:w-24">kcal</th><th className="text-right font-medium px-1 lg:w-20">P</th><th className="text-right font-medium px-1 lg:w-20">C</th><th className="text-right font-medium pl-1 pr-4 lg:pr-5 lg:w-24">F</th></tr></thead>
           <tbody>
             {r.ingredients.map((i, n) => (
-              <tr key={n} className="border-t border-white/5">
-                <td className="px-4 py-1.5"><div className="text-zinc-200">{i.name}{i.source === 'estimate' && <span className="ml-1 rounded px-1 text-[9px] font-semibold uppercase bg-amber-300/15 text-amber-300">est.</span>}</div>{i.qty && <div className="text-zinc-500">{i.qty}</div>}</td>
-                <td className="text-right px-1 text-zinc-200">{fmtN(i.kcal)}</td><td className="text-right px-1">{r1(i.protein)}</td><td className="text-right px-1">{r1(i.carbs)}</td><td className="text-right pl-1 pr-4">{r1(i.fat)}</td>
+              <tr key={n} className="border-t border-white/[0.05] text-zinc-400">
+                <td className="px-4 lg:px-5 py-2"><div className="text-zinc-100">{i.name}{i.source === 'estimate' && <span className="ml-1.5 rounded px-1 text-[9px] font-semibold uppercase bg-white/[0.07] text-zinc-400">est.</span>}</div>{i.qty && <div className="text-zinc-500">{i.qty}</div>}</td>
+                <td className="text-right px-1 text-zinc-100">{fmtN(i.kcal)}</td><td className="text-right px-1">{r1(i.protein)}</td><td className="text-right px-1">{r1(i.carbs)}</td><td className="text-right pl-1 pr-4 lg:pr-5">{r1(i.fat)}</td>
               </tr>
             ))}
-            <tr className="border-t border-white/10 font-semibold text-white"><td className="px-4 py-1.5">Total</td><td className="text-right px-1">{fmtN(t.kcal)}</td><td className="text-right px-1">{r1(t.protein)}</td><td className="text-right px-1">{r1(t.carbs)}</td><td className="text-right pl-1 pr-4">{r1(t.fat)}</td></tr>
+            <tr className="border-t border-white/10 font-semibold text-white bg-white/[0.02]"><td className="px-4 lg:px-5 py-2">Total</td><td className="text-right px-1 text-amber-200">{fmtN(t.kcal)}</td><td className="text-right px-1">{r1(t.protein)}</td><td className="text-right px-1">{r1(t.carbs)}</td><td className="text-right pl-1 pr-4 lg:pr-5">{r1(t.fat)}</td></tr>
           </tbody>
         </table>
-      </section>
+      </Card>
 
       {versions.length > 1 && (
         <div className={`${card} flex flex-col gap-2`}>
@@ -150,7 +154,7 @@ function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Reco
           <div className="flex flex-wrap gap-1.5">
             {versions.map((v, i) => (
               <button key={v.id} onClick={() => setOpenId(v.id)}
-                className={`rounded-full border px-2.5 py-1 text-[12px] tabular-nums ${v.id === r.id ? 'border-cyan-300 text-cyan-300!' : 'border-white/10 text-zinc-400! hover:text-white!'}`}>
+                style={tnum} className={`rounded-full border px-2.5 py-1 text-[12px] transition-colors ${v.id === r.id ? 'border-amber-300/60 bg-amber-300/10 text-amber-200!' : 'border-white/[0.08] text-zinc-400! hover:text-white!'}`}>
                 v{versions.length - i} · {fmtDay(v.date)} · {fmtN(recipeTotals(v).kcal)} kcal{v.id === head?.id ? ' · latest' : ''}
               </button>
             ))}
@@ -198,18 +202,18 @@ export function LogPortion({ r, date, meal, onDone }: { r: Recipe; date: string;
         <select className={field} value={m} onChange={e => setM(e.target.value as Meal)} aria-label="Meal">{MEALS.map(x => <option key={x} value={x}>{MEAL_LABEL[x]}</option>)}</select>
         <input className={field} type="date" value={d} onChange={e => e.target.value && setD(e.target.value)} aria-label="Date" />
       </div>
-      <div className="flex gap-1 rounded-lg bg-white/5 p-1" role="radiogroup" aria-label="Portion by">
+      <div className="flex gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] p-1" role="radiogroup" aria-label="Portion by">
         {modes.map(([k, l, ok]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} disabled={!ok} title={ok ? undefined : k === 'grams' ? 'Set the cooked batch weight first' : 'Set servings first'}
             onClick={() => { setMode(k); setVal(k === 'servings' ? '1' : ''); setFrac(k === 'fraction' ? 1 / 4 : null); }}
-            className={`flex-1 rounded-md px-2 py-1.5 text-[13px] disabled:opacity-30 ${mode === k ? 'bg-cyan-300 text-black! font-semibold' : 'text-zinc-400! hover:text-white!'}`}>{l}</button>
+            className={`flex-1 rounded-md px-2 py-1.5 text-[13px] disabled:opacity-30 transition-colors ${mode === k ? 'bg-amber-300/15 text-amber-200! font-semibold shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-400! hover:text-white!'}`}>{l}</button>
         ))}
       </div>
       {mode === 'fraction' ? (
         <div className="flex gap-1.5 items-center">
           {QUICK.map(([l, v]) => (
             <button key={l} type="button" onClick={() => { setFrac(v); setVal(''); }}
-              className={`rounded-lg border px-3 py-1.5 text-[13px] ${frac === v ? 'border-cyan-300 text-cyan-300!' : 'border-white/10 text-zinc-300! hover:text-white!'}`}>{l}</button>
+              className={`rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${frac === v ? 'border-amber-300/60 bg-amber-300/10 text-amber-200!' : 'border-white/[0.08] text-zinc-300! hover:text-white!'}`}>{l}</button>
           ))}
           <input className={`${field} !w-20 ml-auto`} inputMode="decimal" type="number" min={0} step="any" placeholder="%" aria-label="Percent of batch"
             value={val} onChange={e => { setVal(e.target.value); setFrac(null); }} />
@@ -220,7 +224,7 @@ export function LogPortion({ r, date, meal, onDone }: { r: Recipe; date: string;
           <span className="text-[13px] text-zinc-400 shrink-0">{mode === 'servings' ? `of ${r.servings}` : `g of ${fmtN(r.cookedWeightG || 0)} g`}</span>
         </label>
       )}
-      <div className="text-[12px] text-zinc-400 tabular-nums min-h-[18px]">
+      <div className="text-[12px] text-zinc-400 min-h-[18px]" style={tnum}>
         {preview ? `${preview.qty} · ${fmtN(preview.kcal)} kcal · P ${preview.protein} · C ${preview.carbs} · F ${preview.fat}` : 'Pick a portion'}
       </div>
       <div className="flex gap-2">
@@ -237,11 +241,11 @@ export function RecipePicker({ date, meal, onDone }: { date: string; meal: Meal;
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<Recipe | null>(null);
   const heads = useMemo(() => latestRecipes(all), [all]);
-  if (pick) return <div className="px-2 py-2 border-b border-white/5"><LogPortion r={pick} date={date} meal={meal} onDone={msg => msg ? onDone() : setPick(null)} /></div>;
+  if (pick) return <div className="px-2 py-2 border-b border-white/[0.05]"><LogPortion r={pick} date={date} meal={meal} onDone={msg => msg ? onDone() : setPick(null)} /></div>;
   const ql = q.trim().toLowerCase();
   const list = heads.filter(r => !ql || r.name.toLowerCase().includes(ql));
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 border-b border-white/5 bg-white/[0.02]">
+    <div className="flex flex-col gap-2 px-4 py-3 border-b border-white/[0.05] bg-white/[0.02]">
       <div className="flex gap-2">
         <input className={field} placeholder="Search recipes" value={q} onChange={e => setQ(e.target.value)} autoFocus aria-label="Search recipes" />
         <button type="button" onClick={onDone} className={btnGhost}>Cancel</button>
@@ -249,8 +253,8 @@ export function RecipePicker({ date, meal, onDone }: { date: string; meal: Meal;
       {list.length === 0 && <div className="text-[12px] text-zinc-500 py-1">{heads.length ? 'No match' : 'No recipes yet (add them in the Recipes tab)'}</div>}
       <div className="flex flex-col max-h-64 overflow-auto">
         {list.map(r => (
-          <button key={r.id} type="button" onClick={() => setPick(r)} className="text-left flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-white/[0.05]">
-            <Utensils size={13} className="text-zinc-500 shrink-0" />
+          <button key={r.id} type="button" onClick={() => setPick(r)} className="text-left flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-white/[0.05] transition-colors">
+            <Utensils size={13} className="text-amber-300/70 shrink-0" />
             <span className="flex-1 min-w-0"><span className="block text-sm text-white truncate">{r.name}</span><span className="block text-[11px] text-zinc-500 truncate">{perLine(r)}</span></span>
           </button>
         ))}
@@ -309,39 +313,39 @@ function RecipeEditor({ init, mode, onDone }: { init?: Recipe; mode: 'new' | 've
   return (
     <form onSubmit={e => { e.preventDefault(); save(); }} className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <button type="button" className="rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white!" onClick={() => onDone(init?.id ?? null)} aria-label="Back"><ChevronLeft size={16} /></button>
-        <h2 className="flex-1 text-white font-semibold" style={{ ...h2Style, fontSize: 15 }}>{title}</h2>
+        <button type="button" className={backBtn} onClick={() => onDone(init?.id ?? null)} aria-label="Back"><ChevronLeft size={16} /></button>
+        <h2 className="flex-1 text-white font-semibold" style={{ ...h2Style, fontSize: 18, letterSpacing: '-0.01em' }}>{title}</h2>
       </div>
       {mode === 'fix' && <div className="text-[12px] text-zinc-500">Entries already logged keep their numbers either way.</div>}
-      <div className={`${card} flex flex-col gap-2.5`}>
+      <Card glow={ACC.food} className="p-4 lg:p-5 flex flex-col gap-2.5">
         <input className={field} placeholder="Recipe name, e.g. Chicken curry" value={name} onChange={e => setName(e.target.value)} autoFocus={mode === 'new'} aria-label="Recipe name" />
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1"><span className={label}>Servings</span><input className={field} inputMode="decimal" type="number" min={0} step="any" value={servings} onChange={e => setServings(e.target.value)} /></label>
           <label className="flex flex-col gap-1"><span className={label}>Cooked weight g</span><input className={field} inputMode="decimal" type="number" min={0} step="any" value={weight} onChange={e => setWeight(e.target.value)} /></label>
         </div>
         <input className={field} placeholder="Note" value={note} onChange={e => setNote(e.target.value)} aria-label="Note" />
-      </div>
+      </Card>
 
       <div className={`${card} flex flex-col gap-2`}>
         <div className={label}>Ingredients</div>
         {rows.map((r, n) => (
-          <div key={n} className="flex flex-col gap-1.5 pb-2 border-b border-white/5 last:border-b-0">
+          <div key={n} className="flex flex-col gap-1.5 pb-2 border-b border-white/[0.05] last:border-b-0 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-2 lg:items-center">
             <div className="flex gap-1.5">
               <input className={`${field} flex-[2]`} placeholder="Ingredient" value={r.name} onChange={e => setRow(n, { name: e.target.value })} aria-label={`Ingredient ${n + 1} name`} />
               <input className={`${field} flex-1`} placeholder="Qty, e.g. 500 g" value={r.qty ?? ''} onChange={e => setRow(n, { qty: e.target.value })} aria-label={`Ingredient ${n + 1} amount`} />
               <button type="button" onClick={() => setRows(rs => (rs.length > 1 ? rs.filter((_, i) => i !== n) : [blankRow()]))}
-                className="rounded-lg border border-white/10 px-2 text-zinc-500! hover:text-red-400!" aria-label={`Remove ingredient ${n + 1}`}><Trash2 size={13} /></button>
+                className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 text-zinc-500! hover:text-rose-300! transition-colors" aria-label={`Remove ingredient ${n + 1}`}><Trash2 size={13} /></button>
             </div>
             <div className="grid grid-cols-5 gap-1.5">{num(n, 'kcal', 'kcal')}{num(n, 'protein', 'P')}{num(n, 'carbs', 'C')}{num(n, 'fat', 'F')}{num(n, 'fibre', 'Fibre')}</div>
           </div>
         ))}
-        <button type="button" onClick={() => setRows(rs => [...rs, blankRow()])} className="self-start inline-flex items-center gap-1 text-[13px] text-cyan-300!"><Plus size={14} />Add ingredient</button>
+        <button type="button" onClick={() => setRows(rs => [...rs, blankRow()])} className="self-start inline-flex items-center gap-1 text-[13px] font-medium text-amber-300! hover:text-amber-200!"><Plus size={14} />Add ingredient</button>
       </div>
 
       <div className={`${card} flex flex-col gap-2`}>
         <MacroCells t={t} title="Batch total" />
-        {Number(servings) > 0 && <div className="text-[12px] text-zinc-400 tabular-nums">Per serving: {fmtN(t.kcal / Number(servings))} kcal · {r1(t.protein / Number(servings))} g P</div>}
-        {Number(weight) > 0 && <div className="text-[12px] text-zinc-400 tabular-nums">Per 100 g: {fmtN(t.kcal * 100 / Number(weight))} kcal · {r1(t.protein * 100 / Number(weight))} g P</div>}
+        {Number(servings) > 0 && <div className="text-[12px] text-zinc-400" style={tnum}>Per serving: {fmtN(t.kcal / Number(servings))} kcal · {r1(t.protein / Number(servings))} g P</div>}
+        {Number(weight) > 0 && <div className="text-[12px] text-zinc-400" style={tnum}>Per 100 g: {fmtN(t.kcal * 100 / Number(weight))} kcal · {r1(t.protein * 100 / Number(weight))} g P</div>}
       </div>
 
       <div className="flex gap-2">

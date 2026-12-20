@@ -1,23 +1,25 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen, Utensils } from 'lucide-react';
 import { Burn, FoodEntry, Meal, saveFood, removeFood, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Targets, portionText, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
 import { Chart } from './FoodTrends';
-import { card, field, btnPrimary, btnGhost, label, MACRO, fmtN, fmtDay, h2Style } from './ui';
+import { field, btnPrimary, btnGhost, label, tag, MACRO, WEIGHT, fmtN, fmtDay, h2Style } from './ui';
 import { Modal } from './Modal';
+import { Card } from './Card';
+import { ACC, Label, Meter, Ring, Empty, num as tnum } from '../../components/appkit';
 
 interface Props { day: string; setDay: (d: string) => void; entries: FoodEntry[]; targets: Targets; burn?: Burn; weights: Weigh[]; onOpenRecipe: (id: string) => void }
 
-const nb = 'rounded-lg border border-white/10 p-2 text-zinc-400! hover:text-white! disabled:opacity-30';
+const nb = 'rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 text-zinc-400! hover:text-white! hover:bg-white/[0.06] disabled:opacity-30 transition-colors';
 
 export function DayStepper({ day, setDay, className = 'flex' }: { day: string; setDay: (d: string) => void; className?: string }) {
   const today = todayKey();
   return (
     <div className={`${className} items-center gap-2`}>
       <button className={nb} onClick={() => setDay(addDays(day, -1))} aria-label="Previous day"><ChevronLeft size={16} /></button>
-      <div className="flex-1 text-center text-sm font-semibold text-white">{day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : fmtDay(day)}</div>
-      {day !== today && <button className="text-[12px] text-cyan-300!" onClick={() => setDay(today)}>Today</button>}
+      <div className="flex-1 text-center text-sm font-semibold text-white" style={tnum}>{day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : fmtDay(day)}</div>
+      {day !== today && <button className="text-[12px] font-medium text-amber-300! hover:text-amber-200!" onClick={() => setDay(today)}>Today</button>}
       <button className={nb} onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day"><ChevronRight size={16} /></button>
     </div>
   );
@@ -33,29 +35,30 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
   const [openId, setOpenId] = useState<string | null>(null);     // existing entry being edited in the dialog
   const openEntry = openId ? entries.find(e => e.id === openId) : undefined;
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-5">
+    <div className="flex flex-col gap-3 lg:gap-5">
       <DayStepper day={day} setDay={setDay} className="flex lg:hidden" />
+      <Summary tot={tot} targets={targets} burn={burn} day={day} today={today} />
 
-      <aside className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
-        <Summary tot={tot} targets={targets} burn={burn} day={day} today={today} />
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_480px] lg:items-start lg:gap-5">
+      <aside className="hidden lg:flex flex-col gap-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
         <MiniTrend day={day} entries={entries} weights={weights} target={targets.baseKcal} />
       </aside>
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
-      <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_64px_64px_64px_80px] px-4 -mb-1 text-[11px] uppercase tracking-[0.08em] text-zinc-500 tabular-nums">
+      <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_72px_72px_72px_88px] px-5 -mb-1 text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">
         <span>Food</span><span className="text-right">Protein</span><span className="text-right">Carbs</span><span className="text-right">Fat</span><span className="text-right">kcal</span>
       </div>
-      {mine.length === 0 && <div className="rounded-xl border border-dashed border-white/15 px-4 py-3 text-center text-[13px] text-zinc-400">Send Claude a photo or "I ate…" to log food</div>}
+      {mine.length === 0 && <Empty icon={<Utensils size={15} />}>Send Claude a photo or "I ate…" to log food</Empty>}
 
       {MEALS.map(meal => {
         const list = mine.filter(e => e.meal === meal);
         const sub = sum(list);
         return (
-          <section key={meal} className={`${card} !p-0 overflow-hidden`}>
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5">
+          <Card key={meal} className="overflow-hidden">
+            <div className="flex items-center justify-between px-4 lg:px-5 py-3 border-b border-white/[0.05]">
               <h2 className="text-sm font-semibold text-white" style={h2Style}>{MEAL_LABEL[meal]}</h2>
-              <span className="text-[12px] text-zinc-400 tabular-nums lg:hidden">{list.length ? `${fmtN(sub.kcal)} kcal · ${fmtN(sub.protein)}g P` : ''}</span>
-              {list.length > 0 && <MacroCols e={sub} cls="text-[12px] text-zinc-400" kcalCls="text-[13px] font-semibold text-zinc-100" />}
+              <span className="text-[12px] text-zinc-400 lg:hidden" style={tnum}>{list.length ? <><span className="text-zinc-200">{fmtN(sub.kcal)}</span> kcal · {fmtN(sub.protein)}g P</> : ''}</span>
+              {list.length > 0 && <MacroCols e={sub} cls="text-[12px] text-zinc-500" kcalCls="text-[13px] font-semibold text-zinc-100" />}
             </div>
             {list.map(e => <EntryRow key={e.id} e={e} onOpen={() => setOpenId(e.id)} onOpenRecipe={onOpenRecipe} />)}
             {editing === 'new:' + meal
@@ -63,12 +66,13 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
               : editing === 'recipe:' + meal
               ? <RecipePicker date={day} meal={meal} onDone={() => setEditing(null)} />
               : <div className="flex">
-                  <button onClick={() => setEditing('new:' + meal)} className="flex-1 flex items-center gap-1.5 px-4 py-2.5 text-[13px] text-cyan-300! hover:bg-white/[0.03]"><Plus size={14} />Add</button>
-                  <button onClick={() => setEditing('recipe:' + meal)} className="flex items-center gap-1.5 px-4 py-2.5 text-[13px] text-zinc-400! hover:text-cyan-300! hover:bg-white/[0.03]"><BookOpen size={13} />From recipe</button>
+                  <button onClick={() => setEditing('new:' + meal)} className="flex-1 flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-amber-300! hover:text-amber-200! hover:bg-white/[0.03] transition-colors"><Plus size={14} />Add</button>
+                  <button onClick={() => setEditing('recipe:' + meal)} className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><BookOpen size={13} />From recipe</button>
                 </div>}
-          </section>
+          </Card>
         );
       })}
+      </div>
       </div>
       {openEntry && (
         <Modal title={openEntry.recipeId ? 'Edit recipe portion' : 'Edit food'} onClose={() => setOpenId(null)}>
@@ -80,9 +84,9 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
 }
 
 // Desktop-only macro columns (Protein, Carbs, Fat, kcal), aligned with the column header above the meals
-function MacroCols({ e, cls = 'text-[13px] text-zinc-400', kcalCls = 'text-sm text-zinc-200' }: { e: { kcal: number; protein: number; carbs: number; fat: number }; cls?: string; kcalCls?: string }) {
+function MacroCols({ e, cls = 'text-[13px] text-zinc-400', kcalCls = 'text-sm text-zinc-100' }: { e: { kcal: number; protein: number; carbs: number; fat: number }; cls?: string; kcalCls?: string }) {
   return (
-    <span className="hidden lg:grid grid-cols-[64px_64px_64px_80px] shrink-0 tabular-nums text-right">
+    <span className="hidden lg:grid grid-cols-[72px_72px_72px_88px] shrink-0 text-right" style={tnum}>
       <span className={cls}>{fmtN(e.protein)}</span><span className={cls}>{fmtN(e.carbs)}</span><span className={cls}>{fmtN(e.fat)}</span><span className={kcalCls}>{fmtN(e.kcal)}</span>
     </span>
   );
@@ -94,10 +98,10 @@ function MiniTrend({ day, entries, weights, target }: { day: string; entries: Fo
   const totals = useMemo(() => dailyTotals(entries), [entries]);
   const wBy = Object.fromEntries(weights.map(w => [w.date, w.kg]));
   return (
-    <div className="hidden lg:flex flex-col gap-3">
-      <Chart title="Calories · 7 days" unit="kcal" days={days} vals={days.map(d => totals[d]?.kcal ?? null)} target={target} kind="bar" color="#67e8f9" H={90} />
-      <Chart title="Weight · 7 days" unit="kg" days={days} vals={days.map(d => wBy[d] ?? null)} target={null} kind="line" color="#a5b4fc" decimals={1} empty="No weigh-ins this week" H={90} />
-    </div>
+    <>
+      <Chart title="Calories · 7 days" unit="kcal" days={days} vals={days.map(d => totals[d]?.kcal ?? null)} target={target} kind="bar" color={ACC.food} H={100} glow={ACC.food} />
+      <Chart title="Weight · 7 days" unit="kg" days={days} vals={days.map(d => wBy[d] ?? null)} target={null} kind="line" color={WEIGHT} decimals={1} empty="No weigh-ins this week" H={100} glow={WEIGHT} />
+    </>
   );
 }
 
@@ -118,60 +122,74 @@ function Summary({ tot, targets, burn, day, today }: SummaryProps) {
   const macroT = { protein: targets.protein, carbs: split.carbs, fat: split.fat };
   const left = target !== null ? target - tot.kcal : null;
   const over = left !== null && left < 0;
-  const frac = target ? Math.min(1, tot.kcal / target) : 0;
-  const R = 52, C = 2 * Math.PI * R;
+  const ringColor = over ? ACC.late : ACC.food;
+  const ringCenter = (big: number) => (
+    <>
+      <span className="font-semibold leading-none text-white" style={{ ...tnum, fontSize: big, color: over ? ACC.late : undefined }}>{left !== null ? fmtN(Math.abs(left)) : fmtN(tot.kcal)}</span>
+      <span className="text-[10px] uppercase tracking-wider text-zinc-500 mt-1.5">{left === null ? 'kcal eaten' : over ? 'kcal over' : 'kcal left'}</span>
+    </>
+  );
+  const meters = (['protein', 'carbs', 'fat'] as const).map(k => <Meter key={k} label={MACRO[k].label} value={tot[k]} max={macroT[k]} color={MACRO[k].hex} />);
+  const noGoal = target === null && <div className="text-[12px] text-zinc-400" style={tnum}>{fmtN(tot.kcal)} eaten · set a goal for a target</div>;
   return (
-    <div className={`${card} flex flex-col gap-3`}>
-     <div className="flex items-center gap-4">
-      <div className="relative shrink-0" style={{ width: 128, height: 128 }}>
-        <svg width="128" height="128" viewBox="0 0 128 128" aria-hidden>
-          <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
-          <circle cx="64" cy="64" r={R} fill="none" stroke={over ? '#fbbf24' : '#67e8f9'} strokeWidth="10" strokeLinecap="round"
-            strokeDasharray={`${C * frac} ${C}`} transform="rotate(-90 64 64)" />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <div className={`text-2xl font-semibold tabular-nums ${over ? 'text-amber-300' : 'text-white'}`}>{left !== null ? fmtN(Math.abs(left)) : fmtN(tot.kcal)}</div>
-          <div className="text-[11px] text-zinc-400">{left === null ? 'kcal eaten' : over ? 'kcal over' : 'kcal left'}</div>
+    <>
+      {/* Phone: one card (ring + macro meters, then the budget row) */}
+      <Card glow={ACC.food} className="lg:hidden z-10 p-4 flex flex-col gap-3">
+        <div className="flex items-center gap-4">
+          <Ring value={tot.kcal} max={target ?? 0} color={ringColor} size={124} stroke={10}>{ringCenter(26)}</Ring>
+          <div className="flex-1 min-w-0 flex flex-col gap-2.5">{noGoal}{meters}</div>
         </div>
+        {target !== null && <Breakdown base={base!} food={tot.kcal} exercise={burn ? exercise : null} left={left!} />}
+        {burn && <ExerciseLine burn={burn} active={active} />}
+      </Card>
+      {/* Desktop: a hero row like the hub's (fuel ring, macros, budget) */}
+      <div className="hidden lg:grid grid-cols-3 gap-5">
+        <Card glow={ACC.food} className="p-5 flex items-center gap-5">
+          <Ring value={tot.kcal} max={target ?? 0} color={ringColor} size={128} stroke={11}>{ringCenter(28)}</Ring>
+          <div className="flex flex-col gap-1.5 min-w-0">
+            <Label>Fuel</Label>
+            <span className="text-[14px] text-zinc-400" style={tnum}><span className="text-[22px] font-semibold text-white">{fmtN(tot.kcal)}</span>{target !== null ? <> / {fmtN(target)} kcal</> : ' kcal'}</span>
+            {target !== null && burn && exercise > 0 && <span className="text-[12px] text-zinc-500" style={tnum}>incl. +{fmtN(exercise)} exercise</span>}
+            {noGoal}
+          </div>
+        </Card>
+        <Card glow={ACC.protein} className="p-5 flex flex-col gap-3">
+          <Label>Macros</Label>
+          {meters}
+        </Card>
+        <Card glow={ACC.gym} className="z-10 p-5 flex flex-col gap-3">
+          <Label>Budget</Label>
+          <div className="flex-1 flex flex-col justify-center gap-4">
+            {target !== null
+              ? <Breakdown base={base!} food={tot.kcal} exercise={burn ? exercise : null} left={left!} big />
+              : <div className="text-[12.5px] text-zinc-500">Set a goal to see Base − Food + Exercise.</div>}
+            {burn && <ExerciseLine burn={burn} active={active} />}
+          </div>
+        </Card>
       </div>
-      <div className="flex-1 min-w-0 flex flex-col gap-2">
-        {target === null && <div className="text-[12px] text-zinc-400 tabular-nums">{fmtN(tot.kcal)} eaten · set a goal for a target</div>}
-        {(['protein', 'carbs', 'fat'] as const).map(k => {
-          const t = macroT[k];
-          return (
-            <div key={k}>
-              <div className="flex justify-between text-[12px]"><span className="text-zinc-300">{MACRO[k].label}</span><span className="text-zinc-400 tabular-nums">{fmtN(tot[k])}{t ? ` / ${t}` : ''} g</span></div>
-              <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mt-1"><div className={`h-full rounded-full ${MACRO[k].bar}`} style={{ width: `${t ? Math.min(100, tot[k] / t * 100) : 0}%` }} /></div>
-            </div>
-          );
-        })}
-      </div>
-     </div>
-      {target !== null && <Breakdown base={base!} food={tot.kcal} exercise={burn ? exercise : null} left={left!} />}
-      {burn && <ExerciseLine burn={burn} active={active} />}
-    </div>
+    </>
   );
 }
 
 // MyFitnessPal style: Base − Food + Exercise = Remaining. The ⓘ next to Exercise explains the 60%.
-function Breakdown({ base, food, exercise, left }: { base: number; food: number; exercise: number | null; left: number }) {
+function Breakdown({ base, food, exercise, left, big }: { base: number; food: number; exercise: number | null; left: number; big?: boolean }) {
   const [info, setInfo] = useState(false);
   const cell = (v: string, l: ReactNode, cls = 'text-zinc-100') => (
-    <div className="flex flex-col items-center min-w-0"><span className={`text-[15px] font-semibold tabular-nums ${cls}`}>{v}</span><span className="text-[11px] text-zinc-500 inline-flex items-center gap-0.5">{l}</span></div>
+    <div className="flex flex-col items-center min-w-0 gap-0.5"><span className={`${big ? 'text-[20px]' : 'text-[15px]'} font-semibold leading-tight ${cls}`} style={tnum}>{v}</span><span className="text-[10.5px] uppercase tracking-wider text-zinc-500 inline-flex items-center gap-0.5">{l}</span></div>
   );
-  const op = (t: string) => <span className="text-[13px] text-zinc-500 pb-4">{t}</span>;
+  const op = (t: string) => <span className="text-[13px] text-zinc-600 pb-4">{t}</span>;
   return (
-    <div className="relative border-t border-white/5 pt-3">
+    <div className={`relative ${big ? '' : 'border-t border-white/[0.06] pt-3'}`}>
       <div className="flex items-end justify-around gap-1">
         {cell(fmtN(base), 'Base')}{op('−')}{cell(fmtN(food), 'Food')}
         {exercise !== null && <>{op('+')}{cell(`+${fmtN(exercise)}`, <>Exercise
           <button type="button" onClick={() => setInfo(o => !o)} title={EXERCISE_INFO} aria-label="About exercise calories" aria-expanded={info}
             className="inline-flex p-0.5 text-zinc-500! hover:text-zinc-200!"><Info size={12} /></button></>, 'text-emerald-300')}</>}
-        {op('=')}{cell(fmtN(Math.abs(left)), left < 0 ? 'Over' : 'Remaining', left < 0 ? 'text-amber-300' : 'text-cyan-300')}
+        {op('=')}{cell(fmtN(Math.abs(left)), left < 0 ? 'Over' : 'Remaining', left < 0 ? 'text-rose-300' : 'text-amber-200')}
       </div>
       {info && (
         <div role="note" onClick={() => setInfo(false)}
-          className="absolute left-0 right-0 top-full mt-1 z-10 rounded-lg border border-white/10 bg-[#1c1d21] px-3 py-2 text-[12px] leading-relaxed text-zinc-300 shadow-lg">
+          className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl border border-white/[0.1] bg-[#18191d] px-3 py-2 text-[12px] leading-relaxed text-zinc-300 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]">
           {EXERCISE_INFO}
         </div>
       )}
@@ -181,26 +199,26 @@ function Breakdown({ base, food, exercise, left }: { base: number; food: number;
 
 function ExerciseLine({ burn, active }: { burn: Burn; active: number }) {
   const bits = [`${fmtN(active)} active kcal`, burn.steps != null ? `${fmtN(burn.steps)} steps` : '', burn.syncedAt ? `synced ${hhmm(burn.syncedAt)}` : ''].filter(Boolean);
-  return <div className="text-center text-[11px] text-zinc-500 tabular-nums -mt-1">{bits.join(' · ')}</div>;
+  return <div className="text-center text-[11px] text-zinc-500 -mt-1" style={tnum}>{bits.join(' · ')}</div>;
 }
 
 function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen: () => void; onOpenRecipe: (id: string) => void }) {
   return (
-    <button onClick={onOpen} className="w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/5 hover:bg-white/[0.03]">
+    <button onClick={onOpen} className="w-full text-left flex items-center gap-3 px-4 lg:px-5 py-2.5 border-b border-white/[0.05] hover:bg-white/[0.04] transition-colors">
       {e.photoUrl ? <img src={e.photoUrl} alt="" className="h-9 w-9 rounded-md object-cover shrink-0" /> : null}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-sm text-white truncate">{e.name || 'Untitled'}</span>
+          <span className="text-sm text-zinc-100 truncate">{e.name || 'Untitled'}</span>
           {e.recipeId && <span role="button" tabIndex={0} title="Open the recipe version this came from"
             onClick={ev => { ev.stopPropagation(); onOpenRecipe(e.recipeId!); }}
             onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onOpenRecipe(e.recipeId!); } }}
-            className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-cyan-300/15 text-cyan-300 hover:bg-cyan-300/25">recipe</span>}
-          {e.source === 'estimate' && <span className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide bg-amber-300/15 text-amber-300">est.</span>}
+            className={`${tag} bg-amber-300/15 text-amber-200 hover:bg-amber-300/25`}>recipe</span>}
+          {e.source === 'estimate' && <span className={`${tag} bg-white/[0.07] text-zinc-400`}>est.</span>}
         </div>
-        <div className="text-[12px] text-zinc-500 truncate lg:hidden">{[e.time, e.qty, `P ${fmtN(e.protein)} · C ${fmtN(e.carbs)} · F ${fmtN(e.fat)}`].filter(Boolean).join(' · ')}</div>
+        <div className="text-[12px] text-zinc-500 truncate lg:hidden" style={tnum}>{[e.time, e.qty, `P ${fmtN(e.protein)} · C ${fmtN(e.carbs)} · F ${fmtN(e.fat)}`].filter(Boolean).join(' · ')}</div>
         {(e.time || e.qty) && <div className="hidden lg:block text-[12px] text-zinc-500 truncate">{[e.time, e.qty].filter(Boolean).join(' · ')}</div>}
       </div>
-      <span className="text-sm text-zinc-200 tabular-nums shrink-0 lg:hidden">{fmtN(e.kcal)}</span>
+      <span className="text-sm text-zinc-100 shrink-0 lg:hidden" style={tnum}>{fmtN(e.kcal)}</span>
       <MacroCols e={e} />
     </button>
   );
@@ -224,15 +242,15 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
     onDone();
   };
   return (
-    <form onSubmit={e => { e.preventDefault(); save(); }} className={`flex flex-col gap-2.5 px-4 py-3 ${inModal ? 'pb-4' : 'border-b border-white/5 bg-white/[0.02]'}`}>
+    <form onSubmit={e => { e.preventDefault(); save(); }} className={`flex flex-col gap-2.5 px-4 py-3 ${inModal ? 'pb-4' : 'border-b border-white/[0.05] bg-white/[0.02]'}`}>
       {f.recipeId && inModal && (
-        <div className="flex items-center gap-3 rounded-lg border border-cyan-300/25 bg-cyan-300/[0.05] px-3 py-2">
-          <BookOpen size={16} className="text-cyan-300 shrink-0" aria-hidden />
+        <div className="flex items-center gap-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2">
+          <BookOpen size={16} className="text-amber-300 shrink-0" aria-hidden />
           <div className="flex-1 min-w-0 text-[13px]">
             <div className="text-white truncate">{recipe?.name ?? f.name}{recipe?.date ? <span className="text-zinc-500"> · version {fmtDay(recipe.date)}</span> : null}</div>
             <div className="text-zinc-400">Portion: {f.portion ? portionText(f.portion) : f.qty || 'unknown'}</div>
           </div>
-          {onOpenRecipe && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="shrink-0 text-[12px] font-semibold text-cyan-300! hover:text-cyan-200!">Open recipe →</button>}
+          {onOpenRecipe && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="shrink-0 text-[12px] font-semibold text-amber-300! hover:text-amber-200!">Open recipe →</button>}
         </div>
       )}
       <input className={field} placeholder="What was it? e.g. Chicken rice" value={f.name} onChange={e => set('name', e.target.value)} autoFocus={isNew} />
@@ -254,8 +272,8 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
       </div>
       <input className={field} placeholder="Note" value={f.note ?? ''} onChange={e => set('note', e.target.value)} />
       <div className="flex gap-2 items-center">
-        {f.recipeId && onOpenRecipe && !inModal && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="inline-flex items-center gap-1 text-[12px] text-cyan-300!"><BookOpen size={12} />Recipe</button>}
-        {!isNew && <button type="button" onClick={() => { removeFood(f.id); onDone(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[13px] text-zinc-400! hover:text-red-400! hover:border-red-400/50" aria-label="Delete"><Trash2 size={14} />{inModal && 'Delete'}</button>}
+        {f.recipeId && onOpenRecipe && !inModal && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="inline-flex items-center gap-1 text-[12px] text-amber-300!"><BookOpen size={12} />Recipe</button>}
+        {!isNew && <button type="button" onClick={() => { removeFood(f.id); onDone(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[13px] text-zinc-400! hover:text-rose-300! hover:border-rose-300/40 transition-colors" aria-label="Delete"><Trash2 size={14} />{inModal && 'Delete'}</button>}
         <button type="button" onClick={onDone} className={`${btnGhost} ml-auto`}>Cancel</button>
         <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>{isNew ? 'Add' : 'Save'}</button>
       </div>

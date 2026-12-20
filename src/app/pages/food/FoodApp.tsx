@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../../apiService';
 import { startSync, syncNow, useFood, useTrackSync } from '../../lib/trackStore';
 import { computeTargets, todayKey, weighInsFromFitness, Weigh } from '../../lib/food';
-import { card } from './ui';
+import { ACC } from '../../components/appkit';
 import { TodayView, DayStepper } from './FoodToday';
 import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
@@ -61,32 +61,33 @@ export function FoodApp() {
   const tabs = [['today', 'Today'], ['recipes', 'Recipes'], ['trends', 'Trends'], ['goal', 'Goal']] as const;
   const pick = (k: Tab) => { if (k === 'recipes' && tab === 'recipes') setRecipeId(null); setTab(k); };
 
-  // Phone: header card, tab row, then the tab (one column). Desktop (lg, >= 1024px): one header row with tabs and the date stepper,
-  // each tab lays itself out in columns inside a wider container.
+  // Phone: header, tab row, then the tab (one column). Desktop (lg, >= 1024px): one header row with tabs and the date stepper,
+  // each tab lays itself out in columns across a wide container (up to 1680px). Same page frame as the /app hub.
   return (
-    <div className="w-full max-w-[560px] lg:max-w-[1200px] mx-auto flex flex-col gap-3 lg:gap-5 pb-10 text-zinc-200">
-      <div className={`${card} !py-3 flex items-center justify-between gap-2 lg:justify-start lg:gap-6`}>
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="w-full max-w-xl lg:max-w-[1680px] mx-auto px-4 lg:px-8 py-6 sm:py-8 flex flex-col gap-4 lg:gap-5 pb-10 text-zinc-200"
+      style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
+      <header className="flex items-end justify-between gap-3 lg:items-center lg:justify-start lg:gap-8">
+        <div className="flex flex-col gap-1.5 min-w-0">
           <BackLink />
-          <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>
-            <Utensils size={18} className="text-cyan-300" aria-hidden />Food
+          <h1 className="font-semibold text-white flex items-center gap-2.5" style={{ margin: 0, fontSize: 26, lineHeight: 1.15, letterSpacing: '-0.01em', maxWidth: 'none' }}>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${ACC.food}1f`, color: ACC.food }}><Utensils size={18} aria-hidden /></span>Food
           </h1>
         </div>
-        <div className="hidden lg:flex gap-1 rounded-lg bg-white/5 p-1" role="tablist">
+        <div className="hidden lg:flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1" role="tablist">
           {tabs.map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)}
-              className={`rounded-md px-4 py-1.5 text-sm font-semibold transition-colors ${tab === k ? 'bg-cyan-300 text-black!' : 'text-zinc-400! hover:text-white!'}`}>{l}</button>
+              className={`rounded-lg px-4 py-1.5 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-400! hover:text-white! hover:bg-white/[0.04]'}`}>{l}</button>
           ))}
         </div>
         <div className="flex items-center gap-4 lg:ml-auto">
           {tab === 'today' && <DayStepper day={day} setDay={setDay} className="hidden lg:flex w-72" />}
           {isAdmin && <SyncPill />}
         </div>
-      </div>
-      <div className="flex gap-1 border-b border-white/10 lg:hidden" role="tablist">
+      </header>
+      <div className="flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1 lg:hidden" role="tablist">
         {tabs.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)}
-            className={`relative flex-1 px-2 py-2.5 text-sm font-semibold -mb-px border-b-2 transition-colors ${tab === k ? 'text-white! border-cyan-300' : 'border-transparent text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
+            className={`flex-1 rounded-lg px-2 py-2 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
         ))}
       </div>
       {tab === 'today' && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} weights={weights} onOpenRecipe={openRecipe} />}
@@ -101,7 +102,7 @@ export function FoodApp() {
 // The harness mounts FoodApp without a router, so fall back to a plain link there.
 function BackLink() {
   const inRouter = useInRouterContext();
-  const cls = 'shell-hide inline-flex items-center gap-0.5 -ml-1 text-[13px] font-medium text-zinc-400! hover:text-white! no-underline';
+  const cls = 'shell-hide inline-flex items-center gap-0.5 -ml-1 text-[12px] uppercase tracking-[0.12em] font-medium text-zinc-500! hover:text-white! no-underline';
   const body = <><ChevronLeft size={16} aria-hidden />Apps</>;
   return inRouter
     ? <Link to="/app" className={cls} title="All apps">{body}</Link>
