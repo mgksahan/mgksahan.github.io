@@ -15,7 +15,7 @@ const CATS: Record<Cat, { label: string; note: string; dot: string; edge: string
   learn: { label: 'Learning', note: 'bg-amber-400/15 border-amber-400/40',     dot: 'bg-amber-400',   edge: 'border-l-amber-400' },
   life:  { label: 'Personal', note: 'bg-emerald-400/15 border-emerald-400/40', dot: 'bg-emerald-400', edge: 'border-l-emerald-400' },
 };
-const field = 'w-full min-w-0 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60';
+const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60';
 const spring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 } as const;
 
 const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
@@ -137,7 +137,7 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
         <div data-lanecol
           key={l.id}
           ref={el => { laneEls.current[l.id] = el; }}
-          className={`flex-1 basis-0 min-w-[150px] rounded-xl border p-3 flex flex-col gap-2.5 transition-colors duration-200 ${over === l.id && dragging ? 'border-cyan-300/70 bg-cyan-300/[0.07]' : 'border-white/10 bg-white/[0.03]'}`}
+          className={`flex-1 basis-0 min-w-[150px] max-lg:min-w-[264px] rounded-2xl border p-3 flex flex-col gap-2.5 transition-colors duration-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${over === l.id && dragging ? 'border-cyan-300/50 bg-cyan-300/[0.07]' : 'border-white/[0.07] bg-[#131416]'}`}
         >
           <LaneHeader lane={l} count={inLane(l.id).length} canDelete={lanes.length > 1} onRename={n => renameLane(l.id, n)} onDelete={() => deleteLane(l.id)} />
           <div className="flex flex-col gap-2.5 flex-1">
@@ -153,9 +153,9 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
                 />
               ))}
             </AnimatePresence>
-            {!inLane(l.id).length && <div className="text-xs text-zinc-600 text-center py-2">Drop cards here</div>}
+            {!inLane(l.id).length && <div className="rounded-xl border border-dashed border-white/10 text-xs text-zinc-600 text-center py-3">Drop cards here</div>}
           </div>
-          <div className="sticky bottom-0 z-10 -mx-3 -mb-3 px-3 pb-3 pt-2 bg-[#191a1d] rounded-b-xl">
+          <div className="sticky bottom-0 z-10 -mx-3 -mb-3 px-3 pb-3 pt-2 bg-[#131416] rounded-b-2xl">
             <Jot onAdd={(t, cat) => addCard(l.id, t, cat)} />
           </div>
         </div>
@@ -163,14 +163,14 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
       <AnimatePresence>
         {undo && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.18 }}
-            role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-white/15 bg-[#1b1d22] px-4 py-2.5 text-sm text-zinc-200 shadow-2xl">
+            role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-[#17181b]/95 backdrop-blur px-4 py-2.5 text-sm text-zinc-200 shadow-2xl">
             <span className="max-w-[260px] truncate">Deleted “{undo.text.split('\n')[0]}”</span>
             <button onClick={() => { saveCard(undo); setUndo(null); }} className="font-semibold text-cyan-300!">Undo</button>
             <button onClick={() => setUndo(null)} aria-label="Dismiss" className="text-zinc-500! hover:text-white!"><X size={14} /></button>
           </motion.div>
         )}
       </AnimatePresence>
-      <button onClick={addLane} className="shrink-0 self-start rounded-xl border border-dashed border-white/15 px-3 py-3 text-sm text-zinc-400! hover:text-white! hover:border-white/30 inline-flex items-center gap-1.5"><Plus size={14} />Lane</button>
+      <button onClick={addLane} className="shrink-0 self-start rounded-2xl border border-dashed border-white/[0.12] px-3 py-3 text-sm text-zinc-400! hover:text-white! hover:border-white/30 inline-flex items-center gap-1.5"><Plus size={14} />Lane</button>
     </div>
     </motion.div>
   );
@@ -184,8 +184,8 @@ function LaneHeader({ lane, count, canDelete, onRename, onDelete }: { lane: Lane
     <div className="flex items-center gap-2 px-0.5">
       {edit
         ? <input autoFocus className={`${field} !py-1`} value={val} onChange={e => setVal(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') done(); if (e.key === 'Escape') { setVal(lane.name); setEdit(false); } }} />
-        : <button onClick={() => { setVal(lane.name); setEdit(true); }} title="Rename lane" className="text-[11px] uppercase tracking-[0.09em] font-semibold text-zinc-300! hover:text-white! truncate">{lane.name}</button>}
-      <span className="text-[11px] text-zinc-600">{count}</span>
+        : <button onClick={() => { setVal(lane.name); setEdit(true); }} title="Rename lane" className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-400! hover:text-white! truncate">{lane.name}</button>}
+      <span className="rounded-full bg-white/[0.06] px-1.5 text-[11px] leading-[18px] text-zinc-400 tabular-nums">{count}</span>
       {canDelete && !edit && <button onClick={() => { if (!count || confirm(`Delete lane "${lane.name}"? Its cards move to the first lane.`)) onDelete(); }} aria-label="Delete lane" className="ml-auto text-zinc-600! hover:text-red-400!"><X size={13} /></button>}
     </div>
   );
@@ -239,7 +239,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
       initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.15 } }}
       whileDrag={{ scale: 1.05, rotate: 2.5, zIndex: 50, boxShadow: '0 16px 32px rgba(0,0,0,0.5)', cursor: 'grabbing' }}
       transition={{ layout: spring, default: { duration: 0.18 } }}
-      className={`group relative rounded-lg border flex gap-1 transition-shadow ${dropTarget ? 'ring-2 ring-cyan-300 shadow-[0_0_24px_rgba(103,232,249,0.35)]' : ''} ${epic ? `p-3 pl-1.5 shadow-md border-l-4 ${CATS[card.cat].note} ${CATS[card.cat].edge}` : `p-2 pl-1 border-l-2 border-white/10 bg-white/[0.035] ${CATS[card.cat].edge}`}`}
+      className={`group relative border flex gap-1 transition-shadow ${dropTarget ? 'ring-2 ring-cyan-300 shadow-[0_0_24px_rgba(103,232,249,0.35)]' : ''} ${epic ? `rounded-xl p-3 pl-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)] border-l-4 ${CATS[card.cat].note} ${CATS[card.cat].edge}` : `rounded-xl p-2 pl-1 border-l-2 border-white/[0.07] bg-gradient-to-b from-white/[0.06] to-white/[0.03] hover:from-white/[0.08] ${CATS[card.cat].edge}`}`}
     >
       <button
         onPointerDown={e => { e.preventDefault(); controls.start(e); }}
@@ -249,7 +249,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
       <div className="min-w-0 flex-1 flex flex-col gap-2">
         <div className="flex items-start gap-2">
         {epic && <button onClick={() => setEpicDone(card.id, !card.done, onToggleTask)} aria-label={card.done ? 'Mark epic open' : 'Mark epic done'} title={card.done ? 'Reopen the epic' : 'Complete the epic and all its subtasks'}
-          className={`mt-0.5 h-[18px] w-[18px] shrink-0 rounded-[6px] border-2 border-cyan-300/70 grid place-items-center ${card.done ? 'bg-cyan-300 text-black!' : ''}`}>{card.done && <Check size={12} strokeWidth={3} />}</button>}
+          className={`mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-cyan-300/70 grid place-items-center ${card.done ? 'bg-cyan-300 text-black!' : 'hover:bg-cyan-300/15'}`}>{card.done && <Check size={12} strokeWidth={3} />}</button>}
         <div className="min-w-0 flex-1">
         {edit
           ? <textarea autoFocus rows={3} className={`${field} !py-1.5 resize-none`} value={text} onChange={e => setText(e.target.value)} onBlur={commit}
@@ -267,7 +267,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
           <button onClick={() => setEditDue(true)} title="Change due date" className={`self-start inline-flex items-center gap-1 text-[11px] -mt-0.5 hover:text-white! ${overdue ? 'text-red-400!' : 'text-zinc-400!'}`}><CalendarDays size={12} />{overdue ? 'Overdue · ' : 'Due '}{due.slice(5)}</button>
         )}
         {epic && epicTasks.length > 0 && (
-          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden"><motion.div className="h-full bg-cyan-300 rounded-full" initial={false} animate={{ width: `${doneCount / epicTasks.length * 100}%` }} transition={{ duration: 0.3 }} /></div>
+          <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><motion.div className="h-full bg-cyan-300 rounded-full" initial={false} animate={{ width: `${doneCount / epicTasks.length * 100}%` }} transition={{ duration: 0.3 }} /></div>
         )}
         <div className={`flex items-center gap-x-2 gap-y-1 flex-wrap ${epic ? '' : 'opacity-50 group-hover:opacity-100 focus-within:opacity-100 transition-opacity'}`}>
           <button onClick={() => setActivityCat({ taskId: task ? card.taskId : card.id }, NEXT_CAT[card.cat])} title={`${CATS[card.cat].label} (click to change; also changes its time entries)`} aria-label={`Category: ${CATS[card.cat].label}`} className="p-0.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[card.cat].dot}`} /></button>
@@ -277,7 +277,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
           {canDue && !due && !editDue && <button onClick={() => setEditDue(true)} title="Set a due date" aria-label="Set due date" className="inline-flex items-center gap-1 text-[11px] text-zinc-400! hover:text-white!"><CalendarDays size={12} />Due</button>}
           {task && !task.done && !task.epicId && <button onClick={() => { const k = Object.keys(REPEATS) as Repeat[]; const i = task.repeat ? k.indexOf(task.repeat) : -1; setTaskRepeat(task, i + 1 < k.length ? k[i + 1] : undefined); }} title="Repeat: click to cycle (manage them in the Recurring tab). A new one is made each day it is due." className={`inline-flex items-center gap-1 text-[11px] hover:text-white! ${task.repeat ? 'text-cyan-300!' : 'text-zinc-400!'}`}><Repeat2 size={12} />{task.repeat ? REPEATS[task.repeat] : 'Repeat'}</button>}
           <button onClick={() => { if (epic) { setOpen(false); convertToTask(card.id); } else convertToEpic(card.id); }} title={epic ? 'Turn into a task (its subtasks become separate tasks)' : 'Turn into an epic (it leaves the Tasks page; its subtasks stay there under it)'}
-            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] ${epic ? 'border-cyan-300/60 text-cyan-300!' : 'border-white/15 text-zinc-400! hover:text-white!'}`}><Layers size={11} />{epic ? 'Epic' : '→ Epic'}</button>
+            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] ${epic ? 'border-cyan-300/25 bg-cyan-300/10 text-cyan-200!' : 'border-white/[0.1] text-zinc-400! hover:text-white!'}`}><Layers size={11} />{epic ? 'Epic' : '→ Epic'}</button>
           {epic && (
             <button onClick={() => setOpen(o => !o)} aria-expanded={open} title="Subtasks" className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400! hover:text-white!">
               {epicTasks.length ? `${doneCount}/${epicTasks.length}` : 'Subtasks'}<ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -293,7 +293,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
         <AnimatePresence initial={false}>
           {open && epic && (
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
-              <div className="flex flex-col gap-1 pt-1 border-t border-white/10">
+              <div className="flex flex-col gap-1 pt-1.5 border-t border-white/[0.07]">
                 {epicTasks.map(x => (
                   <SubRow key={x.id} x={x} logged={loggedBy[x.id] || 0} tracking={trackingId === x.id && running}
                     onToggle={() => onToggleTask(x)} onTrack={() => onTrackTask(x)} />
@@ -316,7 +316,7 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
   const overdue = !!x.due && !x.done && x.due < new Date().toLocaleDateString('en-CA');
   return (
     <div className="flex items-start gap-1.5 text-[13px]">
-      <button onClick={onToggle} aria-label={x.done ? 'Mark open' : 'Mark done'} className={`mt-0.5 h-4 w-4 shrink-0 rounded-[5px] border-2 border-white/40 grid place-items-center ${x.done ? 'bg-cyan-300 border-cyan-300 text-black!' : ''}`}>{x.done && <Check size={11} strokeWidth={3} />}</button>
+      <button onClick={onToggle} aria-label={x.done ? 'Mark open' : 'Mark done'} className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-[1.5px] border-zinc-500 grid place-items-center ${x.done ? 'bg-cyan-300 border-cyan-300 text-black!' : 'hover:border-cyan-300 hover:bg-cyan-300/15'}`}>{x.done && <Check size={11} strokeWidth={3} />}</button>
       <div className="min-w-0 flex-1 flex flex-col gap-0.5">
         {editName
           ? <input autoFocus aria-label="Subtask name" className={`${field} !py-0.5 !text-[13px]`} value={val} onChange={e => setVal(e.target.value)}

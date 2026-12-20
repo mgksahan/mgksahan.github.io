@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { BoardTab } from './TrackBoard';
 import { RecurringTab } from './TrackRecurring';
 import { PtsBadge, PtsPicker } from './TrackPoints';
+import { ACC, Big, num } from '../components/appkit';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
   saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
@@ -23,11 +24,22 @@ const CATS: Record<Cat, { label: string; dot: string; text: string; ring: string
 };
 const CAT_KEYS = Object.keys(CATS) as Cat[];
 
-const card = 'rounded-xl border border-white/10 bg-[#141518] p-4';
-const field = 'w-full min-w-0 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#141518]';
-const btn = 'rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-zinc-100! hover:bg-white/10 disabled:opacity-40 disabled:cursor-default';
-const btnPrimary = 'rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-cyan-200 disabled:opacity-40 disabled:cursor-default';
-const label = 'text-[11px] uppercase tracking-[0.09em] font-semibold text-zinc-500';
+// Hub look (see components/appkit.tsx): glass cards with a hairline border, soft gradient and a cyan glow in the corner.
+// `glass` is a class string (not appkit's Glass) because the main card is itself a flex column that panes scroll inside.
+const glass = 'relative isolate overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]';
+const card = `${glass} p-4 sm:p-5`;
+// Accent glow, painted under the card's content (the card is `isolate`, the glow sits at -z-10)
+const Glow = ({ color = ACC.org }: { color?: string }) => <div aria-hidden className="pointer-events-none absolute -z-10 -top-24 -right-20 h-56 w-56 rounded-full opacity-[0.16] blur-3xl" style={{ background: color }} />;
+const sub = 'rounded-xl border border-white/[0.06] bg-white/[0.03]';   // inner panel, like the hub's "Today by category"
+const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#17181b]';
+const btn = 'rounded-lg border border-white/[0.08] bg-white/[0.05] px-4 py-2 text-sm font-semibold text-zinc-100! hover:bg-white/10 disabled:opacity-40 disabled:cursor-default transition-colors';
+const btnPrimary = 'rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-cyan-200 disabled:opacity-40 disabled:cursor-default transition-colors';
+const label = 'text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500';
+// Section heading: small uppercase label with a pill count (instead of the site's big h2)
+const Head = ({ children, n, className = '' }: { children: React.ReactNode; n?: number; className?: string }) => (
+  <div className={`flex items-center gap-2 ${className}`}><span className={label}>{children}</span>{n !== undefined && <span className="rounded-full bg-white/[0.06] px-1.5 text-[11px] leading-[18px] text-zinc-400" style={num}>{n}</span>}</div>
+);
+const iconBtn = 'rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 text-zinc-400! hover:text-white! hover:bg-white/[0.08] transition-colors';
 
 // ---------- helpers ----------
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -85,7 +97,7 @@ const NAG_STEP = 60000, NAG_STOP = 180000;
 interface Sel { cat: Cat; taskId: string | null; note: string }
 
 // Pomodoro ring: the part of the focus block still left. Empty ring = block over.
-function Ring({ left, total, size = 64, color = '#67e8f9', track = 'rgba(255,255,255,0.12)', text = '#fff' }: { left: number; total: number; size?: number; color?: string; track?: string; text?: string }) {
+function Ring({ left, total, size = 64, color = '#67e8f9', track = 'rgba(255,255,255,0.08)', text = '#fff' }: { left: number; total: number; size?: number; color?: string; track?: string; text?: string }) {
   const r = size / 2 - 4, c = 2 * Math.PI * r, f = total ? Math.max(0, Math.min(1, left / total)) : 0;
   return (
     <div style={{ position: 'relative', width: size, height: size, flex: 'none' }} role="img" aria-label={`${fmtMS(Math.max(0, left))} left in this block`}>
@@ -93,7 +105,7 @@ function Ring({ left, total, size = 64, color = '#67e8f9', track = 'rgba(255,255
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={5} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
       </svg>
-      <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: 'ui-monospace, monospace', fontSize: size * 0.2, color: text, fontVariantNumeric: 'tabular-nums' }}>{fmtMS(Math.max(0, left))}</div>
+      <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: size * 0.21, fontWeight: 600, color: text, fontVariantNumeric: 'tabular-nums' }}>{fmtMS(Math.max(0, left))}</div>
     </div>
   );
 }
@@ -383,7 +395,7 @@ export function Tracker() {
       <div role="alert" className={`rounded-lg border p-3 flex flex-col gap-2 text-sm ${alert.level === 3 ? 'border-red-400 bg-red-400/15' : alert.level === 2 ? 'border-amber-400 bg-amber-400/10' : 'border-cyan-300/60 bg-cyan-300/10'}`}>
         <b className="text-white">{alert.title}</b>
         <span className="text-zinc-300">{alert.body}</span>
-        {alert.kind === 'block' && alert.endedAt && <span className="font-mono text-[13px] text-zinc-200">Stops in {fmtMS(Math.max(0, alert.endedAt + NAG_STOP - at))}</span>}
+        {alert.kind === 'block' && alert.endedAt && <span className="text-[13px] text-zinc-200" style={num}>Stops in {fmtMS(Math.max(0, alert.endedAt + NAG_STOP - at))}</span>}
         <div className="flex gap-2 flex-wrap">
           {alert.kind === 'stopped' ? (
             <button className={btn} onClick={() => setAlert(null)}>Dismiss</button>
@@ -397,7 +409,7 @@ export function Tracker() {
   );
 
   return (
-    <div className={`track-app flex-1 min-h-0 w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-5 items-start lg:items-stretch lg:gap-0 max-lg:overflow-y-auto lg:overflow-hidden transition-[max-width] duration-[320ms] ease-in-out ${mini ? 'max-w-[340px] !p-4' : view === 'board' ? 'max-w-[2400px]' : view === 'cal' ? 'max-w-[1600px]' : 'max-w-[1180px]'}`}>
+    <div className={`track-app flex-1 min-h-0 w-full mx-auto p-4 sm:p-6 2xl:px-8 flex flex-col lg:flex-row gap-4 items-start lg:items-stretch lg:gap-0 max-lg:overflow-y-auto lg:overflow-hidden transition-[max-width] duration-[320ms] ease-in-out ${mini ? 'max-w-[340px] !p-4' : 'max-w-[2560px]'}`}>
       {pip && createPortal(
         <div style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -411,22 +423,23 @@ export function Tracker() {
       {/* Left column: collapses and slides out to the left while the card on the right grows into the space */}
       <motion.aside
         initial={false}
-        animate={wide && !mini ? (board ? { width: 0, opacity: 0, x: -50, marginRight: 0 } : { width: 360, opacity: 1, x: 0, marginRight: 20 }) : undefined}
+        animate={wide && !mini ? (board ? { width: 0, opacity: 0, x: -50, marginRight: 0 } : { width: 380, opacity: 1, x: 0, marginRight: 16 }) : undefined}
         transition={SLIDE}
         className={`w-full shrink-0 lg:min-h-0 lg:overflow-x-hidden lg:overflow-y-auto app-scroll ${board ? 'max-lg:hidden' : ''}`}>
-      <div className={`flex flex-col gap-3.5 min-w-0 w-full ${mini ? '' : 'lg:w-[360px]'}`}>
-        <div className={`${card} flex flex-col gap-3`}>
+      <div className={`flex flex-col gap-4 min-w-0 w-full ${mini ? '' : 'lg:w-[380px]'}`}>
+        <div className={`${card} flex flex-col gap-3.5`}>
+          <Glow />
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<KanbanSquare size={18} className="text-cyan-300" aria-hidden />Organizer</h1>
+            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${ACC.org}1f`, color: ACC.org }} aria-hidden><KanbanSquare size={17} /></span><span className="text-[15px]">Organizer</span></h1>
             <div className="flex items-center gap-2">
               <SyncPill sync={sync} />
               {installEvt && (
-                <button onClick={() => void install()} className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/40 px-2 py-1 text-[12px] text-cyan-300!" title="Install as an app" aria-label="Install as an app">
+                <button onClick={() => void install()} className="inline-flex items-center gap-1 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2 py-0.5 text-[12px] text-cyan-200!" title="Install as an app" aria-label="Install as an app">
                   <Download size={13} />{!mini && 'Install'}
                 </button>
               )}
-              {pipApi && <button onClick={toggleFloat} onContextMenu={e => { e.preventDefault(); stopFloating(); }} className={`rounded-lg border p-1.5 hover:text-white! ${pip || floatOn ? 'border-cyan-300/50 text-cyan-300!' : 'border-white/10 text-zinc-400!'}`} title={pip ? 'Close floating timer' : floatOn ? 'Floating timer is on (opens when you leave this tab). Click to open now, right-click to turn off.' : 'Float the timer above other windows'} aria-label="Floating timer"><PictureInPicture2 size={14} /></button>}
-              <button onClick={toggleMini} className="rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white!" title={mini ? 'Full view' : 'Corner mode'} aria-label={mini ? 'Full view' : 'Corner mode'}>
+              {pipApi && <button onClick={toggleFloat} onContextMenu={e => { e.preventDefault(); stopFloating(); }} className={`rounded-lg border p-1.5 hover:text-white! transition-colors ${pip || floatOn ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-300!' : 'border-white/[0.08] bg-white/[0.03] text-zinc-400!'}`} title={pip ? 'Close floating timer' : floatOn ? 'Floating timer is on (opens when you leave this tab). Click to open now, right-click to turn off.' : 'Float the timer above other windows'} aria-label="Floating timer"><PictureInPicture2 size={14} /></button>}
+              <button onClick={toggleMini} className={iconBtn} title={mini ? 'Full view' : 'Corner mode'} aria-label={mini ? 'Full view' : 'Corner mode'}>
                 {mini ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
               </button>
             </div>
@@ -435,8 +448,11 @@ export function Tracker() {
           {alertBox}
 
           <div>
-            <div className={label}>{stateText}</div>
-            <div className={`font-mono text-[56px] leading-none tabular-nums mt-1.5 ${running ? 'text-cyan-300' : 'text-white'} ${mini ? 'text-[44px]' : ''}`}>{fmtHMS(ms)}</div>
+            <div className={`${label} flex items-center gap-2`} style={running ? { color: ACC.org } : undefined}>
+              {running && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-60" /><span className="relative h-2 w-2 rounded-full bg-cyan-300" /></span>}
+              {stateText}
+            </div>
+            <div className={`font-semibold leading-none tracking-tight mt-2 ${running ? 'text-cyan-300' : seg ? 'text-zinc-400' : 'text-white'} ${mini ? 'text-[44px]' : 'text-[56px]'}`} style={num}>{fmtHMS(ms)}</div>
             <div className="text-[13px] text-zinc-400 mt-1.5 min-h-5 break-words">
               {hasActivity
                 ? <><b className="text-zinc-100 font-semibold">{labelOf(cur.taskId, seg ? cur.note : noteText)}</b>: {fmtDur(tot.all + ms)} total · {fmtDur(tot.td + ms)} today</>
@@ -445,10 +461,10 @@ export function Tracker() {
           </div>
 
           {fm > 0 && (
-            <div className="flex items-center gap-3.5">
+            <div className={`${sub} flex items-center gap-3.5 p-3`}>
               <Ring left={fm - bm} total={fm} size={72} />
-              <div className="flex flex-col text-[13px] text-zinc-400">
-                <b className="text-zinc-100 font-semibold">{fmtMS(Math.max(0, fm - bm))} left in this block</b>
+              <div className="flex flex-col gap-0.5 text-[12.5px] text-zinc-400" style={num}>
+                <span className="text-zinc-100 font-medium text-[13.5px]">{fmtMS(Math.max(0, fm - bm))} left in this block</span>
                 <span>{blocksToday} blocks today · {s.settings.focus} min each</span>
               </div>
             </div>
@@ -464,7 +480,7 @@ export function Tracker() {
           <div className="flex gap-1.5 flex-wrap">
             {CAT_KEYS.map(k => (
               <button key={k} onClick={() => pickCat(k)} aria-pressed={cur.cat === k}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] ${cur.cat === k ? CATS[k].chipOn + ' font-semibold' : 'border-white/10 text-zinc-300! hover:text-white!'}`}>
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] transition-colors ${cur.cat === k ? CATS[k].chipOn + ' font-semibold' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300! hover:text-white!'}`}>
                 <span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}
               </button>
             ))}
@@ -483,12 +499,12 @@ export function Tracker() {
           </div>
 
           {!mini && (
-            <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2 text-[13px] text-zinc-400">
-              <label htmlFor="track-focus">Block</label>
+            <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2 text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">
+              <label htmlFor="track-focus" className="text-[11px] font-medium">Block</label>
               <select id="track-focus" className={field} value={s.settings.focus} onChange={e => saveSettings({ focus: +e.target.value })}>
                 {[[0, 'Off'], [15, '15 min'], [25, '25 min'], [45, '45 min'], [50, '50 min'], [90, '90 min']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
-              <label htmlFor="track-break">Break</label>
+              <label htmlFor="track-break" className="text-[11px] font-medium">Break</label>
               <select id="track-break" className={field} value={s.settings.brk} onChange={e => saveSettings({ brk: +e.target.value })}>
                 {[5, 10, 15, 20].map(v => <option key={v} value={v}>{v} min</option>)}
               </select>
@@ -497,31 +513,36 @@ export function Tracker() {
         </div>
 
         {!mini && (
-          <div className={`${card} flex flex-col gap-1.5`}>
-            <div className="flex justify-between items-baseline text-[13px] text-zinc-400"><b className="text-white text-[15px]">{ptsToday} pts today</b><span title="Story points from completed tasks">Level {level} · {points} pts</span></div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-cyan-300 rounded-full transition-[width] duration-500" style={{ width: `${into / LEVEL_PTS * 100}%` }} /></div>
-            <div className="flex justify-between text-[13px] text-zinc-400"><span>{LEVEL_PTS - into} pts to level {level + 1}</span><span>{doneToday} done today</span></div>
+          <div className={`${card} flex flex-col gap-3`}>
+            <Glow />
+            <div className="flex items-center"><span className={label}>Points today</span><span className="ml-auto rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 text-[11px] font-medium leading-[18px] text-cyan-200" style={num} title="Story points from completed tasks">Level {level} · {points} pts</span></div>
+            <div className="flex items-baseline gap-2"><Big color={ACC.org}>{ptsToday}</Big><span className="text-[12.5px] text-zinc-500" style={num}>pts · {doneToday} done today</span></div>
+            <div className="flex flex-col gap-1.5">
+              <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${into / LEVEL_PTS * 100}%`, background: `linear-gradient(90deg, ${ACC.org}99, ${ACC.org})` }} /></div>
+              <div className="flex text-[11.5px] text-zinc-500" style={num}><span>Level {level}</span><span className="ml-auto">{LEVEL_PTS - into} pts to level {level + 1}</span></div>
+            </div>
           </div>
         )}
       </div>
       </motion.aside>
 
       {!mini && (
-        <main className={`min-w-0 w-full lg:flex-1 lg:min-h-0 flex flex-col ${card}`}>
+        <main className={`min-w-0 w-full max-lg:shrink-0 lg:flex-1 lg:min-h-0 flex flex-col ${card}`}>
+          <Glow />
           {board && alertBox && <div className="mb-3 max-w-[520px]">{alertBox}</div>}
-          <div className="flex gap-1 mb-4 border-b border-white/10 items-center shrink-0 max-lg:overflow-x-auto max-lg:overflow-y-hidden [scrollbar-width:none]" role="tablist">
+          <div className="flex gap-1 mb-4 items-center shrink-0 max-lg:overflow-x-auto max-lg:overflow-y-hidden [scrollbar-width:none]" role="tablist">
             {([['tasks', 'Tasks'], ['rep', 'Recurring'], ['board', 'Board'], ['cal', 'Calendar'], ['stats', 'Stats']] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => goTab(k)}
-                className={`relative shrink-0 px-3.5 max-sm:px-2.5 py-2 text-sm font-semibold -mb-px border-b-2 border-transparent transition-colors ${tab === k ? 'text-white!' : 'text-zinc-500! hover:text-zinc-300!'}`}>
-                {l}{tab === k && <motion.span layoutId="tabline" className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-cyan-300" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+                className={`relative shrink-0 rounded-full px-3.5 max-sm:px-3 py-1.5 text-[13.5px] font-medium transition-colors ${tab === k ? 'text-white!' : 'text-zinc-500! hover:text-zinc-200!'}`}>
+                {tab === k && <motion.span layoutId="tabline" className="absolute inset-0 -z-10 rounded-full border border-cyan-300/25 bg-cyan-300/10" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}{l}
               </button>
             ))}
             {board && (
               <div className="ml-auto flex items-center gap-2.5 pb-1 text-[13px] text-zinc-400 min-w-0">
                 <span className="truncate max-w-[260px]">{hasActivity ? labelOf(cur.taskId, seg ? cur.note : noteText) : 'Nothing tracking'}</span>
-                <span className={`font-mono text-base tabular-nums ${running ? 'text-cyan-300' : 'text-white'}`}>{fmtHMS(ms)}</span>
+                <span className={`text-[17px] font-semibold tracking-tight ${running ? 'text-cyan-300' : 'text-white'}`} style={num}>{fmtHMS(ms)}</span>
                 <button onClick={startPause} className="rounded-lg bg-cyan-300 p-1.5 text-black!" aria-label={running ? 'Pause' : seg ? 'Resume' : 'Start'}>{running ? <Pause size={14} /> : <Play size={14} />}</button>
-                <button onClick={toggleMini} className="rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white!" title="Corner mode" aria-label="Corner mode"><Minimize2 size={14} /></button>
+                <button onClick={toggleMini} className={iconBtn} title="Corner mode" aria-label="Corner mode"><Minimize2 size={14} /></button>
               </div>
             )}
           </div>
@@ -562,17 +583,17 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
   const logged = totals(t.id).all;
   const due = t.due ? (t.due === today() ? 'Due today' : `Due ${t.due.slice(5)}`) : 'No due date';
   return (
-    <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.07] last:border-b-0">
+    <div className="flex items-center max-sm:flex-wrap gap-x-3 gap-y-1.5 rounded-xl px-2.5 py-2.5 -mx-2.5 hover:bg-white/[0.035] transition-colors">
       <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'} title={t.missed ? 'Not done. Click to reopen' : undefined}
-        className={`h-[22px] w-[22px] shrink-0 rounded-[7px] border-2 grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : ''}`}>
+        className={`h-5 w-5 shrink-0 rounded-full border-[1.5px] grid place-items-center transition-colors ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : 'hover:bg-white/[0.06]'}`}>
         {t.missed ? <X size={13} strokeWidth={3} /> : t.done && <Check size={14} strokeWidth={3} />}
       </button>
       <div className="flex-1 min-w-0">
         {editTitle
           ? <input autoFocus aria-label="Task name" className={`${field} !py-1`} value={titleVal} onChange={e => setTitleVal(e.target.value)}
               onBlur={() => { setEditTitle(false); renameTask(t.id, titleVal); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setTitleVal(t.title); setEditTitle(false); } }} />
-          : <div onClick={() => { setTitleVal(t.title); setEditTitle(true); }} title="Click to rename" className={`break-words cursor-text ${t.done ? 'line-through text-zinc-500' : 'text-white'}`}>{t.title}</div>}
-        <div className="flex gap-2.5 flex-wrap text-xs text-zinc-500">
+          : <div onClick={() => { setTitleVal(t.title); setEditTitle(true); }} title="Click to rename" className={`break-words cursor-text text-[14px] ${t.done ? 'line-through text-zinc-500' : 'text-zinc-100'}`}>{t.title}</div>}
+        <div className="flex gap-x-2.5 gap-y-0.5 flex-wrap text-xs text-zinc-500 mt-0.5" style={num}>
           <button onClick={() => setActivityCat({ taskId: t.id }, NEXT_CAT[t.cat])} title="Change category (also changes its time entries)" className="inline-flex items-center gap-1.5 text-xs text-zinc-500! hover:text-white!"><span className={`h-2 w-2 rounded-full ${CATS[t.cat].dot}`} />{CATS[t.cat].label}</button>
           {epic && <span className="inline-flex items-center gap-1 text-cyan-300/80" title="This is a subtask of an epic"><Layers size={11} />{epic}</span>}
           {due && <span>{due}</span>}
@@ -582,11 +603,13 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
           {logged > 0 && <span>{fmtDur(logged)} logged</span>}
         </div>
       </div>
+      <div className="flex items-center gap-2 shrink-0 max-sm:basis-full max-sm:pl-8">
       <PtsBadge t={t} />
-      {!t.done && !t.epicId && <button onClick={() => convertTaskToEpic(t.id)} className="max-sm:hidden rounded-lg border border-white/10 p-1.5 text-zinc-500! hover:text-cyan-300! hover:border-cyan-300/50" title="Turn into an epic (it moves to the Board; its subtasks list here under it)" aria-label="Turn into an epic"><Layers size={13} /></button>}
-      {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className="rounded-lg border border-white/10 px-2 py-1 text-xs text-zinc-500! hover:text-red-300! hover:border-red-400/50" title="Close it as not done today">Not done</button>}
-      {!t.done && <button onClick={() => onTrack(t)} className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-400! hover:text-cyan-300! hover:border-cyan-300/50" title="Switch the timer to this task">Track</button>}
-      <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${t.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(t.id); }} aria-label="Delete task" className="text-zinc-500! hover:text-red-400! p-1"><X size={14} /></button>
+      {!t.done && !t.epicId && <button onClick={() => convertTaskToEpic(t.id)} className="max-sm:hidden rounded-lg border border-white/[0.08] p-1.5 text-zinc-500! hover:text-cyan-300! hover:border-cyan-300/40" title="Turn into an epic (it moves to the Board; its subtasks list here under it)" aria-label="Turn into an epic"><Layers size={13} /></button>}
+      {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-xs text-zinc-500! hover:text-red-300! hover:border-red-400/40" title="Close it as not done today">Not done</button>}
+      {!t.done && <button onClick={() => onTrack(t)} className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-xs text-zinc-400! hover:text-cyan-200! hover:border-cyan-300/30 hover:bg-cyan-300/10" title="Switch the timer to this task"><Play size={11} />Track</button>}
+      <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${t.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(t.id); }} aria-label="Delete task" className="max-sm:ml-auto text-zinc-600! hover:text-red-400! p-1"><X size={14} /></button>
+      </div>
     </div>
   );
 }
@@ -596,7 +619,7 @@ function CatChips({ value, onChange }: { value: Cat; onChange: (c: Cat) => void 
     <div className="flex gap-1.5 flex-wrap">
       {CAT_KEYS.map(k => (
         <button type="button" key={k} onClick={() => onChange(k)} aria-pressed={value === k}
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] ${value === k ? CATS[k].chipOn + ' font-semibold' : 'border-white/10 text-zinc-300! hover:text-white!'}`}>
+          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] transition-colors ${value === k ? CATS[k].chipOn + ' font-semibold' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300! hover:text-white!'}`}>
           <span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}
         </button>
       ))}
@@ -628,15 +651,22 @@ function TasksTab({ tasks, activityTotals, onToggle, onTrack, epicOf }: { tasks:
         <button className={btnPrimary}>Add</button>
       </form>
       <div className="flex items-center gap-2 flex-wrap mb-4"><CatChips value={cat} onChange={setCat} /><select className={`${field} !w-auto !py-1 !text-[13px]`} aria-label="Repeat" value={repeat} onChange={e => setRepeat(e.target.value as Repeat | '')}><option value="">No repeat</option>{(Object.keys(REPEATS) as Repeat[]).map(k => <option key={k} value={k}>{REPEATS[k]}</option>)}</select>
-        <span className="inline-flex items-center gap-1.5 text-[12px] text-zinc-500">Points<PtsPicker size="sm" value={pts} onChange={setPts} /></span>
+        <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">Points<PtsPicker size="sm" value={pts} onChange={setPts} /></span>
         <label className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-zinc-400"><input type="checkbox" checked={noDue} onChange={e => setNoDue(e.target.checked)} />No due date</label></div>
       <OutingsInbox open={open} />
-      <h2 className="text-lg font-semibold text-white mb-2" style={{ margin: '0 0 8px' }}>To do · {open.length}</h2>
-      {open.length ? open.map(t => <TaskRow key={t.id} t={t} totals={activityTotals} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />) : <div className="text-zinc-500 py-3">Nothing open. Add a task above.</div>}
-      {done.length > 0 && <>
-        <h2 className="text-lg font-semibold text-white" style={{ margin: '22px 0 8px' }}>Completed</h2>
-        {done.map(t => <TaskRow key={t.id} t={t} totals={activityTotals} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />)}
-      </>}
+      <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] items-start">
+        <div className="min-w-0">
+          <Head n={open.length} className="mb-1.5">To do</Head>
+          {open.length ? open.map(t => <TaskRow key={t.id} t={t} totals={activityTotals} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />)
+            : <div className="mt-1 rounded-xl border border-dashed border-white/10 px-3 py-3 text-[13px] text-zinc-500">Nothing open. Add a task above.</div>}
+        </div>
+        {done.length > 0 && (
+          <div className="min-w-0 xl:rounded-xl xl:border xl:border-white/[0.06] xl:bg-white/[0.03] xl:px-4 xl:py-3">
+            <Head className="mb-1.5">Completed</Head>
+            {done.map(t => <TaskRow key={t.id} t={t} totals={activityTotals} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />)}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -647,9 +677,9 @@ function OutingsInbox({ open }: { open: Task[] }) {
   const list = Object.values(s.outings || {}).filter(o => o.status === 'new' && o.end - o.start >= MIN_ENTRY_MS).sort((a, b) => b.start - a.start);
   if (!list.length) return null;
   return (
-    <div className="rounded-xl border border-cyan-300/25 bg-cyan-300/[0.04] p-3 mb-5">
-      <h2 className="text-lg font-semibold text-white" style={{ margin: '0 0 2px' }}>Outings · {list.length}</h2>
-      <div className="text-[13px] text-zinc-400 mb-2">Time you spent away from home. Add it to a task, make it an errand, or dismiss it.</div>
+    <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/[0.04] p-3 sm:p-4 mb-5">
+      <Head n={list.length}>Outings</Head>
+      <div className="text-[13px] text-zinc-400 mt-1 mb-2.5">Time you spent away from home. Add it to a task, make it an errand, or dismiss it.</div>
       <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto app-scroll">
         {list.map(o => <OutingRow key={o.id} o={o} open={open} />)}
       </div>
@@ -675,8 +705,8 @@ function OutingRow({ o, open }: { o: Outing; open: Task[] }) {
     used();
   };
   return (
-    <div className="flex items-center gap-2 flex-wrap rounded-lg bg-white/[0.03] border border-white/10 px-3 py-2">
-      <div className="min-w-[170px]"><div className="text-sm text-white">{when}</div><div className="text-[12px] text-zinc-400">{fmtDur(o.end - o.start)} away{o.source === 'timeline' ? ' · from Timeline' : ''}</div></div>
+    <div className="flex items-center gap-2 flex-wrap rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2">
+      <div className="min-w-[170px]" style={num}><div className="text-sm text-zinc-100">{when}</div><div className="text-[12px] text-zinc-400">{fmtDur(o.end - o.start)} away{o.source === 'timeline' ? ' · from Timeline' : ''}</div></div>
       <select className={`${field} !w-[190px]`} aria-label="Task" value={pick} onChange={ev => setPick(ev.target.value)}>
         <option value="">Add to task…</option>
         {open.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -736,16 +766,16 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
   const yest = dkey(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1));
   const selD = parseDay(selDay);
   const selName = selDay === td ? 'Today' : selDay === yest ? 'Yesterday' : selD.toLocaleDateString(undefined, { weekday: 'long' });
-  const nb = 'rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white! hover:border-white/25';
+  const nb = 'rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 text-zinc-400! hover:text-white! hover:bg-white/[0.08] transition-colors';
   const openN = info.t.filter(t => !t.done).length;
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] items-start">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_440px] items-start">
       {/* month */}
       <div className="min-w-0">
         <div className="flex items-center gap-2 mb-3">
-          <h2 className="text-lg font-semibold text-white mr-auto" style={{ margin: 0 }}>{month.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</h2>
+          <div className="mr-auto text-[17px] font-semibold text-white tracking-tight">{month.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</div>
           <button className={nb} onClick={() => setMonth(new Date(y, mo - 1, 1))} aria-label="Previous month"><ChevronLeft size={16} /></button>
-          <button className="rounded-lg border border-white/10 px-2.5 py-1 text-[13px] text-zinc-300! hover:text-white!" onClick={() => pick(td)}>Today</button>
+          <button className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[13px] text-zinc-300! hover:text-white!" onClick={() => pick(td)}>Today</button>
           <button className={nb} onClick={() => setMonth(new Date(y, mo + 1, 1))} aria-label="Next month"><ChevronRight size={16} /></button>
         </div>
         <div className="grid grid-cols-7 gap-1 content-start">
@@ -758,10 +788,10 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
             const sel = k === selDay, isToday = k === td;
             return (
               <button key={k} onClick={() => pick(k)} aria-pressed={sel} aria-label={d.toDateString()}
-                className={`h-[64px] md:h-[104px] min-w-0 rounded-lg border p-1.5 flex flex-col gap-[3px] text-left overflow-hidden transition-colors ${sel ? 'border-cyan-300 bg-cyan-300/[0.06]' : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'} ${d.getMonth() !== mo ? 'opacity-35' : ''}`}>
+                className={`h-[64px] md:h-[104px] 2xl:h-[120px] min-w-0 rounded-lg md:rounded-xl border p-1.5 md:p-2 flex flex-col gap-[3px] text-left overflow-hidden transition-colors ${sel ? 'border-cyan-300/60 bg-cyan-300/[0.08] shadow-[0_0_24px_-8px_rgba(103,232,249,0.45)]' : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'} ${d.getMonth() !== mo ? 'opacity-35' : ''}`}>
                 <span className="flex items-center justify-between gap-1">
-                  <span className={`text-xs font-semibold leading-5 ${isToday ? 'bg-cyan-300 text-black rounded-full px-1.5' : 'text-zinc-200'}`}>{d.getDate()}</span>
-                  {!!i?.ms && <span className="font-mono text-[10px] text-zinc-400">{fmtDur(i.ms)}</span>}
+                  <span className={`text-xs font-semibold leading-5 ${isToday ? 'bg-cyan-300 text-black rounded-full px-1.5' : 'text-zinc-200'}`} style={num}>{d.getDate()}</span>
+                  {!!i?.ms && <span className="text-[10px] text-zinc-500" style={num}>{fmtDur(i.ms)}</span>}
                 </span>
                 {/* phones: dots; wider: names */}
                 <span className="flex md:hidden gap-[3px] flex-wrap">{items.slice(0, 6).map(x => <span key={x.id} className={`h-[6px] w-[6px] rounded-full ${CATS[x.cat].dot} ${x.done ? 'opacity-40' : ''}`} />)}</span>
@@ -772,7 +802,7 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
                   </span>
                 ))}
                 {more > 0 && <span className="hidden md:block text-[10px] text-zinc-500">+{more} more</span>}
-                {!!i?.ms && <span className="mt-auto flex h-[3px] rounded-full overflow-hidden bg-white/10">{CAT_KEYS.map(c => <span key={c} className={CATS[c].bar} style={{ width: `${i.c[c] / i.ms * 100}%` }} />)}</span>}
+                {!!i?.ms && <span className="mt-auto flex h-[3px] rounded-full overflow-hidden bg-white/[0.07]">{CAT_KEYS.map(c => <span key={c} className={CATS[c].bar} style={{ width: `${i.c[c] / i.ms * 100}%` }} />)}</span>}
               </button>
             );
           })}
@@ -781,29 +811,29 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
       </div>
 
       {/* selected day */}
-      <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+      <div className={`min-w-0 ${sub} p-4`}>
         <div className="flex items-center gap-2">
           <button className={nb} onClick={() => step(-1)} aria-label="Previous day"><ChevronLeft size={16} /></button>
           <div className="flex-1 min-w-0 text-center">
-            <div className="text-white font-semibold leading-tight">{selName}</div>
-            <div className="text-[12px] text-zinc-500">{selD.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+            <div className="text-white font-semibold leading-tight text-[15px]">{selName}</div>
+            <div className="text-[11px] uppercase tracking-[0.08em] text-zinc-500 mt-0.5" style={num}>{selD.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           </div>
           <button className={nb} onClick={() => step(1)} aria-label="Next day"><ChevronRight size={16} /></button>
         </div>
 
         <div className="mt-4 flex items-baseline justify-between">
-          <span className="text-2xl font-semibold text-white">{info.ms ? fmtDur(info.ms) : '0m'}</span>
-          <span className="text-[12px] text-zinc-500">tracked</span>
+          <Big className="text-white">{info.ms ? fmtDur(info.ms) : '0m'}</Big>
+          <span className={label}>tracked</span>
         </div>
-        <div className="flex h-2 rounded-full overflow-hidden bg-white/10 mt-1.5">{info.ms > 0 && CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ width: `${info.c[c] / info.ms * 100}%` }} />)}</div>
-        {info.ms > 0 && <div className="flex gap-3 mt-1.5 text-[12px] text-zinc-400">{CAT_KEYS.filter(c => info.c[c]).map(c => <span key={c} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[c].dot}`} />{fmtDur(info.c[c])}</span>)}</div>}
+        <div className="flex h-1.5 rounded-full overflow-hidden bg-white/[0.07] gap-px mt-3">{info.ms > 0 && CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ width: `${info.c[c] / info.ms * 100}%` }} />)}</div>
+        {info.ms > 0 && <div className="flex gap-3 mt-2 text-[11.5px] text-zinc-400" style={num}>{CAT_KEYS.filter(c => info.c[c]).map(c => <span key={c} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[c].dot}`} />{fmtDur(info.c[c])}</span>)}</div>}
 
         <div className={`${label} mt-5 mb-1`}>Tasks{info.t.length ? ` · ${openN} open` : ''}</div>
         {info.ep.map(c => <EpicDueRow key={c.id} c={c} subs={tasks.filter(t => t.epicId === c.id)} onToggle={onToggle} />)}
         {info.t.length ? [...info.t].sort(order).map(t => <DayTask key={t.id} t={t} logged={activityTotals(t.id).all} onToggle={onToggle} onTrack={onTrack} epic={epicOf(t)} />)
           : !info.ep.length && <div className="text-zinc-500 text-sm py-1.5">Nothing due.</div>}
         <form onSubmit={add} className="flex items-center gap-2 mt-2.5">
-          <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/10 p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
+          <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
           <input className={`${field} !py-1.5`} placeholder="Add a task for this day" autoComplete="off" required value={title} onChange={e => setTitle(e.target.value)} />
           <button className={`${btnPrimary} !px-3 !py-1.5`}>Add</button>
         </form>
@@ -812,9 +842,9 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
         {dayEntries.length ? dayEntries.map(e => (
           <div key={e.id} className="flex items-center gap-2.5 py-1.5 text-sm group">
             <button onClick={() => saveEntry({ ...e, cat: NEXT_CAT[e.cat] })} title={`${CATS[e.cat].label}: click to change this entry`} aria-label={`Category: ${CATS[e.cat].label}`} className={`shrink-0 w-1 self-stretch rounded-full ${CATS[e.cat].bar}`} />
-            <span className="font-mono text-[12px] text-zinc-500 whitespace-nowrap">{hm(e.start)}–{hm(e.end)}</span>
+            <span className="text-[12px] text-zinc-500 whitespace-nowrap" style={num}>{hm(e.start)}–{hm(e.end)}</span>
             <span className="min-w-0 flex-1 truncate text-zinc-200" title={labelOf(e.taskId, e.note)}>{labelOf(e.taskId, e.note)}</span>
-            <span className="font-mono text-[12px] text-zinc-300 whitespace-nowrap">{fmtDur(entryMs(e))}</span>
+            <span className="text-[12px] text-zinc-300 whitespace-nowrap" style={num}>{fmtDur(entryMs(e))}</span>
             <button onClick={() => removeEntry(e.id)} aria-label="Delete entry" className="text-zinc-600! hover:text-red-400! p-0.5 opacity-60 group-hover:opacity-100"><X size={13} /></button>
           </div>
         )) : <div className="text-zinc-500 text-sm py-1.5">No time tracked.</div>}
@@ -853,14 +883,14 @@ function AddTime({ day, tasks, dayEntries }: { day: string; tasks: Task[]; dayEn
     setFrom(to); setTo(''); setNote('');
   };
   if (!open) return <button onClick={() => setOpen(true)} className="mt-2 inline-flex items-center gap-1 text-[13px] text-cyan-300! hover:text-cyan-200!">+ Add time you forgot to track</button>;
-  const tf = `${field} !w-auto !py-1.5 font-mono`;
+  const tf = `${field} !w-auto !py-1.5 tabular-nums`;
   return (
-    <form onSubmit={save} className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3 flex flex-col gap-2">
+    <form onSubmit={save} className="mt-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 flex flex-col gap-2">
       <div className="flex items-center gap-2 flex-wrap text-[13px] text-zinc-400">
         <input type="time" aria-label="Start" className={tf} value={from} onChange={e => setFrom(e.target.value)} required />
         <span>to</span>
         <input type="time" aria-label="End" className={tf} value={to} onChange={e => setTo(e.target.value)} required autoFocus />
-        <span className="ml-auto font-mono text-zinc-300">{Number.isFinite(ms) && ms > 0 ? fmtDur(ms) : ''}</span>
+        <span className="ml-auto text-zinc-300" style={num}>{Number.isFinite(ms) && ms > 0 ? fmtDur(ms) : ''}</span>
       </div>
       <select className={`${field} !py-1.5`} aria-label="Activity" value={taskId} onChange={e => setTaskId(e.target.value)}>
         <option value="">Typed label…</option>
@@ -868,13 +898,13 @@ function AddTime({ day, tasks, dayEntries }: { day: string; tasks: Task[]; dayEn
         {openOther.length > 0 && <optgroup label="Open tasks">{openOther.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>}
       </select>
       {!task && <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/10 p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
+        <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
         <input className={`${field} !py-1.5`} placeholder="What was it? e.g. Cooking" value={note} onChange={e => setNote(e.target.value)} />
       </div>}
       {overlap && <div className="text-[12px] text-amber-300/90">Overlaps time already on this day.</div>}
       {Number.isFinite(ms) && ms > 16 * 3600000 && <div className="text-[12px] text-amber-300/90">Longer than 16 hours: check the times.</div>}
       <div className="flex gap-2 justify-end">
-        <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/10 px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white!">Close</button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white!">Close</button>
         <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>Add time</button>
       </div>
     </form>
@@ -887,9 +917,9 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
   const [val, setVal] = useState(t.title);
   const a = 'text-[11px] text-zinc-500! hover:text-white!';
   return (
-    <div className="flex items-start gap-2.5 py-2 border-b border-white/[0.07] last:border-b-0">
+    <div className="flex items-start gap-2.5 py-2 border-b border-white/[0.05] last:border-b-0">
       <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'} title={t.missed ? 'Not done. Click to change' : undefined}
-        className={`mt-0.5 h-[20px] w-[20px] shrink-0 rounded-[6px] border-2 grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : ''}`}>
+        className={`mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : ''}`}>
         {t.missed ? <X size={12} strokeWidth={3} /> : t.done && <Check size={13} strokeWidth={3} />}
       </button>
       <div className="flex-1 min-w-0">
@@ -897,7 +927,7 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
           ? <input autoFocus aria-label="Task name" className={`${field} !py-0.5`} value={val} onChange={e => setVal(e.target.value)}
               onBlur={() => { setEdit(false); renameTask(t.id, val); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setVal(t.title); setEdit(false); } }} />
           : <div onClick={() => { setVal(t.title); setEdit(true); }} title="Click to rename" className={`text-sm break-words cursor-text ${t.missed ? 'text-zinc-400' : t.done ? 'line-through text-zinc-500' : 'text-white'}`}>{t.title}</div>}
-        <div className="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap mt-0.5 text-[11px] text-zinc-500">
+        <div className="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap mt-0.5 text-[11px] text-zinc-500" style={num}>
           <button onClick={() => setActivityCat({ taskId: t.id }, NEXT_CAT[t.cat])} title="Change category" className={`inline-flex items-center gap-1 ${a}`}><span className={`h-1.5 w-1.5 rounded-full ${CATS[t.cat].dot}`} />{CATS[t.cat].label}</button>
           {epic && <span className="inline-flex items-center gap-1 text-cyan-300/80"><Layers size={10} />{epic}</span>}
           {t.repeat && <span className="inline-flex items-center gap-1 text-cyan-300/70"><Repeat2 size={10} />{REPEATS[t.repeat]}</span>}
@@ -917,9 +947,9 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
 function EpicDueRow({ c, subs, onToggle }: { c: Card; subs: Task[]; onToggle: (t: Task) => void }) {
   const done = subs.filter(t => t.done).length;
   return (
-    <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.07]">
+    <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.05]">
       <button onClick={() => setEpicDone(c.id, true, onToggle)} aria-label="Complete the epic and all its subtasks" title="Complete the epic and all its subtasks"
-        className="h-[22px] w-[22px] shrink-0 rounded-[7px] border-2 border-cyan-300/70" />
+        className="h-5 w-5 shrink-0 rounded-full border-[1.5px] border-cyan-300/70 hover:bg-cyan-300/15" />
       <div className="min-w-0 flex-1">
         <div className="text-[15px] font-semibold text-white break-words"><Layers size={14} className="inline -mt-0.5 mr-1.5 text-cyan-300" aria-hidden />{c.text.split('\n')[0]}</div>
         <div className="text-[12px] text-zinc-400 flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[c.cat].dot}`} />Epic due{subs.length ? ` · ${done} of ${subs.length} subtasks done` : ''}</div>
@@ -992,24 +1022,25 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
   const blocks = days.reduce((a, k) => a + (s.settings.days[k] || 0), 0);
   const dn = (k: string) => new Date(k + 'T00:00').toLocaleString(undefined, { weekday: 'short' }).slice(0, range > 7 ? 1 : 3);
   const showDn = range <= 31;
-  const h2 = 'text-lg font-semibold text-white';
+  const h2 = 'flex items-baseline flex-wrap gap-x-2 gap-y-1 text-[32px] font-semibold leading-none tracking-tight text-white';
+  const panel = 'min-w-0 rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 sm:p-5';
   const yest = dkey(new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() - 1));
   const short = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const rangeName = span === 1 ? (anchor === today() ? 'Today' : anchor === yest ? 'Yesterday' : anc.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }))
     : `${short(startD)} – ${short(endD)}${anchor === today() ? ' (to today)' : ''}`;
-  const nb = 'rounded-lg border border-white/10 p-1.5 text-zinc-400! hover:text-white! hover:border-white/25 disabled:opacity-30 disabled:pointer-events-none';
+  const nb = 'rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 text-zinc-400! hover:text-white! hover:bg-white/[0.08] disabled:opacity-30 disabled:pointer-events-none transition-colors';
   return (
     <div>
       <div className="flex gap-1.5 mb-3 flex-wrap items-center">
         {([['today', 'Day'], [7, '7 days'], [14, '14 days'], [30, '30 days'], ['custom', 'Custom']] as const).map(([v, l]) => <button key={v} onClick={() => { setMode(v); setAnchor(today()); }} aria-pressed={mode === v}
-          className={`rounded-full border px-3 py-1 text-[13px] ${mode === v ? 'border-cyan-300 bg-cyan-300/15 text-white! font-semibold' : 'border-white/10 text-zinc-300!'}`}>{l}</button>)}
+          className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${mode === v ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-100! font-semibold' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300! hover:text-white!'}`}>{l}</button>)}
       </div>
       {span > 0 && (
         <div className="flex items-center gap-2 mb-4">
           <button className={nb} onClick={() => shift(-1)} aria-label={span === 1 ? 'Previous day' : 'Previous period'}><ChevronLeft size={16} /></button>
-          <div className="min-w-[180px] text-center text-white font-semibold">{rangeName}</div>
+          <div className="min-w-[180px] text-center text-white font-semibold" style={num}>{rangeName}</div>
           <button className={nb} onClick={() => shift(1)} disabled={anchor >= today()} aria-label={span === 1 ? 'Next day' : 'Next period'}><ChevronRight size={16} /></button>
-          {anchor !== today() && <button onClick={() => setAnchor(today())} className="rounded-lg border border-white/10 px-2.5 py-1 text-[13px] text-zinc-300! hover:text-white!">Today</button>}
+          {anchor !== today() && <button onClick={() => setAnchor(today())} className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[13px] text-zinc-300! hover:text-white!">Today</button>}
           <span className="hidden lg:inline ml-auto text-[11px] text-zinc-600">← → to step</span>
         </div>
       )}
@@ -1020,16 +1051,18 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
           <input className={`${field} !w-auto`} type="date" aria-label="To date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} />
         </div>
       )}
+      <div className="grid gap-4 xl:grid-cols-2 items-start">
+      <div className={panel}>
       <div className={label}>Points earned</div>
-      <h2 className={h2} style={{ margin: '4px 0 0' }}>{ptsAll ? `${ptsAll} pts` : 'No points yet'}<span className="text-[13px] font-normal text-zinc-500"> · {pointed.length} pointed task{pointed.length === 1 ? '' : 's'} done{unpointed ? ` · ${unpointed} unpointed` : ''}</span></h2>
-      <div className="flex h-4 rounded-full overflow-hidden bg-white/10 my-2.5" role="img" aria-label="Share of points by category">
+      <div className={`${h2} mt-2`} style={num}><span style={{ color: ptsAll ? ACC.org : undefined }} className={ptsAll ? '' : 'text-[22px] text-zinc-300'}>{ptsAll ? `${ptsAll}` : 'No points yet'}</span>{ptsAll > 0 && <span className="text-[14px] font-normal tracking-normal text-zinc-500">pts</span>}<span className="text-[12.5px] font-normal tracking-normal text-zinc-500">{pointed.length} pointed task{pointed.length === 1 ? '' : 's'} done{unpointed ? ` · ${unpointed} unpointed` : ''}</span></div>
+      <div className="flex h-1.5 gap-px rounded-full overflow-hidden bg-white/[0.07] mt-4 mb-3" role="img" aria-label="Share of points by category">
         {ptsAll > 0 && CAT_KEYS.map(k => <div key={k} className={CATS[k].bar} style={{ width: `${ptsTot[k] / ptsAll * 100}%` }} />)}
       </div>
       <div className="grid grid-cols-3 gap-2.5">
         {CAT_KEYS.map(k => (
           <div key={k} className="flex flex-col gap-0.5">
-            <b className="text-2xl text-white font-semibold tabular-nums">{ptsTot[k]}<span className="text-[13px] text-zinc-500 font-normal"> pts</span></b>
-            <span className="text-[13px] text-zinc-400 flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}{ptsAll ? ` · ${Math.round(ptsTot[k] / ptsAll * 100)}%` : ''}</span>
+            <b className="text-[22px] leading-tight text-white font-semibold tabular-nums">{ptsTot[k]}<span className="text-[12px] text-zinc-500 font-normal"> pts</span></b>
+            <span className="text-[12px] text-zinc-400 flex items-center gap-1.5" style={num}><span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}{ptsAll ? ` · ${Math.round(ptsTot[k] / ptsAll * 100)}%` : ''}</span>
           </div>
         ))}
       </div>
@@ -1041,7 +1074,7 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
           return (
             <button key={k} onClick={() => { setAnchor(k); setMode('today'); }} className="flex-1 min-w-0 h-full flex flex-col justify-end gap-1 hover:opacity-80" title={`${k}: ${t} pts. Click to see this day`}>
               {t > 0 && range <= 14 && <div className="text-[10px] text-zinc-400 text-center tabular-nums">{t}</div>}
-              <div className="flex flex-col-reverse rounded-[5px] overflow-hidden bg-white/10" style={{ height: `${t / ptsMax * 100}%`, minHeight: t ? 3 : 0 }}>
+              <div className="flex flex-col-reverse rounded-[4px] overflow-hidden bg-white/[0.07]" style={{ height: `${t / ptsMax * 100}%`, minHeight: t ? 3 : 0 }}>
                 {CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ height: `${p[c] / Math.max(1, t) * 100}%` }} />)}
               </div>
               <div className="text-[11px] text-zinc-500 text-center">{showDn ? dn(k) : ''}</div>
@@ -1053,28 +1086,30 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
       {pointed.length > 0 && (
         <div className="flex flex-col gap-1 mt-3">
           {pointed.slice(0, 8).map(t => (
-            <div key={t.id} className="flex items-center gap-2 text-sm min-w-0">
-              <span className={`h-2 w-2 shrink-0 rounded-full ${CATS[t.cat].dot}`} />
+            <div key={t.id} className="flex items-center gap-2 text-[13.5px] min-w-0 py-0.5">
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CATS[t.cat].dot}`} />
               <span className="truncate text-zinc-200 flex-1 min-w-0">{t.title}</span>
               {t.ptsBy === 'claude' && <span className="text-violet-300 text-[11px]" title={t.ptsNote || 'Points set by Claude'}>✦</span>}
-              <span className="font-mono text-[13px] text-cyan-300 tabular-nums">+{earnedPts(t)}</span>
+              <span className="shrink-0 rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 text-[11px] font-medium leading-[18px] text-cyan-200" style={num}>+{earnedPts(t)}</span>
             </div>
           ))}
           {pointed.length > 8 && <div className="text-[12px] text-zinc-500">+{pointed.length - 8} more</div>}
         </div>
       )}
       <div className="text-[11px] text-zinc-600 mt-2" title="The old reward: 1 point per 10 minutes tracked. Not part of your score.">Legacy (time-based): {legacyPts} pts</div>
+      </div>
 
-      <div className={`${label} mt-7`}>Time allocation</div>
-      <h2 className={h2} style={{ margin: '4px 0 0' }}>{all ? `${fmtDur(all)} tracked` : 'Nothing tracked yet'}</h2>
-      <div className="flex h-4 rounded-full overflow-hidden bg-white/10 my-2.5" role="img" aria-label="Share of time by category">
+      <div className={panel}>
+      <div className={label}>Time allocation</div>
+      <div className={`${h2} mt-2`} style={num}><span className={all ? '' : 'text-[22px] text-zinc-300'}>{all ? fmtDur(all) : 'Nothing tracked yet'}</span>{all > 0 && <span className="text-[14px] font-normal tracking-normal text-zinc-500">tracked</span>}</div>
+      <div className="flex h-1.5 gap-px rounded-full overflow-hidden bg-white/[0.07] mt-4 mb-3" role="img" aria-label="Share of time by category">
         {all > 0 && CAT_KEYS.map(k => <div key={k} className={CATS[k].bar} style={{ width: `${tot[k] / all * 100}%` }} />)}
       </div>
       <div className="grid grid-cols-3 gap-2.5">
         {CAT_KEYS.map(k => (
           <div key={k} className="flex flex-col gap-0.5">
-            <b className="text-2xl text-white font-semibold">{fmtDur(tot[k])}</b>
-            <span className="text-[13px] text-zinc-400 flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}{all ? ` · ${Math.round(tot[k] / all * 100)}%` : ''}</span>
+            <b className="text-[22px] leading-tight text-white font-semibold" style={num}>{fmtDur(tot[k])}</b>
+            <span className="text-[12px] text-zinc-400 flex items-center gap-1.5" style={num}><span className={`h-2 w-2 rounded-full ${CATS[k].dot}`} />{CATS[k].label}{all ? ` · ${Math.round(tot[k] / all * 100)}%` : ''}</span>
           </div>
         ))}
       </div>
@@ -1083,8 +1118,8 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
         {list.length ? list.map(a => (
           <div key={a.label + a.cat} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-1 items-center text-sm">
             <span className="flex items-center gap-2 min-w-0 break-words text-zinc-200"><button onClick={() => setActivityCat({ taskId: a.taskId, note: a.note }, NEXT_CAT[a.cat])} title={`${CATS[a.cat].label}: click to change this activity`} aria-label={`Category: ${CATS[a.cat].label}`} className="p-1 -m-1 shrink-0"><span className={`block h-2 w-2 rounded-full ${CATS[a.cat].dot}`} /></button>{a.label}</span>
-            <span className="font-mono text-[13px] text-zinc-300">{fmtDur(a.ms)}</span>
-            <div className="col-span-2 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className={`h-full ${CATS[a.cat].bar}`} style={{ width: `${a.ms / top * 100}%` }} /></div>
+            <span className="text-[13px] text-zinc-300" style={num}>{fmtDur(a.ms)}</span>
+            <div className="col-span-2 h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className={`h-full ${CATS[a.cat].bar}`} style={{ width: `${a.ms / top * 100}%` }} /></div>
           </div>
         )) : <div className="text-zinc-500 py-2">Track something and it shows up here.</div>}
       </div>
@@ -1095,7 +1130,7 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
           const p = per[k], t = p.work + p.learn + p.life;
           return (
             <button key={k} onClick={() => { setAnchor(k); setMode('today'); }} className="flex-1 min-w-0 h-full flex flex-col justify-end gap-1 hover:opacity-80" title={`${k}: ${fmtDur(t)}. Click to see this day`}>
-              <div className="flex flex-col-reverse rounded-[5px] overflow-hidden bg-white/10" style={{ height: `${t / max * 100}%` }}>
+              <div className="flex flex-col-reverse rounded-[4px] overflow-hidden bg-white/[0.07]" style={{ height: `${t / max * 100}%` }}>
                 {CAT_KEYS.map(c => <div key={c} className={CATS[c].bar} style={{ height: `${p[c] / Math.max(1, t) * 100}%` }} />)}
               </div>
               <div className="text-[11px] text-zinc-500 text-center">{showDn ? dn(k) : ''}</div>
@@ -1104,8 +1139,13 @@ export function StatsTab({ s, tasks, entries, labelOf }: { s: TrackState; tasks:
         })}
       </div>
       </>}
-      <div className={`${label} mt-6`}>Tasks and focus blocks</div>
-      <h2 className={h2} style={{ margin: '4px 0 0' }}>{doneTasks.length} tasks done · {blocks} focus blocks</h2>
+      </div>
+      </div>
+      <div className={`${panel} mt-4 flex items-center gap-x-6 gap-y-2 flex-wrap`}>
+        <span className={label}>Tasks and focus blocks</span>
+        <span className="text-[13.5px] text-zinc-400" style={num}><b className="text-[20px] font-semibold text-white">{doneTasks.length}</b> tasks done</span>
+        <span className="text-[13.5px] text-zinc-400" style={num}><b className="text-[20px] font-semibold text-white">{blocks}</b> focus blocks</span>
+      </div>
     </div>
   );
 }
