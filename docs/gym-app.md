@@ -110,7 +110,10 @@ The MCP server (`my-aws-environment/terraform/mcp`, tool `gym_history`) has a JS
   date, `raw_logs` = `open` | `finished`, like `Body Weight`). The first ticked set writes `open`; Finish and
   Discard write `finished`. It rides the same queue, so it works offline, and every device agrees. The `/app` hub also
   reads these markers for "last workout" and the 14-day dots (cached in `hub_gym_days_v1`). "Resume"
-  shows when the marker is `open`. With no marker (older days) the device's own `peak_active_session` draft
+  shows when the marker is `open`. The hub's Gym panel/tile also shows a **strength trend** (`src/app/lib/liftTrend.ts`):
+  it fetches bench, squat, barbell row and weighted pull-up history itself (cached in `hub_lift_rows_v1`, seeded from
+  `peak_history_cache` on first visit), takes the best Epley e1RM per session (pull-ups as total load), and calls
+  each lift up / flat / down from the least-squares slope over its last 5 sessions (±1% = flat). With no marker (older days) the device's own `peak_active_session` draft
   (version 2, today only, needs a ticked set) is used, then the fallback "today has app-logged sets and this
   device's `peak_finished_date` is not today".
 - Last good history per exercise is kept in `peak_history_cache`, and `sw.js` caches the app shell and pictures,
