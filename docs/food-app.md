@@ -18,7 +18,7 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
   unclipped glow so popovers show), amber `ACC.food` accent, macro colours `ACC.protein/carbs/fat`, rose `ACC.late` for
   over target, uppercase labels, tabular numbers. Tokens in `ui.ts`. Never use `<section>` for cards (global CSS pads it).
 - Phone (< 1024px): header ("‹ Apps", title, sync), segmented tab row, one column per tab.
-- Desktop (Tailwind `lg`, ≥ 1024px, container up to 1680px): one header row with "‹ Apps", segmented tabs and (Today) the date stepper.
+- Desktop (Tailwind `lg`, ≥ 1024px, container up to 1760px, same frame as the hub): one header row with "‹ Apps", segmented tabs and (Today) the date stepper.
   Today = a hero row (Fuel ring, Macros meters, Budget "Base − Food + Exercise"), then meals with Protein/Carbs/Fat/kcal columns
   on the left and sticky 7-day kcal/weight charts on the right;
   Recipes = list | detail/editor split pane (`useIsDesktop()` in `ui.ts`); Trends = wide kcal chart, protein + weight side by side;

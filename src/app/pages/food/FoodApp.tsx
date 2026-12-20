@@ -62,9 +62,9 @@ export function FoodApp() {
   const pick = (k: Tab) => { if (k === 'recipes' && tab === 'recipes') setRecipeId(null); setTab(k); };
 
   // Phone: header, tab row, then the tab (one column). Desktop (lg, >= 1024px): one header row with tabs and the date stepper,
-  // each tab lays itself out in columns across a wide container (up to 1680px). Same page frame as the /app hub.
+  // each tab lays itself out in columns across a wide container (up to 1760px, like the hub). Same page frame as the /app hub.
   return (
-    <div className="w-full max-w-xl lg:max-w-[1680px] mx-auto px-4 lg:px-8 py-6 sm:py-8 flex flex-col gap-4 lg:gap-5 pb-10 text-zinc-200"
+    <div className="w-full max-w-xl lg:max-w-[1760px] mx-auto px-4 lg:px-8 2xl:px-12 py-6 sm:py-10 flex flex-col gap-4 lg:gap-5 text-zinc-200"
       style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
       <header className="flex items-end justify-between gap-3 lg:items-center lg:justify-start lg:gap-8">
         <div className="flex flex-col gap-1.5 min-w-0">
