@@ -101,7 +101,8 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
   most recently.
 
 The MCP server (`my-aws-environment/terraform/mcp`, tool `gym_history`) has a JS port of the main-lift replay
-(`src/gymPlan.mjs`). Change the progression rules in both places.
+(`src/gymPlan.mjs`), and the Android app (`track-android`, `data/GymPlan.kt`, fixtures from `tools/gym-fixtures.mjs`) has
+a Kotlin port. Change the progression rules in all three places (Android: new APK via `build-apk.sh` + `publish-update.sh`).
 
 ## Offline behaviour
 
