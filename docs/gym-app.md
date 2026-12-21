@@ -94,6 +94,11 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - **Main lifts** (bench, squat, weighted pull-up): top set + back-offs on a 4-week wave; estimated max replayed
   from history; deload every 4th cycle or after two misses. A miss floors the max at 95% of the 60-day best, or 97.5% when it was one rep short at the target weight. **Accessories**: double progression, 8-12 reps.
   Barbell accessories snap to 5 lb. Back-offs never drive progression; the top set does.
+- **Effort indicator** (display only, no rule change; `effortCheck` / `effortTrend` in `gymPlan.ts`): top sets are
+  prescribed at ~1 rep in reserve, so reps past the target at the target weight read as "+1 (~0 in reserve)" (+2 or more:
+  the target was light). It pairs that with how many back-offs hit their weight × reps. Shown live under a main lift in
+  `WorkoutSession` once sets are ticked, per session in `ExerciseHistory`, and as a trend over the last 6 sessions
+  (overshooting is flagged only when the back-offs fell short). Web only; the MCP and Android ports don't show it.
 - **The timeline** (`SessionStrip`) is: logged sessions since the plan started (skipped days between them, from `missedDays()`, show as red "Missed" cards and use up their slot in the week), then the next sessions. Sessions
   still due this calendar week use this week's numbers; later ones use the +1 week projection (the plan can
   only project one week ahead).

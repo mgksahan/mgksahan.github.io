@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen, Utensils, Copy } from 'lucide-react';
 import { Burn, FoodEntry, Meal, saveFood, removeFood, uid, useRecipes } from '../../lib/trackStore';
-import { MEALS, MEAL_LABEL, Targets, portionText, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
+import { MEALS, MEAL_LABEL, Targets, portionText, qtyNumber, scaleEntry, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
 import { Chart, BalanceChart } from './FoodTrends';
 import { field, btnPrimary, btnGhost, label, tag, MACRO, WEIGHT, fmtN, fmtDay, h2Style } from './ui';
@@ -232,9 +232,22 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
   const recipes = useRecipes();
   const recipe = f.recipeId ? recipes[f.recipeId] : undefined;
   const set = <K extends keyof FoodEntry>(k: K, v: FoodEntry[K]) => setF(x => ({ ...x, [k]: v }));
+  // Changing the amount scales the macros from the saved entry: "1 piece" -> "3 pieces" is x3. Typing a macro by hand
+  // makes that the new reference, so later amount changes scale from what you typed.
+  const base = useRef({ n: qtyNumber(init.qty) ?? 1, e: init, qty: init.qty || '1' });
+  const ratio = (() => { const n = qtyNumber(f.qty); return n && n > 0 ? n / base.current.n : 1; })();
+  const setQty = (qty: string) => {
+    const n = qtyNumber(qty);
+    setF(x => (n && n > 0 && !isNew ? { ...x, qty, ...scaleEntry(base.current.e, n / base.current.n) } : { ...x, qty }));
+  };
+  const setMacro = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number | undefined) => setF(x => {
+    const next = { ...x, [k]: v };
+    base.current = { n: qtyNumber(x.qty) ?? base.current.n, e: next, qty: x.qty || base.current.qty };
+    return next;
+  });
   const num = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => (
     <label className="flex flex-col gap-1"><span className={label}>{k === 'kcal' ? 'kcal' : `${k} g`}</span>
-      <input className={field} inputMode="decimal" type="number" min={0} step="any" value={f[k] || ''} onChange={e => set(k, Number(e.target.value) || 0)} /></label>
+      <input className={field} inputMode="decimal" type="number" min={0} step="any" value={f[k] || ''} onChange={e => setMacro(k, Number(e.target.value) || 0)} /></label>
   );
   const ok = f.name.trim().length > 0;
   const save = () => {
@@ -258,12 +271,18 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
       )}
       <input className={field} placeholder="What was it? e.g. Chicken rice" value={f.name} onChange={e => set('name', e.target.value)} autoFocus={isNew} />
       <div className="grid grid-cols-2 gap-2">
-        <input className={field} placeholder="Amount, e.g. 1 bowl" value={f.qty ?? ''} onChange={e => set('qty', e.target.value)} />
+        <input className={field} placeholder="Amount, e.g. 1 bowl" value={f.qty ?? ''} onChange={e => setQty(e.target.value)} aria-label="Amount" />
         <select className={field} value={f.meal} onChange={e => set('meal', e.target.value as Meal)} aria-label="Meal">{MEALS.map(m => <option key={m} value={m}>{MEAL_LABEL[m]}</option>)}</select>
       </div>
+      {!isNew && Math.abs(ratio - 1) > 0.001 && (
+        <div className="-mt-1 text-[12px] text-amber-200/90" style={tnum}>
+          Scaled ×{Math.round(ratio * 100) / 100} from {base.current.qty} ({fmtN(base.current.e.kcal)} kcal)
+          <button type="button" onClick={() => setF(x => ({ ...x, qty: base.current.qty === '1' && !init.qty ? '' : base.current.qty, ...scaleEntry(base.current.e, 1) }))} className="ml-2 text-zinc-400! hover:text-white! underline">Reset</button>
+        </div>
+      )}
       <div className="grid grid-cols-4 gap-2">{num('kcal')}{num('protein')}{num('carbs')}{num('fat')}</div>
       <div className="grid grid-cols-3 gap-2">
-        <label className="flex flex-col gap-1"><span className={label}>Fibre g</span><input className={field} type="number" inputMode="decimal" min={0} step="any" value={f.fibre ?? ''} onChange={e => set('fibre', e.target.value === '' ? undefined : Number(e.target.value))} /></label>
+        <label className="flex flex-col gap-1"><span className={label}>Fibre g</span><input className={field} type="number" inputMode="decimal" min={0} step="any" value={f.fibre ?? ''} onChange={e => setMacro('fibre', e.target.value === '' ? undefined : Number(e.target.value))} /></label>
         <label className="flex flex-col gap-1"><span className={label}>Time</span><input className={field} type="time" value={f.time ?? ''} onChange={e => set('time', e.target.value || undefined)} /></label>
         <label className="flex flex-col gap-1"><span className={label}>Date</span><input className={field} type="date" value={f.date} onChange={e => e.target.value && set('date', e.target.value)} /></label>
       </div>

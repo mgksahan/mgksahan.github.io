@@ -269,7 +269,7 @@ export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: num
   let E = Math.max(...seed.map(s => s.best || epley(s.top.lb, Math.min(s.top.reps, 10))));
   const eHistory: { date: string; E: number }[] = [{ date: PLAN_START, E }];
 
-  let phase: Phase = 1;
+  let phase = 1 as Phase;
   let cycle = 1;
   let misses = 0;
   let reason = 'Week 1 of the plan.';
@@ -515,4 +515,51 @@ export function lastAssignedDay(history: Record<string, FitnessRow[]>): { day: n
 export function nextDayIndex(history: Record<string, FitnessRow[]>): number {
   const { day } = lastAssignedDay(history);
   return day === 0 ? 1 : (day % 5) + 1;
+}
+
+// --- Effort check (indicator only; does not change progression) ---
+//
+// Top sets are prescribed at ~1 rep in reserve. Doing more reps than the target at the target weight means
+// you went closer to failure (+1 ≈ 0 in reserve). Clean extra reps are fine: the max goes up by what you did.
+// What they can cost is back-off volume, so the check pairs the overshoot with how the back-offs held.
+export interface EffortCheck {
+  extra: number | null;        // reps over target at the target weight (null: top set was lighter than the target)
+  backoffsHeld: number;        // back-off sets at >= the back-off weight with the target reps
+  backoffsDone: number;        // back-off sets logged
+  backoffsPlanned: number;
+  verdict: 'on-target' | 'overshoot-ok' | 'overshoot-cost' | 'short' | 'light';
+  text: string;
+}
+
+// sets: working sets (no warm-ups), same units as the targets (pull-ups: total load)
+export function effortCheck(top: { lb: number; reps: number }, backoff: { sets: number; reps: number; lb: number }, sets: { lb: number; reps: number }[]): EffortCheck | null {
+  if (!sets.length) return null;
+  const ti = sets.reduce((b, s, i) => (s.lb > sets[b].lb || (s.lb === sets[b].lb && s.reps > sets[b].reps) ? i : b), 0);
+  const did = sets[ti];
+  const rest = sets.filter((_, i) => i !== ti);
+  const held = rest.filter(s => s.lb >= backoff.lb * 0.99 && s.reps >= backoff.reps).length;
+  const extra = did.lb >= top.lb * 0.99 ? did.reps - top.reps : null;
+  const bo = { backoffsHeld: held, backoffsDone: rest.length, backoffsPlanned: backoff.sets };
+  const boText = rest.length ? `back-offs ${held}/${backoff.sets}` : '';
+  const allHeld = held >= backoff.sets;
+  if (extra === null) return { extra, ...bo, verdict: 'light', text: ['Top set under target weight', boText].filter(Boolean).join(' · ') };
+  if (extra < 0) return { extra, ...bo, verdict: 'short', text: [`${-extra} rep${extra === -1 ? '' : 's'} short`, boText].filter(Boolean).join(' · ') };
+  if (extra === 0) return { extra, ...bo, verdict: 'on-target', text: ['On target (~1 in reserve)', boText].filter(Boolean).join(' · ') };
+  const over = `+${extra} rep${extra === 1 ? '' : 's'} (${extra === 1 ? '~0 in reserve' : 'target was light'})`;
+  if (rest.length && !allHeld) return { extra, ...bo, verdict: 'overshoot-cost', text: `${over} · ${boText}: cost volume` };
+  return { extra, ...bo, verdict: 'overshoot-ok', text: [over, rest.length ? `${boText} held` : ''].filter(Boolean).join(' · ') };
+}
+
+// Over recent sessions: did overshooting the top set cost back-off volume? null until there's an overshoot to judge.
+export function effortTrend(checks: EffortCheck[]): { overs: number; n: number; costly: number; text: string } | null {
+  const n = checks.length;
+  const overs = checks.filter(c => c.verdict === 'overshoot-ok' || c.verdict === 'overshoot-cost');
+  if (!overs.length) return null;
+  const costly = overs.filter(c => c.verdict === 'overshoot-cost').length;
+  const text = costly === 0
+    ? `Went past target ${overs.length} of ${n} sessions and back-offs held every time: the extra reps aren't costing volume.`
+    : costly * 2 >= overs.length
+      ? `Went past target ${overs.length} of ${n} sessions; back-offs fell short ${costly} of those times. Stop at the target (1 in reserve) to keep back-off volume.`
+      : `Went past target ${overs.length} of ${n} sessions; back-offs fell short ${costly} time${costly === 1 ? '' : 's'}. Mostly fine: stop at target on days the top set feels slow.`;
+  return { overs: overs.length, n, costly, text };
 }

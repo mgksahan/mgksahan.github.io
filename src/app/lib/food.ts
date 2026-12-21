@@ -240,3 +240,31 @@ export function portionEntry(r: Recipe, p: Portion) {
     source: (sources.has('estimate') ? 'estimate' : sources.size === 1 && sources.has('label') ? 'label' : 'manual') as FoodEntry['source'],
   };
 }
+
+// --- amounts ---
+const UNICODE_FRAC: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 };
+/** The leading number of an amount: "3 pieces" 3, "1/4 cup" 0.25, "1 1/2 cups" 1.5, "½ bowl" 0.5, "x2" 2. null when there is none. */
+export function qtyNumber(qty: string | undefined): number | null {
+  const s = (qty || '').trim().replace(/^[x×]\s*/i, '');
+  let m = s.match(/^(\d+)\s+(\d+)\/(\d+)/);
+  if (m && +m[3]) return +m[1] + +m[2] / +m[3];
+  m = s.match(/^(\d+(?:\.\d+)?)\s*([½⅓⅔¼¾⅛])/);
+  if (m) return +m[1] + UNICODE_FRAC[m[2]];
+  m = s.match(/^(\d+)\/(\d+)/);
+  if (m) return +m[2] ? +m[1] / +m[2] : null;
+  m = s.match(/^(\d*\.?\d+)/);
+  if (m) return +m[1];
+  if (s[0] in UNICODE_FRAC) return UNICODE_FRAC[s[0]];
+  return null;
+}
+
+/** Macros (and a recipe portion) scaled by `ratio`: kcal whole, grams to 1 decimal. */
+export function scaleEntry<T extends Pick<FoodEntry, 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'portion'>>(e: T, ratio: number): Pick<FoodEntry, 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'portion'> {
+  const r1 = (n: number) => Math.round(n * ratio * 10) / 10;
+  const p = e.portion;
+  const portion: Portion | undefined = !p ? undefined : 'grams' in p ? { grams: r1(p.grams) } : 'servings' in p ? { servings: Math.round(p.servings * ratio * 100) / 100 } : { fraction: p.fraction * ratio };
+  return {
+    kcal: Math.round((e.kcal || 0) * ratio), protein: r1(e.protein || 0), carbs: r1(e.carbs || 0), fat: r1(e.fat || 0),
+    fibre: e.fibre != null ? r1(e.fibre) : undefined, portion,
+  };
+}
