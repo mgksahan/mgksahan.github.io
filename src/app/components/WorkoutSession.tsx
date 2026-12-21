@@ -437,15 +437,14 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
               </div>
 
               {b.isMain && (() => {
-                // Effort: reps past the top-set target (prescribed at ~1 in reserve) and whether the back-offs held
+                // Top set tagged F = "that was my last rep": show whether the back-offs held (green) or fell short (amber)
                 const p = plans[Number(b.key)];
-                if (!p || Array.isArray(p) || p.phase === 'deload') return null;
+                if (!p || Array.isArray(p)) return null;
                 const work = d.sets.filter(x => x.done && x.type !== 'warm-up' && x.lb > 0 && x.reps > 0);
-                const ef = work.length ? effortCheck({ lb: toAdded(p.top.lb, p.isPullUp), reps: p.top.reps }, { ...p.backoff, lb: toAdded(p.backoff.lb, p.isPullUp) }, work) : null;
-                if (!ef || ef.verdict === 'light') return null;
-                const tone = ef.verdict === 'overshoot-cost' || ef.verdict === 'short' ? 'border-amber-300/25 bg-amber-300/[0.06] text-amber-100' : ef.verdict === 'overshoot-ok' ? 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-100' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300';
-                const tip = ef.verdict === 'overshoot-ok' && ef.backoffsDone === 0 ? ' Fine if it wasn’t a grind: max goes up. Watch the back-offs.' : '';
-                return <div className={`rounded-xl border px-3 py-2 text-[12px] ${tone}`} style={tnum}><span className="font-semibold">Effort · </span>{ef.text}{tip}</div>;
+                const ef = effortCheck({ ...p.backoff, lb: toAdded(p.backoff.lb, p.isPullUp) }, work);
+                if (!ef) return null;
+                const tone = ef.verdict === 'cost' ? 'border-amber-300/25 bg-amber-300/[0.06] text-amber-100' : 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-100';
+                return <div className={`rounded-xl border px-3 py-2 text-[12px] ${tone}`} style={tnum}>{ef.text}</div>;
               })()}
 
               <button onClick={() => addSet(b)} className="w-full py-2 rounded-xl border border-dashed border-white/15 text-xs font-medium text-zinc-400! hover:text-white! hover:border-white/30 flex items-center justify-center gap-1 cursor-pointer">

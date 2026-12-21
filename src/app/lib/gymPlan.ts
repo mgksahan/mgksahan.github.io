@@ -519,47 +519,44 @@ export function nextDayIndex(history: Record<string, FitnessRow[]>): number {
 
 // --- Effort check (indicator only; does not change progression) ---
 //
-// Top sets are prescribed at ~1 rep in reserve. Doing more reps than the target at the target weight means
-// you went closer to failure (+1 ≈ 0 in reserve). Clean extra reps are fine: the max goes up by what you did.
-// What they can cost is back-off volume, so the check pairs the overshoot with how the back-offs held.
+// Top sets are prescribed at ~1 rep in reserve. Tagging the top set F (failure) means "that was my last rep".
+// Going there is fine on its own (the max goes up by what you did); what it can cost is back-off volume.
+// So a tagged top set is paired with how the back-offs held: green when they all hit, amber when any fell short.
+// Untagged top sets show nothing.
 export interface EffortCheck {
-  extra: number | null;        // reps over target at the target weight (null: top set was lighter than the target)
   backoffsHeld: number;        // back-off sets at >= the back-off weight with the target reps
   backoffsDone: number;        // back-off sets logged
   backoffsPlanned: number;
-  verdict: 'on-target' | 'overshoot-ok' | 'overshoot-cost' | 'short' | 'light';
+  verdict: 'pending' | 'held' | 'cost';   // pending: no back-offs logged yet
   text: string;
 }
 
-// sets: working sets (no warm-ups), same units as the targets (pull-ups: total load)
-export function effortCheck(top: { lb: number; reps: number }, backoff: { sets: number; reps: number; lb: number }, sets: { lb: number; reps: number }[]): EffortCheck | null {
+// sets: working sets (no warm-ups), same units as the back-off target (pull-ups: total load). null unless the top
+// set (heaviest, then most reps) is tagged failure.
+export function effortCheck(backoff: { sets: number; reps: number; lb: number }, sets: { lb: number; reps: number; type?: string }[]): EffortCheck | null {
   if (!sets.length) return null;
   const ti = sets.reduce((b, s, i) => (s.lb > sets[b].lb || (s.lb === sets[b].lb && s.reps > sets[b].reps) ? i : b), 0);
-  const did = sets[ti];
+  if (sets[ti].type !== 'failure') return null;
   const rest = sets.filter((_, i) => i !== ti);
   const held = rest.filter(s => s.lb >= backoff.lb * 0.99 && s.reps >= backoff.reps).length;
-  const extra = did.lb >= top.lb * 0.99 ? did.reps - top.reps : null;
   const bo = { backoffsHeld: held, backoffsDone: rest.length, backoffsPlanned: backoff.sets };
-  const boText = rest.length ? `back-offs ${held}/${backoff.sets}` : '';
-  const allHeld = held >= backoff.sets;
-  if (extra === null) return { extra, ...bo, verdict: 'light', text: ['Top set under target weight', boText].filter(Boolean).join(' · ') };
-  if (extra < 0) return { extra, ...bo, verdict: 'short', text: [`${-extra} rep${extra === -1 ? '' : 's'} short`, boText].filter(Boolean).join(' · ') };
-  if (extra === 0) return { extra, ...bo, verdict: 'on-target', text: ['On target (~1 in reserve)', boText].filter(Boolean).join(' · ') };
-  const over = `+${extra} rep${extra === 1 ? '' : 's'} (${extra === 1 ? '~0 in reserve' : 'target was light'})`;
-  if (rest.length && !allHeld) return { extra, ...bo, verdict: 'overshoot-cost', text: `${over} · ${boText}: cost volume` };
-  return { extra, ...bo, verdict: 'overshoot-ok', text: [over, rest.length ? `${boText} held` : ''].filter(Boolean).join(' · ') };
+  if (!rest.length) return { ...bo, verdict: 'pending', text: 'Last rep on top set · watch the back-offs' };
+  const missed = rest.length - held;
+  if (missed === 0) return { ...bo, verdict: 'held', text: `Last rep on top set · back-offs ${held}/${backoff.sets} held` };
+  return { ...bo, verdict: 'cost', text: `Last rep on top set · ${missed} back-off${missed === 1 ? '' : 's'} short: cost volume` };
 }
 
-// Over recent sessions: did overshooting the top set cost back-off volume? null until there's an overshoot to judge.
-export function effortTrend(checks: EffortCheck[]): { overs: number; n: number; costly: number; text: string } | null {
+// Over recent sessions that went to the last rep: did it cost back-off volume? null when none did.
+export function effortTrend(checks: (EffortCheck | null)[]): { lastReps: number; n: number; costly: number; text: string } | null {
   const n = checks.length;
-  const overs = checks.filter(c => c.verdict === 'overshoot-ok' || c.verdict === 'overshoot-cost');
-  if (!overs.length) return null;
-  const costly = overs.filter(c => c.verdict === 'overshoot-cost').length;
+  const tagged = checks.filter((c): c is EffortCheck => !!c && c.verdict !== 'pending');
+  if (!tagged.length) return null;
+  const costly = tagged.filter(c => c.verdict === 'cost').length;
+  const lead = `Last ${n} sessions: ${tagged.length} went to your last rep`;
   const text = costly === 0
-    ? `Went past target ${overs.length} of ${n} sessions and back-offs held every time: the extra reps aren't costing volume.`
-    : costly * 2 >= overs.length
-      ? `Went past target ${overs.length} of ${n} sessions; back-offs fell short ${costly} of those times. Stop at the target (1 in reserve) to keep back-off volume.`
-      : `Went past target ${overs.length} of ${n} sessions; back-offs fell short ${costly} time${costly === 1 ? '' : 's'}. Mostly fine: stop at target on days the top set feels slow.`;
-  return { overs: overs.length, n, costly, text };
+    ? `${lead}, back-offs held every time. It isn't costing volume.`
+    : costly * 2 >= tagged.length
+      ? `${lead}, back-offs fell short ${costly} of those times. Leave a rep in the tank to keep back-off volume.`
+      : `${lead}, back-offs fell short ${costly} time${costly === 1 ? '' : 's'}. Mostly fine.`;
+  return { lastReps: tagged.length, n, costly, text };
 }

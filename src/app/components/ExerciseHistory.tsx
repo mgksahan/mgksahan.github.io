@@ -60,19 +60,19 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
       const top = sets.reduce<{ lb: number; reps: number } | null>((b, x) => (!b || x.lb > b.lb || (x.lb === b.lb && x.reps > b.reps) ? x : b), null);
       if (!plan || !top) continue;
       out.set(r.workout_date, { ...plan.top, wave: plan.phase === 'deload' ? 'Deload' : `Wave ${plan.phase}`, did: top, hit: epley(top.lb, top.reps) >= epley(plan.top.lb, plan.top.reps) * 0.995,
-        effort: plan.phase === 'deload' ? null : effortCheck(plan.top, plan.backoff, sets) });
+        effort: effortCheck(plan.backoff, sets) });
     }
     return out;
   }, [sessions, rows, name, pullUpBw, bodyWeightLb]);
-  // Last 6 judged sessions (newest first in `sessions`): is going past the 1-in-reserve target costing back-off volume?
-  const trend = useMemo(() => effortTrend(sessions.map(r => targets.get(r.workout_date)?.effort).filter((e): e is EffortCheck => !!e).slice(0, 6)), [sessions, targets]);
+  // Last 6 judged sessions (newest first): of those with the top set tagged F (last rep), how often did the back-offs fall short?
+  const trend = useMemo(() => effortTrend(sessions.filter(r => targets.has(r.workout_date)).slice(0, 6).map(r => targets.get(r.workout_date)!.effort)), [sessions, targets]);
   if (!sessions.length) return null;
   const today = localToday();
   return (
     <div className="space-y-2">
       <Label>Sessions · {sessions.length}</Label>
       {trend && (
-        <div className={`rounded-xl border px-3 py-2 text-[12px] leading-relaxed ${trend.costly * 2 >= trend.overs ? 'border-amber-300/25 bg-amber-300/[0.05] text-amber-100' : 'border-emerald-300/20 bg-emerald-300/[0.04] text-zinc-300'}`}>
+        <div className={`rounded-xl border px-3 py-2 text-[12px] leading-relaxed ${trend.costly * 2 >= trend.lastReps ? 'border-amber-300/25 bg-amber-300/[0.05] text-amber-100' : 'border-emerald-300/20 bg-emerald-300/[0.04] text-zinc-300'}`}>
           <span className="font-semibold text-white">Effort · </span>{trend.text}
         </div>
       )}
@@ -103,8 +103,8 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
                     <span className={pillCls(t.hit ? 'gym' : 'rose')}>{t.hit ? 'Hit' : 'Missed'}</span>
                     <span className="text-zinc-400">Target {Math.round(t.lb)}×{t.reps} · did {Math.round(t.did.lb)}×{t.did.reps} · {t.wave}</span>
                   </div>
-                  {t.effort && t.effort.verdict !== 'short' && t.effort.verdict !== 'light' && (
-                    <div className={`mt-1 text-[11.5px] ${t.effort.verdict === 'overshoot-cost' ? 'text-amber-300' : t.effort.verdict === 'overshoot-ok' ? 'text-emerald-300/90' : 'text-zinc-500'}`} style={num}>
+                  {t.effort && (
+                    <div className={`mt-1 text-[11.5px] ${t.effort.verdict === 'cost' ? 'text-amber-300' : 'text-emerald-300/90'}`} style={num}>
                       Effort: {t.effort.text}
                     </div>
                   )}
