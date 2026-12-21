@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { localToday } from '../lib/gymPlan';
 import { X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { FitnessRow, MAIN_LIFTS, PLAN_START, epley, parseSets, planMainLift, toKg, workingSets } from '../lib/gymPlan';
+import { EffortCheck, FitnessRow, MAIN_LIFTS, PLAN_START, effortCheck, effortTrend, epley, parseSets, planMainLift, toKg, workingSets } from '../lib/gymPlan';
 import { displayName } from '../lib/exerciseMedia';
 import { STANDARDS, TIERS, TIER_BAR, TIER_TEXT, rankOf } from '../lib/strengthStandards';
 import { Label, num } from './appkit';
@@ -50,7 +50,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
     .sort((a, b) => b.workout_date.localeCompare(a.workout_date)), [rows]);
   // Main lifts: what the plan prescribed before each session (replayed from the history before it) vs what was done
   const targets = useMemo(() => {
-    const out = new Map<string, { lb: number; reps: number; wave: string; did: { lb: number; reps: number }; hit: boolean }>();
+    const out = new Map<string, { lb: number; reps: number; wave: string; did: { lb: number; reps: number }; hit: boolean; effort: EffortCheck | null }>();
     if (!MAIN_LIFTS.includes(name)) return out;
     for (const r of sessions) {
       if (r.workout_date < PLAN_START) continue;
@@ -59,15 +59,23 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
       const sets = workingSets(r).map(x => ({ ...x, lb: pullUpBw && x.lb < bw * 0.6 ? x.lb + bw : x.lb }));
       const top = sets.reduce<{ lb: number; reps: number } | null>((b, x) => (!b || x.lb > b.lb || (x.lb === b.lb && x.reps > b.reps) ? x : b), null);
       if (!plan || !top) continue;
-      out.set(r.workout_date, { ...plan.top, wave: plan.phase === 'deload' ? 'Deload' : `Wave ${plan.phase}`, did: top, hit: epley(top.lb, top.reps) >= epley(plan.top.lb, plan.top.reps) * 0.995 });
+      out.set(r.workout_date, { ...plan.top, wave: plan.phase === 'deload' ? 'Deload' : `Wave ${plan.phase}`, did: top, hit: epley(top.lb, top.reps) >= epley(plan.top.lb, plan.top.reps) * 0.995,
+        effort: plan.phase === 'deload' ? null : effortCheck(plan.top, plan.backoff, sets) });
     }
     return out;
   }, [sessions, rows, name, pullUpBw, bodyWeightLb]);
+  // Last 6 judged sessions (newest first in `sessions`): is going past the 1-in-reserve target costing back-off volume?
+  const trend = useMemo(() => effortTrend(sessions.map(r => targets.get(r.workout_date)?.effort).filter((e): e is EffortCheck => !!e).slice(0, 6)), [sessions, targets]);
   if (!sessions.length) return null;
   const today = localToday();
   return (
     <div className="space-y-2">
       <Label>Sessions · {sessions.length}</Label>
+      {trend && (
+        <div className={`rounded-xl border px-3 py-2 text-[12px] leading-relaxed ${trend.costly * 2 >= trend.overs ? 'border-amber-300/25 bg-amber-300/[0.05] text-amber-100' : 'border-emerald-300/20 bg-emerald-300/[0.04] text-zinc-300'}`}>
+          <span className="font-semibold text-white">Effort · </span>{trend.text}
+        </div>
+      )}
       <ul className="space-y-2">
         {sessions.slice(0, shown).map(r => {
           const types = r.set_types ? r.set_types.split(',') : [];
@@ -90,12 +98,17 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
               </div>
               {targets.get(r.workout_date) && (() => {
                 const t = targets.get(r.workout_date)!;
-                return (
+                return (<>
                   <div className="mt-1.5 flex items-center gap-2 text-[11.5px]" style={num}>
                     <span className={pillCls(t.hit ? 'gym' : 'rose')}>{t.hit ? 'Hit' : 'Missed'}</span>
                     <span className="text-zinc-400">Target {Math.round(t.lb)}×{t.reps} · did {Math.round(t.did.lb)}×{t.did.reps} · {t.wave}</span>
                   </div>
-                );
+                  {t.effort && t.effort.verdict !== 'short' && t.effort.verdict !== 'light' && (
+                    <div className={`mt-1 text-[11.5px] ${t.effort.verdict === 'overshoot-cost' ? 'text-amber-300' : t.effort.verdict === 'overshoot-ok' ? 'text-emerald-300/90' : 'text-zinc-500'}`} style={num}>
+                      Effort: {t.effort.text}
+                    </div>
+                  )}
+                </>);
               })()}
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {sets.map((s, i) => (

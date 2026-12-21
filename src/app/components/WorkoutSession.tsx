@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LineChart, StickyNote, Check, Plus, Trash2, X, Cloud, CloudOff, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { mediaFor, displayName } from '../lib/exerciseMedia';
-import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, parseSets, localToday } from '../lib/gymPlan';
+import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, parseSets, localToday, effortCheck } from '../lib/gymPlan';
 import { RestBar } from './RestBar';
 import { setRest, startRest } from '../lib/restTimer';
 import { NoteHistory, pastNotes } from './ExerciseNotes';
@@ -435,6 +435,18 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                   );
                 })}
               </div>
+
+              {b.isMain && (() => {
+                // Effort: reps past the top-set target (prescribed at ~1 in reserve) and whether the back-offs held
+                const p = plans[Number(b.key)];
+                if (!p || Array.isArray(p) || p.phase === 'deload') return null;
+                const work = d.sets.filter(x => x.done && x.type !== 'warm-up' && x.lb > 0 && x.reps > 0);
+                const ef = work.length ? effortCheck({ lb: toAdded(p.top.lb, p.isPullUp), reps: p.top.reps }, { ...p.backoff, lb: toAdded(p.backoff.lb, p.isPullUp) }, work) : null;
+                if (!ef || ef.verdict === 'light') return null;
+                const tone = ef.verdict === 'overshoot-cost' || ef.verdict === 'short' ? 'border-amber-300/25 bg-amber-300/[0.06] text-amber-100' : ef.verdict === 'overshoot-ok' ? 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-100' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300';
+                const tip = ef.verdict === 'overshoot-ok' && ef.backoffsDone === 0 ? ' Fine if it wasn’t a grind: max goes up. Watch the back-offs.' : '';
+                return <div className={`rounded-xl border px-3 py-2 text-[12px] ${tone}`} style={tnum}><span className="font-semibold">Effort · </span>{ef.text}{tip}</div>;
+              })()}
 
               <button onClick={() => addSet(b)} className="w-full py-2 rounded-xl border border-dashed border-white/15 text-xs font-medium text-zinc-400! hover:text-white! hover:border-white/30 flex items-center justify-center gap-1 cursor-pointer">
                 <Plus size={14} /> Add set
