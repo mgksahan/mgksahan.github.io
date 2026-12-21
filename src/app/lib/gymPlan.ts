@@ -7,7 +7,7 @@
 //   - hit it (Epley of what you did >= Epley of what was prescribed): E += bump
 //     (or jumps to your actual Epley if that is higher)
 //   - miss it: E resets to the Epley of what you did, never below 95% of your
-//     best E in the last 60 days
+//     best E in the last 60 days (97.5% when one rep short at the target weight)
 //   - two misses in a row, or every 4th completed cycle: next week is a deload
 // Accessories use double progression: 8-12 reps, add weight once every set
 // hits 12, drop 10% only after missing 8 reps two sessions in a row.
@@ -314,7 +314,9 @@ export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: num
         reason = `Hit ${Math.round(s.top.lb)}×${s.top.reps} on ${s.date}: max up.`;
       } else {
         const best60 = Math.max(...eHistory.filter(h => parseDay(s.date) - parseDay(h.date) <= 60 * DAY_MS).map(h => h.E));
-        E = Math.max(did, best60 * 0.95);
+        // One rep short at the target weight is a near miss: floor 97.5% instead of 95%
+        const nearMiss = s.top.lb >= top.lb * 0.995 && s.top.reps === top.reps - 1;
+        E = Math.max(did, best60 * (nearMiss ? 0.975 : 0.95));
         misses += 1;
         reason = `Missed on ${s.date} (${Math.round(s.top.lb)}×${s.top.reps} vs ${top.lb}×${top.reps}): max reset.`;
       }

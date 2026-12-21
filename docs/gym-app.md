@@ -92,7 +92,7 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - **Which day a session was** is inferred, not stored: `assignedSessions()` looks at main lifts per date
   (bench = Day 1/4, squat + pull-up = Day 2/5, accessory-day lifts = Day 3). `nextDayIndex` follows from it.
 - **Main lifts** (bench, squat, weighted pull-up): top set + back-offs on a 4-week wave; estimated max replayed
-  from history; deload every 4th cycle or after two misses. **Accessories**: double progression, 8-12 reps.
+  from history; deload every 4th cycle or after two misses. A miss floors the max at 95% of the 60-day best, or 97.5% when it was one rep short at the target weight. **Accessories**: double progression, 8-12 reps.
   Barbell accessories snap to 5 lb. Back-offs never drive progression; the top set does.
 - **The timeline** (`SessionStrip`) is: logged sessions since the plan started (skipped days between them, from `missedDays()`, show as red "Missed" cards and use up their slot in the week), then the next sessions. Sessions
   still due this calendar week use this week's numbers; later ones use the +1 week projection (the plan can
