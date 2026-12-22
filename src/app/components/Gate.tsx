@@ -10,9 +10,10 @@ const Wait = () => <div className="flex-1 flex items-center justify-center text-
 // Signed-out visitors go to the login page and come back. This is only what to show: the API checks every request itself.
 export function Gate({ anyOf, ownerOnly, children }: { anyOf?: Section[]; ownerOnly?: boolean; children: ReactNode }) {
   const { user, isLoading, isAdmin, can, accessState } = useAuth();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   if (isLoading) return <Wait />;
-  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
+  // The part after the # goes along as it is: a food link from ChatGPT keeps its foods there
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}${hash}`} replace />;
   if (accessState === 'loading') return <Wait />;
   if (ownerOnly ? isAdmin : anyOf?.some(can)) return <>{children}</>;
   return <NotOn />;

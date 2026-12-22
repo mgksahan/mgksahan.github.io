@@ -21,6 +21,19 @@ MyFitnessPal-style food log. Each person with the Food section on (`/app/people`
 - `claimDevice` (`lib/deviceData.ts`) clears this browser's saved data when a different account signs in.
 - Installs on its own as "Food": `public/food_manifest.json` (start `/app/food`), icons `food_icon_*.png`. On iPhone: Safari, Share, Add to Home Screen.
 
+## Tap-to-save links (ChatGPT)
+
+ChatGPT can't write to the tracker, so its reply ends with a link that carries the foods. `FoodFromLink.tsx` shows them to check and
+edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.ts`; the text to paste into ChatGPT once is
+`chatInstructions` there, with a Copy button on the Goal tab. Change the format and that text together: people keep the old text, so old links must keep working.
+
+`/app/food#log=breakfast&f=Scrambled_eggs~2_large~180~12~2~14&f=…&day=yesterday` (name, amount, kcal, protein, carbs, fat)
+
+- Everything is after the `#`, so it never reaches a server. `Gate` and `LoginPage` carry the `#` part through sign-in.
+- Values are untrusted: text is cleaned and cut, numbers are range-checked, at most 20 foods, unreadable foods are counted and reported.
+- ChatGPT opens links in its own browser, which has its own sign-in. The page says when the food has reached the account, so closing it early isn't a silent loss.
+- The same foods already in that meal bring a warning, so tapping a link twice doesn't count them twice unnoticed.
+
 ## Layout
 
 - Look: the /app hub's (`components/appkit.tsx`): near-black page, glass cards (`Card.tsx`, the hub's `Glass` with an

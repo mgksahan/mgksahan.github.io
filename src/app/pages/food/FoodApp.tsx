@@ -10,6 +10,7 @@ import { TodayView, DayStepper } from './FoodToday';
 import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
 import { RecipesView } from './FoodRecipes';
+import { ChatGptSetup, FoodFromLink } from './FoodFromLink';
 
 // Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food", "recipe", "foodgoal" and read-only "burn"),
 // body weight comes from Renpho via the fitness API. See docs/food-app.md.
@@ -51,6 +52,7 @@ export function FoodApp() {
     document.addEventListener('visibilitychange', refresh);
     return () => { stop(); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [signedIn, hasOrganizer]);
+  const inRouter = useInRouterContext();   // the harness has no router
   const { entries, goal, burn } = useFood();
   const weights = useWeights();
   const [tab, setTab] = useState<Tab>('today');
@@ -96,6 +98,8 @@ export function FoodApp() {
       {tab === 'recipes' && <RecipesView openId={recipeId} setOpenId={setRecipeId} day={day} />}
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
+      {tab === 'goal' && <ChatGptSetup />}
+      {inRouter && <FoodFromLink entries={list} onSaved={d => { setTab('today'); setDay(d); }} />}
       {tab === 'goal' && account?.user && (
         <div className="flex items-center gap-3 text-[12.5px] text-zinc-500"><span className="truncate">Signed in as {account.user.email}</span>
           <button onClick={account.logout} className="shrink-0 text-[12.5px]! font-semibold text-zinc-300! hover:text-white!">Sign out</button></div>

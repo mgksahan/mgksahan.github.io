@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { isOwnerToken, useAuth } from '../context/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -24,9 +24,10 @@ function tokenExpired(token?: string): boolean {
 export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
   const nextParam = searchParams.get('next');
   // Where to go after login; only same-site paths
-  const nextPath = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/';
+  const nextPath = (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/') + hash;
   const { login, signup, confirmSignUp, user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'login' | 'signup' | 'verify' | 'forgot' | 'reset'>('login');
