@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { useAuth } from '../context/AuthContext';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { isOwnerToken, useAuth } from '../context/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -24,9 +24,10 @@ function tokenExpired(token?: string): boolean {
 export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
   const nextParam = searchParams.get('next');
   // Where to go after login; only same-site paths
-  const nextPath = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/';
+  const nextPath = (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/') + hash;
   const { login, signup, confirmSignUp, user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'login' | 'signup' | 'verify' | 'forgot' | 'reset'>('login');
@@ -79,7 +80,8 @@ export function LoginPage() {
         toast.success('Welcome back!');
         
         // Setup biometrics if supported and not setup yet
-        if (window.PublicKeyCredential && !cognitoService.hasBiometrics()) {
+        // Only for the owner: this keeps the password in the browser, so don't start anyone else on it
+        if (isOwnerToken(cognitoService.getCurrentUser()?.token) && window.PublicKeyCredential && !cognitoService.hasBiometrics()) {
           try {
             const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
             if (available) {
@@ -227,7 +229,7 @@ export function LoginPage() {
             {activeTab === 'verify' && `Enter the verification code sent to ${verifyEmail}`}
             {activeTab === 'forgot' && "Enter your email and we'll send you a password reset code."}
             {activeTab === 'reset' && `Enter the code sent to ${resetEmail} and your new password.`}
-            {(activeTab === 'login' || activeTab === 'signup') && 'Log in or sign up to manage your settings and diary posts.'}
+            {(activeTab === 'login' || activeTab === 'signup') && 'Log in, or sign up to comment and use the apps shared with you.'}
           </CardDescription>
         </CardHeader>
         <CardContent>

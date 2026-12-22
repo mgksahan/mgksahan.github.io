@@ -698,6 +698,7 @@ let syncing = false;
 let pruned = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let started = false;
+let organizer = true;   // false for someone without the Organizer: skip its housekeeping, which writes tasks and settings
 
 function syncSoon() {
   if (!started) return;
@@ -710,16 +711,25 @@ export async function syncNow(): Promise<void> {
   syncing = true;
   setStatus({ syncing: true, error: null });
   try {
+    let refused: string | null = null;
     for (const [key, p] of Object.entries({ ...pending })) {
-      if (p.op === 'put') await apiService.putTrack(p.kind, p.id, p.data, p.updatedAt);
-      else await apiService.deleteTrack(p.kind, p.id, p.updatedAt);
+      try {
+        if (p.op === 'put') await apiService.putTrack(p.kind, p.id, p.data, p.updatedAt);
+        else await apiService.deleteTrack(p.kind, p.id, p.updatedAt);
+      } catch (e: any) {
+        if (e?.status !== 403) throw e;
+        refused = e.message;   // that item's section was switched off: keep it, and let the others through
+        continue;
+      }
       if (pending[key]?.updatedAt === p.updatedAt) delete pending[key];   // keep it if a newer change arrived meanwhile
       persist();
     }
     applyRemote(await apiService.fetchTrack());
-    if (!pruned) { pruned = true; pruneTinyEntries(); migrateSubs(); }
-    ensureRecurring();
-    setStatus({ syncing: false, lastSync: now() });
+    if (organizer) {
+      if (!pruned) { pruned = true; pruneTinyEntries(); migrateSubs(); }
+      ensureRecurring();
+    }
+    setStatus({ syncing: false, lastSync: now(), error: refused });
   } catch (e: any) {
     setStatus({ syncing: false, error: navigator.onLine ? (e?.message || 'Sync failed') : 'Offline' });
   } finally {
@@ -727,9 +737,10 @@ export async function syncNow(): Promise<void> {
   }
 }
 
-// Start syncing (owner only). Returns a function that stops it.
-export function startSync(): () => void {
+// Start syncing the signed-in person's items. Returns a function that stops it.
+export function startSync({ hasOrganizer }: { hasOrganizer: boolean }): () => void {
   started = true;
+  organizer = hasOrganizer;
   void syncNow();
   // While the timer is running, check every 5 s so a pause from the phone shows up quickly; otherwise every 30 s
   let beat = 0;

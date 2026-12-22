@@ -1,11 +1,19 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, useEffect, ReactNode } from 'react';
 import { cognitoService } from '../../cognitoService';
+import { apiService } from '../../apiService';
+import { claimDevice } from '../lib/deviceData';
 
 interface User {
   email: string;
   name: string;
   token?: string;
 }
+
+// The parts of the app the owner can switch on per person (admin page, /app/people)
+export type Section = 'food' | 'organizer' | 'gym';
+export const SECTIONS: Section[] = ['food', 'organizer', 'gym'];
+// 'loading': asking the API what this person has. 'error': that failed and there is no earlier answer to use.
+type AccessState = 'loading' | 'ready' | 'error';
 
 interface AuthContextType {
   user: User | null;
@@ -15,6 +23,10 @@ interface AuthContextType {
   logout: () => void;
   isLoading: boolean;
   isAdmin: boolean;
+  sections: Section[];
+  can: (section: Section) => boolean;
+  accessState: AccessState;
+  refreshAccess: () => Promise<void>;
 }
 
 const OWNER_SUB = import.meta.env.VITE_OWNER_SUB;
@@ -30,6 +42,19 @@ function tokenSub(token?: string): string | null {
   }
 }
 
+// The last answer per person, so the app opens without waiting and works offline
+const ACCESS_KEY = 'apps_access_v1';
+function cachedSections(sub: string): Section[] | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null');
+    return saved?.sub === sub ? SECTIONS.filter(s => saved.sections.includes(s)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const isOwnerToken = (token?: string) => !!OWNER_SUB && tokenSub(token) === OWNER_SUB;
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -44,9 +69,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
+  const sub = tokenSub(user?.token);
+  const isAdmin = isOwnerToken(user?.token);
+  const [access, setAccess] = useState<{ sub: string; sections: Section[] | null; failed?: boolean } | null>(null);
+  // While `access` still belongs to someone else (or nobody), fall back to this person's saved answer
+  const known = access?.sub === sub ? access.sections : sub ? cachedSections(sub) : null;
+  const sections = isAdmin ? SECTIONS : known ?? [];
+  const accessState: AccessState = !user || isAdmin || known ? 'ready' : access?.sub === sub && access.failed ? 'error' : 'loading';
+
+  const refreshAccess = useCallback(async () => {
+    if (!sub || isAdmin) return;
+    let next: Section[] | null;
+    try {
+      const me = await apiService.fetchMe();
+      next = SECTIONS.filter(s => me.sections?.includes(s));
+    } catch (err: any) {
+      next = err?.status === 403 ? [] : null;   // 403: signed in, but nothing is switched on
+    }
+    if (next) {
+      try { localStorage.setItem(ACCESS_KEY, JSON.stringify({ sub, sections: next })); } catch { /* storage blocked */ }
+    }
+    setAccess({ sub, sections: next ?? cachedSections(sub), failed: !next });
+  }, [sub, isAdmin]);
+  useEffect(() => { void refreshAccess(); }, [refreshAccess]);
+
   const login = async (email: string, password: string): Promise<boolean> => {
     try {
       const sessionUser = await cognitoService.signIn(email, password);
+      // Someone else used the apps on this device before: their data is cleared, and the page starts over without it
+      if (claimDevice(tokenSub(sessionUser.token), OWNER_SUB)) {
+        window.location.reload();
+        return false;
+      }
       setUser(sessionUser);
       return true;
     } catch (err: any) {
@@ -80,10 +134,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  const isAdmin = !!OWNER_SUB && tokenSub(user?.token) === OWNER_SUB;
-
   return (
-    <AuthContext.Provider value={{ user, login, signup, confirmSignUp, logout, isLoading, isAdmin }}>
+    <AuthContext.Provider value={{ user, login, signup, confirmSignUp, logout, isLoading, isAdmin, sections, can: s => sections.includes(s), accessState, refreshAccess }}>
       {children}
     </AuthContext.Provider>
   );

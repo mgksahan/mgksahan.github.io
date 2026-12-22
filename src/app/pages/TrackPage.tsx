@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link } from 'react-router';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Play, Pause, Square, X, Check, Minimize2, Maximize2, KanbanSquare, CloudOff, RefreshCw, Download, Layers, Repeat2, PictureInPicture2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
 import { BoardTab } from './TrackBoard';
 import { RecurringTab } from './TrackRecurring';
 import { PtsBadge, PtsPicker } from './TrackPoints';
@@ -14,7 +13,7 @@ import {
   isPastRepeatDay,
 } from '../lib/trackStore';
 
-// Organizer at /app/time (alias /app/organizer; owner only; /track redirects here). Tasks with story points, a calendar, and a running
+// Organizer at /app/time (alias /app/organizer; for people with the organizer section, see components/Gate.tsx; /track redirects here). Tasks with story points, a calendar, and a running
 // timer, all tagged Work / Learning / Personal. Points are earned by completing pointed tasks; time adds up per activity (not a reward). Optional focus blocks remind you when a block ends
 // while the clock keeps counting. Data syncs through lib/trackStore.ts.
 
@@ -112,11 +111,8 @@ function Ring({ left, total, size = 64, color = '#67e8f9', track = 'rgba(255,255
 }
 
 export function TrackPage() {
-  const { isAdmin, isLoading } = useAuth();
-  useEffect(() => { if (isAdmin) return startSync(); }, [isAdmin]);
+  useEffect(() => startSync({ hasOrganizer: true }), []);
 
-  if (isLoading) return <div className="flex-1 flex items-center justify-center text-zinc-400">Loading...</div>;
-  if (!isAdmin) return <Navigate to={`/login?next=${encodeURIComponent(window.location.pathname)}`} replace />;
   return <Tracker />;
 }
 

@@ -28,7 +28,7 @@ const dayNum = (d: string) => Math.round(new Date(d + 'T00:00:00').getTime() / 8
 const conv = (kg: number, u: Unit) => u === 'kg' ? kg : kg * LB;
 const fmt = (v: number, digits = 1) => v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-function useIsAdmin() { try { return useAuth().isAdmin; } catch { return false; } }   // harness has no AuthProvider
+function useSignedIn() { try { return !!useAuth().user; } catch { return false; } }   // harness has no AuthProvider
 const useTags = () => useSyncExternalStore(subscribeWeighTags, getWeighTags, getWeighTags);
 function useStored<T extends string>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => { try { return (localStorage.getItem(key) as T) || init; } catch { return init; } });
@@ -225,7 +225,7 @@ function SyncButton({ onSynced }: { onSynced: () => Promise<void> }) {
   );
 }
 
-function WeightView({ rows, admin, unit, setUnit, onSync }: { rows: unknown[]; admin: boolean; unit: Unit; setUnit: (u: Unit) => void; onSync: () => Promise<void> }) {
+function WeightView({ rows, canEdit, unit, setUnit, onSync }: { rows: unknown[]; canEdit: boolean; unit: Unit; setUnit: (u: Unit) => void; onSync: () => Promise<void> }) {
   const tags = useTags();
   useEffect(() => { void refreshWeighTags(true); }, []);
   const weighs = useMemo(() => weighInsFromFitness(rows), [rows, tags]);   // tags: re-apply when they change
@@ -274,8 +274,8 @@ function WeightView({ rows, admin, unit, setUnit, onSync }: { rows: unknown[]; a
         </Glass>
 
         <Glass glow={POOP} className="p-5 col-span-2 sm:col-span-1">
-          <div className="flex items-center"><Label>Today's weigh-in</Label><span className="ml-auto text-[12px] text-zinc-500" style={num}>{todayW ? `${fmt(u(todayW.raw ?? todayW.kg))} ${unitL}` : 'not synced yet'}</span>{admin && <span className="ml-2"><SyncButton onSynced={onSync} /></span>}</div>
-          {admin ? (
+          <div className="flex items-center"><Label>Today's weigh-in</Label><span className="ml-auto text-[12px] text-zinc-500" style={num}>{todayW ? `${fmt(u(todayW.raw ?? todayW.kg))} ${unitL}` : 'not synced yet'}</span>{canEdit && <span className="ml-2"><SyncButton onSynced={onSync} /></span>}</div>
+          {canEdit ? (
             <>
               <div className="mt-3"><TagChips tag={todayTag} onChange={t => setTag(today, t)} /></div>
               <div className="mt-3 flex items-center gap-2 text-[12px] text-zinc-500">
@@ -320,7 +320,7 @@ function WeightView({ rows, admin, unit, setUnit, onSync }: { rows: unknown[]; a
             <span className="text-zinc-200">{longDate(sel.date)}</span>
             <span><span className="text-white font-semibold">{fmt(u(sel.kg), 2)}</span> {unitL}</span>
             {sel.raw !== undefined && sel.raw !== sel.kg && <span>scale {fmt(u(sel.raw), 2)}</span>}
-            {admin ? <TagChips small tag={sel.tag} onChange={t => setTag(sel.date, t)} /> : <TagChips small readOnly tag={sel.tag} onChange={() => { }} />}
+            {canEdit ? <TagChips small tag={sel.tag} onChange={t => setTag(sel.date, t)} /> : <TagChips small readOnly tag={sel.tag} onChange={() => { }} />}
           </> : <span className="text-zinc-500">Tap the chart to read a day. <span className="inline-flex items-center gap-1 ml-2"><span className="h-1.5 w-1.5 rounded-full" style={{ background: POOP }} />post-poop</span><span className="inline-flex items-center gap-1 ml-2"><span className="h-1.5 w-1.5 rounded-full border" style={{ borderColor: POOP }} />pre-poop</span><span className="inline-flex items-center gap-1 ml-2"><span className="h-1.5 w-1.5 rounded-full border" style={{ borderColor: DRINK }} />scale before drink adj.</span></span>}
         </div>
         {points.length ? <LineChart points={points} selected={selected} onSelect={setSelected} yFmt={v => fmt(v)} smooth={smoothFor(period)} />
@@ -328,7 +328,7 @@ function WeightView({ rows, admin, unit, setUnit, onSync }: { rows: unknown[]; a
       </Glass>
 
       <Glass glow={V} className="p-4 sm:p-5">
-        <div className="flex items-center mb-2"><Label>Weigh-ins</Label><span className="ml-auto text-[12px] text-zinc-500">{admin ? 'Tap a chip to tag' : ''}</span></div>
+        <div className="flex items-center mb-2"><Label>Weigh-ins</Label><span className="ml-auto text-[12px] text-zinc-500">{canEdit ? 'Tap a chip to tag' : ''}</span></div>
         <ul className="divide-y divide-white/[0.05] lg:columns-2 lg:gap-8 lg:divide-y-0">
           {listShown.map((w, i) => {
             const prev = list[i + 1];
@@ -337,7 +337,7 @@ function WeightView({ rows, admin, unit, setUnit, onSync }: { rows: unknown[]; a
                 <span className="w-[92px] text-[13px] text-zinc-300">{w.date === today ? 'Today' : shortDate(w.date)}<span className="ml-1 text-zinc-600 text-[11px]">{new Date(w.date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' })}</span></span>
                 <span className="w-[74px] text-[14px] font-semibold text-white" style={num}>{fmt(u(w.kg), w.raw !== undefined && w.raw !== w.kg ? 2 : 1)}</span>
                 <span className="w-[64px]">{prev && <Delta v={u(w.kg - prev.kg)} unit="" goodDown />}</span>
-                <span className="ml-auto">{admin ? <TagChips small tag={w.tag} onChange={t => setTag(w.date, t)} /> : <TagChips small readOnly tag={w.tag} onChange={() => { }} />}</span>
+                <span className="ml-auto">{canEdit ? <TagChips small tag={w.tag} onChange={t => setTag(w.date, t)} /> : <TagChips small readOnly tag={w.tag} onChange={() => { }} />}</span>
               </li>
             );
           })}
@@ -453,7 +453,7 @@ function LiftView({ exercise, unit, setUnit, bodyRows }: { exercise: string; uni
 // --- page ------------------------------------------------------------------------------------------
 
 export function FitnessPage() {
-  const admin = useIsAdmin();
+  const canEdit = useSignedIn();
   const [exercises, setExercises] = useState<string[]>([]);
   const [bodyRows, setBodyRows] = useState<unknown[]>([]);
   const [bodyLoaded, setBodyLoaded] = useState(false);
@@ -482,7 +482,7 @@ export function FitnessPage() {
           </div>
         </div>
         {view === BW
-          ? (bodyLoaded ? <WeightView rows={bodyRows} admin={admin} unit={unit} setUnit={setUnit} onSync={loadBody} /> : <div className="h-40 flex items-center justify-center text-[13px] text-zinc-500">Loading…</div>)
+          ? (bodyLoaded ? <WeightView rows={bodyRows} canEdit={canEdit} unit={unit} setUnit={setUnit} onSync={loadBody} /> : <div className="h-40 flex items-center justify-center text-[13px] text-zinc-500">Loading…</div>)
           : <LiftView exercise={lift} unit={unit} setUnit={setUnit} bodyRows={bodyRows} />}
       </div>
     </div>

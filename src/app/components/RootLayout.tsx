@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router';
+import { useAuth } from '../context/AuthContext';
 
 const navLinks = [
   { to: '/diary', label: 'Diary' },
@@ -9,6 +10,8 @@ const navLinks = [
 
 export function RootLayout() {
   const location = useLocation();
+  const { can } = useAuth();
+  const links = navLinks.filter(l => l.to !== '/fitness' || can('food') || can('gym'));
   const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
@@ -27,6 +30,7 @@ export function RootLayout() {
     const isFitness = location.pathname.startsWith('/fitness');
     const isDiary = location.pathname.startsWith('/diary');
     const isTrackPage = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/app/organizer') || location.pathname.startsWith('/track');
+    const isFood = location.pathname.startsWith('/app/food');
     let manifest = document.querySelector("link[rel='manifest']") as HTMLLinkElement | null;
 
     const setDefaultFavicons = () => {
@@ -90,6 +94,14 @@ export function RootLayout() {
         document.head.appendChild(manifest);
       }
       manifest.href = '/track_manifest.json';
+    } else if (isFood) {
+      setSingleFavicon('/food_icon_192.png', '/food_icon_180.png');
+      if (!manifest) {
+        manifest = document.createElement('link');
+        manifest.rel = 'manifest';
+        document.head.appendChild(manifest);
+      }
+      manifest.href = '/food_manifest.json';
     } else if (isDiary) {
       setSingleFavicon('/favicon-black.svg', '/diary_icon.png');
       if (!manifest) {
@@ -109,13 +121,17 @@ export function RootLayout() {
       }
     }
 
+    // The name an iPhone suggests when adding the page to the Home Screen
+    const appName = isFood ? 'Food' : isTrackPage ? 'Organizer' : isDiary ? 'Diary' : 'Fitness';
+    document.querySelector("meta[name='apple-mobile-web-app-title']")?.setAttribute('content', appName);
+
     // Register PWA service worker with scoped path matching
     if ('serviceWorker' in navigator) {
       if (isGym) {
         navigator.serviceWorker.register('/sw.js', { scope: '/gym/' })
           .then((reg) => console.log('Fitness PWA SW registered:', reg.scope))
           .catch((err) => console.error('Fitness PWA SW registration failed:', err));
-      } else if (isTrackPage) {
+      } else if (isTrackPage || isFood) {
         navigator.serviceWorker.register('/sw.js', { scope: '/app/' })
           .then((reg) => console.log('Track PWA SW registered:', reg.scope))
           .catch((err) => console.error('Track PWA SW registration failed:', err));
@@ -174,7 +190,7 @@ export function RootLayout() {
           </Link>
           
           <nav className="flex items-center gap-6">
-            {navLinks.map(({ to, label }) => {
+            {links.map(({ to, label }) => {
               const active = location.pathname.startsWith(to);
               return (
                 <Link

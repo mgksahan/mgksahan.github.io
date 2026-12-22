@@ -176,7 +176,7 @@ function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Reco
 // --- log a portion ---
 type Mode = 'servings' | 'grams' | 'fraction';
 const QUICK: [string, number][] = [['1/4', 1 / 4], ['1/3', 1 / 3], ['1/2', 1 / 2], ['All', 1]];
-const defaultMeal = (): Meal => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : 'dinner'; };
+export const defaultMeal = (): Meal => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : 'dinner'; };
 
 export function LogPortion({ r, date, meal, onDone }: { r: Recipe; date: string; meal?: Meal; onDone: (msg: string | null) => void }) {
   const [m, setM] = useState<Meal>(meal ?? defaultMeal());

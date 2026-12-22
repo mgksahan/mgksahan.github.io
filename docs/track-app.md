@@ -55,8 +55,8 @@ flowchart LR
   end
   subgraph AWS["website-backend"]
     api["HTTP API + JWT"]
-    fn["TrackFunction<br/>owner only"]
-    ddb[("TrackerItems<br/>pk=owner · sk=kind#id")]
+    fn["TrackFunction<br/>sections per person"]
+    ddb[("TrackerItems<br/>pk=person · sk=kind#id")]
   end
   page --> store
   store <--> ls

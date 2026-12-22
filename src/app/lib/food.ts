@@ -180,6 +180,34 @@ export function weighInsFromFitness(rows: unknown): Weigh[] {
   }).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// --- quick add ---
+/** "Latte 180", "latte, 180 kcal" -> name and kcal. A single digit is an amount ("eggs 2"), not calories. */
+export function parseQuick(text: string): { name: string; kcal: number | null } {
+  const t = text.trim();
+  const m = t.match(/^(.*\S?)[\s,]+(\d{2,4})\s*(?:k?cals?)?$/i);
+  return m && /[a-z\u00c0-\uffff]/i.test(m[1]) ? { name: m[1].replace(/[\s,]+$/, ''), kcal: Number(m[2]) } : { name: t, kcal: null };
+}
+
+/**
+ * Foods logged in the last `days`, one per name + amount, with their latest numbers. The most usual come first: each time
+ * counts, recent times and this meal's times count more. Foods already in this meal on `day` are left out unless `all`.
+ */
+export function usualFoods(entries: FoodEntry[], day: string, meal: Meal, days = 60, all = false): { entry: FoodEntry; timesAtMeal: number }[] {
+  const from = addDays(day, -days);
+  const key = (e: FoodEntry) => `${e.name.trim().toLowerCase()}|${(e.qty || '').trim().toLowerCase()}`;
+  const by = new Map<string, { entry: FoodEntry; timesAtMeal: number; score: number }>();
+  for (const e of entries) {
+    if (e.date < from || e.date > day || !e.name.trim()) continue;
+    const k = key(e), cur = by.get(k) ?? { entry: e, timesAtMeal: 0, score: 0 };
+    if (e.date > cur.entry.date || (e.date === cur.entry.date && e.updatedAt > cur.entry.updatedAt)) cur.entry = e;
+    if (e.meal === meal) cur.timesAtMeal++;
+    cur.score += 0.97 ** (dayNum(day) - dayNum(e.date)) * (e.meal === meal ? 3 : 1);
+    by.set(k, cur);
+  }
+  const have = new Set(all ? [] : entries.filter(e => e.date === day && e.meal === meal).map(key));
+  return [...by.entries()].filter(([k]) => !have.has(k)).map(([, v]) => v).sort((a, b) => b.score - a.score);
+}
+
 // --- recipes (see docs/food-app.md) ---
 /** Batch totals: the sum of the ingredients (never stored). */
 export const recipeTotals = (r: Pick<Recipe, 'ingredients'>): Totals => sum((r.ingredients || []) as unknown as FoodEntry[]);

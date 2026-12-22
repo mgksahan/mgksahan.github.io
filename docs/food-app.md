@@ -1,6 +1,6 @@
 # Food app (calorie tracker)
 
-MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/app/pages/food/FoodApp.tsx`
+MyFitnessPal-style food log. Each person with the Food section on (`/app/people`, see "People and sections") has their own. Component: `FoodApp` in `src/app/pages/food/FoodApp.tsx`
 (mounted by the `/app` shell). Logging is mostly done by Claude (photo or "I ate…"); the page shows, edits and sets goals.
 
 ## Pages (tabs)
@@ -8,9 +8,31 @@ MyFitnessPal-style food log for Sahan (only user). Component: `FoodApp` in `src/
 | Tab | File | What |
 |---|---|---|
 | Today | `FoodToday.tsx` | Date stepper, kcal-left ring, protein/carbs/fat bars vs targets, "Base − Food + Exercise = Remaining" row (Exercise + ⓘ popover only when that day has a `burn` item; active kcal, steps, synced time below), entries by meal with subtotals. Tap an entry to edit all fields in a dialog (changing the Amount scales kcal/macros/fibre, and a recipe entry's portion, by the ratio of its leading number to the saved one: "1 piece" → "3 pieces" is ×3, `qtyNumber`/`scaleEntry` in `food.ts`; typing a macro by hand makes that the new reference; a "Scaled ×N … Reset" line shows meanwhile) (`Modal.tsx`: centered on desktop, bottom sheet on phone; Save / Delete / Cancel, Esc or backdrop closes; a recipe entry also shows its recipe version, portion and "Open recipe →"); "+ Add" or "From recipe" per meal. `source: "estimate"` shows an EST. badge; entries with `recipeId` show a RECIPE tag that opens that recipe version. **Copy** (each meal): pick a food logged on another day in the last 60 days (newest first, one row per name + amount + kcal, searchable) or "All of yesterday's <meal>"; it is added to that meal on the viewed day as a new entry (`copyEntry`: same macros, amount and recipe link; time = now when copying into today). |
+| Today: quick add | `FoodQuick.tsx` | One box above the meals. Empty: the foods usually logged at the chosen meal (`usualFoods`: last 60 days, recent times and this meal count more) and "Same as yesterday's <meal>", one tap each. Typing searches past foods and recipes; "Latte 180" logs a new food with 180 kcal (`parseQuick`); "Add … with details" opens the full form. The meal is preset by time of day. Every add shows a toast with Undo. Inputs are 16px on phones, because iPhones zoom the page into smaller ones. |
 | Recipes | `FoodRecipes.tsx` | Search + list of the latest non-archived version per recipe (date, kcal & protein per serving, else per batch). Detail: batch / per serving / per 100 g totals, ingredients table, version history (tap to view an older one), Log a portion, Edit (new version), Fix typo in this version (in place), Archive / Restore. Editor: name, servings, cooked weight, note, ingredient rows, live totals. `LogPortion` and `RecipePicker` are reused by Today's "From recipe". |
 | Trends | `FoodTrends.tsx` | 7 / 30 days: kcal eaten vs estimated burned per day (`BalanceChart`: burned = maintenance + exercise credit for that day; eaten bar green = deficit, rose = surplus; net kcal per day and over the range), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
 | Goal | `FoodGoal.tsx` | Goal form (`foodgoal` fields) and the computed maintenance, method, kcal + protein targets, projected date. Notes that the base excludes exercise when burn data exists. |
+
+## People and sections
+
+- Sections (`food`, `organizer`, `gym`) are switched on per person by the owner on `/app/people` (`PeoplePage.tsx`). `AuthContext` loads
+  them from `GET /me`; `Gate.tsx` hides pages that are off. That is display only: the API checks every request.
+- With one section, `/app` goes straight to it and the "‹ Apps" link is hidden.
+- `claimDevice` (`lib/deviceData.ts`) clears this browser's saved data when a different account signs in.
+- Installs on its own as "Food": `public/food_manifest.json` (start `/app/food`), icons `food_icon_*.png`. On iPhone: Safari, Share, Add to Home Screen.
+
+## Tap-to-save links (ChatGPT)
+
+ChatGPT can't write to the tracker, so its reply ends with a link that carries the foods. `FoodFromLink.tsx` shows them to check and
+edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.ts`; the text to paste into ChatGPT once is
+`chatInstructions` there, with a Copy button on the Goal tab. Change the format and that text together: people keep the old text, so old links must keep working.
+
+`/app/food#log=breakfast&f=Scrambled_eggs~2_large~180~12~2~14&f=…&day=yesterday` (name, amount, kcal, protein, carbs, fat)
+
+- Everything is after the `#`, so it never reaches a server. `Gate` and `LoginPage` carry the `#` part through sign-in.
+- Values are untrusted: text is cleaned and cut, numbers are range-checked, at most 20 foods, unreadable foods are counted and reported.
+- ChatGPT opens links in its own browser, which has its own sign-in. The page says when the food has reached the account, so closing it early isn't a silent loss.
+- The same foods already in that meal bring a warning, so tapping a link twice doesn't count them twice unnoticed.
 
 ## Layout
 
