@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, Plus, Trash2, Search, Archive, ArchiveRestore, Pencil, Utensils } from 'lucide-react';
-import { Meal, Portion, Recipe, RecipeIngredient, archiveRecipe, saveFood, saveRecipe, saveRecipeVersion, uid, useRecipes } from '../../lib/trackStore';
+import { Meal, Portion, Recipe, RecipeIngredient, archiveRecipe, saveRecipe, saveRecipeVersion, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Totals, familyOf, latestRecipes, portionEntry, portionFraction, recipeTotals, todayKey, versionsOf } from '../../lib/food';
 import { card, field, btnPrimary, btnGhost, label, tag, fmtN, fmtDay, h2Style, useIsDesktop } from './ui';
 import { Card } from './Card';
+import { useFoodLog } from './foodLog';
 import { ACC, Empty, num as tnum } from '../../components/appkit';
 
 // Recipes tab: batch recipes made of ingredients; log a portion of one as a normal food entry (a snapshot with recipeId).
@@ -179,6 +180,7 @@ const QUICK: [string, number][] = [['1/4', 1 / 4], ['1/3', 1 / 3], ['1/2', 1 / 2
 export const defaultMeal = (): Meal => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : 'dinner'; };
 
 export function LogPortion({ r, date, meal, onDone }: { r: Recipe; date: string; meal?: Meal; onDone: (msg: string | null) => void }) {
+  const log = useFoodLog();
   const [m, setM] = useState<Meal>(meal ?? defaultMeal());
   const [d, setD] = useState(date);
   const [mode, setMode] = useState<Mode>(r.servings ? 'servings' : 'fraction');
@@ -192,7 +194,7 @@ export function LogPortion({ r, date, meal, onDone }: { r: Recipe; date: string;
   const modes: [Mode, string, boolean][] = [['servings', 'Servings', !!r.servings], ['grams', 'Grams', !!r.cookedWeightG], ['fraction', 'Fraction', true]];
   const save = () => {
     if (!preview) return;
-    saveFood({ id: uid(), date: d, meal: m, ...preview });
+    log.save({ id: uid(), date: d, meal: m, ...preview });
     onDone(`${preview.qty} to ${MEAL_LABEL[m]}${d === todayKey() ? '' : ` on ${fmtDay(d)}`}`);
   };
   return (

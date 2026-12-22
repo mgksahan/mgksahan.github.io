@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Utensils, CloudOff, RefreshCw, ChevronLeft } from 'lucide-react';
+import { HeartHandshake, Utensils, CloudOff, RefreshCw, ChevronLeft } from 'lucide-react';
 import { Link, useInRouterContext } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../../apiService';
@@ -10,6 +10,8 @@ import { TodayView, DayStepper } from './FoodToday';
 import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
 import { RecipesView } from './FoodRecipes';
+import { FriendDay } from './FriendDay';
+import { useFriends } from '../../lib/friends';
 import { ChatGptSetup, FoodFromLink } from './FoodFromLink';
 
 // Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food", "recipe", "foodgoal" and read-only "burn"),
@@ -57,6 +59,10 @@ export function FoodApp() {
   const weights = useWeights();
   const [tab, setTab] = useState<Tab>('today');
   const [day, setDay] = useState(todayKey());
+  const { list: people } = useFriends(signedIn);
+  const sharing = people?.friends.filter(f => f.theirs.food) ?? [];
+  const [whose, setWhose] = useState<string | null>(null);   // a friend's id, or null for my own
+  const friend = sharing.find(f => f.id === whose);          // gone as soon as they stop sharing
   const [recipeId, setRecipeId] = useState<string | null>(null);
   const openRecipe = (id: string) => { setRecipeId(id); setTab('recipes'); };
   const list = useMemo(() => Object.values(entries), [entries]);
@@ -85,7 +91,8 @@ export function FoodApp() {
         </div>
         <div className="flex items-center gap-4 lg:ml-auto">
           {tab === 'today' && <DayStepper day={day} setDay={setDay} className="hidden lg:flex w-72" />}
-          {signedIn && <SyncPill />}
+          {signedIn && !friend && <SyncPill />}
+          {signedIn && <FriendsLink waiting={people?.requests.length ?? 0} />}
         </div>
       </header>
       <div className="flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1 lg:hidden" role="tablist">
@@ -94,17 +101,37 @@ export function FoodApp() {
             className={`flex-1 rounded-lg px-2 py-2 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'today' && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} weights={weights} onOpenRecipe={openRecipe} />}
+      {tab === 'today' && sharing.length > 0 && (
+        <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Whose food">
+          {[{ id: null, name: 'Me' }, ...sharing].map(f => (
+            <button key={f.id ?? 'me'} aria-pressed={(friend?.id ?? null) === f.id} onClick={() => setWhose(f.id)}
+              className={`shrink-0 max-w-[60%] truncate rounded-full border px-3.5 py-1.5 text-[13px]! font-medium transition-colors ${(friend?.id ?? null) === f.id ? 'border-amber-300/40 bg-amber-300/15 text-amber-200!' : 'border-white/[0.08] text-zinc-400! hover:text-white!'}`}>{f.name}</button>
+          ))}
+        </div>
+      )}
+      {tab === 'today' && friend && <FriendDay key={friend.id} friend={friend} day={day} setDay={setDay} />}
+      {tab === 'today' && !friend && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} weights={weights} onOpenRecipe={openRecipe} />}
       {tab === 'recipes' && <RecipesView openId={recipeId} setOpenId={setRecipeId} day={day} />}
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
       {tab === 'goal' && <ChatGptSetup />}
-      {inRouter && <FoodFromLink entries={list} onSaved={d => { setTab('today'); setDay(d); }} />}
+      {inRouter && <FoodFromLink entries={list} onSaved={d => { setWhose(null); setTab('today'); setDay(d); }} />}
       {tab === 'goal' && account?.user && (
         <div className="flex items-center gap-3 text-[12.5px] text-zinc-500"><span className="truncate">Signed in as {account.user.email}</span>
           <button onClick={account.logout} className="shrink-0 text-[12.5px]! font-semibold text-zinc-300! hover:text-white!">Sign out</button></div>
       )}
     </div>
+  );
+}
+
+function FriendsLink({ waiting }: { waiting: number }) {
+  const inRouter = useInRouterContext();
+  if (!inRouter) return null;
+  return (
+    <Link to="/app/friends" title="Friends" aria-label={waiting ? `Friends, ${waiting} waiting` : 'Friends'} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-300! hover:text-white! hover:bg-white/10">
+      <HeartHandshake size={16} aria-hidden />
+      {waiting > 0 && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-300" />}
+    </Link>
   );
 }
 

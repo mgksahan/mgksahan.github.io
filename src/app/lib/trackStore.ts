@@ -51,6 +51,7 @@ export interface FoodEntry {
   source: 'label' | 'estimate' | 'manual'; note?: string; photoUrl?: string;
   recipeId?: string;          // recipe version this portion came from (kcal/macros are a snapshot)
   portion?: Portion;
+  by?: string; editedBy?: string;   // a friend's name, when they added or changed it (set by the server)
   updatedAt: number;
 }
 export type Portion = { servings: number } | { grams: number } | { fraction: number };
