@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiService } from '../../apiService';
+import { linkOutingChanges } from './outings.mjs';
 
 // Time tracker data. Everything is saved in localStorage first, so the timer responds instantly and
 // works offline. Each task, time entry, the running timer and the settings is one item in the cloud
@@ -40,8 +41,8 @@ export interface TimerDoc {
 export interface Series { id: string; title: string; cat: Cat; repeat: Repeat; start: string; paused?: boolean; epicId?: string; pts?: number; ptsBy?: PtsBy; ptsNote?: string }   // story points each day's task gets (same rules as Task)
 export interface SettingsDoc { focus: number; brk: number; days: Record<string, number>; lanes?: Lane[]; series?: Series[]; seriesInit?: boolean; updatedAt: number }
 // An outing: a stretch of time away from home, reported by the phone app (geofence or Timeline import).
-// 'new' waits in the Tasks tab inbox; 'used' became time on a task; 'dismissed' was ignored.
-export interface Outing { id: string; start: number; end: number; source: string; status: 'new' | 'used' | 'dismissed'; updatedAt: number }
+// 'new' waits in the Tasks tab inbox; 'used' became time on a task (entryId is that time entry); 'dismissed' was ignored.
+export interface Outing { id: string; start: number; end: number; source: string; status: 'new' | 'used' | 'dismissed'; entryId?: string; updatedAt: number }
 // Food app (/app/food): one item per logged food, plus the goal (id "current"). See docs/food-app.md.
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export interface FoodEntry {
@@ -555,6 +556,12 @@ export function saveOuting(o: Omit<Outing, 'updatedAt'>) {
   const outing = { ...o, updatedAt: now() };
   state = { ...state, outings: { ...state.outings, [o.id]: outing } };
   enqueue({ kind: 'outing', id: o.id, op: 'put', data: outing, updatedAt: outing.updatedAt });
+}
+// Put an outing's time on a task. The rules are shared with the MCP server (see outings.mjs).
+export function linkOuting(o: Outing, task: Pick<Task, 'id' | 'cat'>) {
+  const { entry, outing } = linkOutingChanges(o, task, Object.values(state.entries));
+  saveEntry(entry);
+  saveOuting(outing);
 }
 export function removeEntry(id: string) {
   const { [id]: _gone, ...rest } = state.entries;
