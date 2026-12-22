@@ -16,6 +16,13 @@ async function getMine(path, fallback) {
   if (!res.ok) throw await failure(res, fallback);
   return await res.json();
 }
+async function sendMine(method, path, body) {
+  const auth = await bearer();
+  if (!auth) throw Object.assign(new Error('Not signed in.'), { status: 0 });
+  const res = await fetch(`${API_URL}${path}`, { method, headers: { 'Content-Type': 'application/json', 'Authorization': auth }, body: body && JSON.stringify(body) });
+  if (!res.ok) throw await failure(res, 'That did not go through. Try again.');
+  return await res.json();
+}
 async function failure(res, fallback) {
   const body = await res.json().catch(() => ({}));
   return Object.assign(new Error(body.error || body.message || fallback), { status: res.status });
@@ -260,6 +267,16 @@ export const apiService = {
     if (!res.ok) throw await failure(res, 'Failed to delete tracker item.');
     return await res.json();
   },
+
+  // 9a. FRIENDS: who they are, what each shares, and a friend's food entries (as far as they allow)
+  fetchFriends: () => getMine('/friends', 'Failed to load friends.'),
+  addFriend: (email) => sendMine('POST', '/friends', { email }),
+  acceptFriend: (id, shares) => sendMine('PUT', `/friends/${encodeURIComponent(id)}`, { accept: true, shares }),
+  shareWithFriend: (id, shares) => sendMine('PUT', `/friends/${encodeURIComponent(id)}`, { shares }),
+  removeFriend: (id) => sendMine('DELETE', `/friends/${encodeURIComponent(id)}`),
+  fetchFriendFood: (person) => getMine(`/track?person=${encodeURIComponent(person)}`, "Failed to load your friend's food."),
+  putFriendFood: (person, id, data, updatedAt) => sendMine('PUT', `/track/food/${id}?person=${encodeURIComponent(person)}`, { data, updatedAt }),
+  deleteFriendFood: (person, id, updatedAt) => sendMine('DELETE', `/track/food/${id}?person=${encodeURIComponent(person)}`, { updatedAt }),
 
   // 10. SYNC JEFIT WORKOUTS (owner only)
   syncJefit: async () => {

@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Plus, Copy, Utensils, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { FoodEntry, Meal, Recipe, removeFood, saveFood, uid, useRecipes } from '../../lib/trackStore';
+import { FoodEntry, Meal, Recipe, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, addDays, latestRecipes, parseQuick, sum, todayKey, usualFoods } from '../../lib/food';
 import { LogPortion, defaultMeal } from './FoodRecipes';
+import { useFoodLog, type FoodLog } from './foodLog';
 import { fmtN } from './ui';
 import { Card } from './Card';
 import { ACC, num as tnum } from '../../components/appkit';
@@ -12,10 +13,10 @@ import { ACC, num as tnum } from '../../components/appkit';
 // before and the recipes; "Latte 180" logs a new food with its calories. Everything is one tap (or Enter), with Undo.
 
 /** Log a past food again. Returns the new entry's id. */
-export function copyEntry(e: FoodEntry, day: string, meal: Meal): string {
-  const { id: _i, updatedAt: _u, time: _t, date: _d, meal: _m, photoUrl: _p, ...rest } = e;
+export function copyEntry(log: FoodLog, e: FoodEntry, day: string, meal: Meal): string {
+  const { id: _i, updatedAt: _u, time: _t, date: _d, meal: _m, photoUrl: _p, by: _b, editedBy: _e, ...rest } = e;
   const id = uid();
-  saveFood({ ...rest, id, date: day, meal, ...timeNow(day) });
+  log.save({ ...rest, id, date: day, meal, ...timeNow(day) });
   return id;
 }
 const timeNow = (day: string) => (day === todayKey() ? { time: new Date().toTimeString().slice(0, 5) } : {});
@@ -23,23 +24,25 @@ const timeNow = (day: string) => (day === todayKey() ? { time: new Date().toTime
 interface Option { key: string; icon: ReactNode; title: string; sub: string; kcal?: number; run: () => void }
 
 export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; day: string; onDetails: (meal: Meal, name: string) => void }) {
+  const log = useFoodLog();
   const [q, setQ] = useState('');
   const [meal, setMeal] = useState<Meal>(defaultMeal);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const recipes = useRecipes();
   const heads = useMemo(() => latestRecipes(recipes), [recipes]);
   const typed = parseQuick(q);
+  const ask = log.friend ? `What did ${log.friend} eat?` : 'What did you eat?';
 
   const added = (what: string, ids: string[]) => {
     setQ('');
-    toast(`Added ${what} to ${MEAL_LABEL[meal].toLowerCase()}`, { action: { label: 'Undo', onClick: () => ids.forEach(removeFood) } });
+    toast(`Added ${what} to ${MEAL_LABEL[meal].toLowerCase()}`, { action: { label: 'Undo', onClick: () => ids.forEach(log.remove) } });
   };
 
   const options = useMemo((): Option[] => {
     const again = (e: FoodEntry): Option => ({
       key: e.id, icon: <Plus size={15} />, title: e.name, kcal: e.kcal,
       sub: [e.qty, `${fmtN(e.protein)} g protein`].filter(Boolean).join(' · '),
-      run: () => added(e.name, [copyEntry(e, day, meal)]),
+      run: () => added(e.name, [copyEntry(log, e, day, meal)]),
     });
     if (!typed.name) {
       const before = addDays(day, -1);
@@ -49,7 +52,7 @@ export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; da
       return [
         ...(last.length > 1 && none ? [{
           key: 'same', icon: <Copy size={14} />, title: `Same as ${label}`, kcal: sum(last).kcal, sub: last.map(e => e.name).join(', '),
-          run: () => added(label, last.map(e => copyEntry(e, day, meal))),
+          run: () => added(label, last.map(e => copyEntry(log, e, day, meal))),
         }] : []),
         ...usualFoods(entries, day, meal).filter(u => u.timesAtMeal > 0).slice(0, 5).map(u => again(u.entry)),
       ];
@@ -59,19 +62,19 @@ export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; da
     return [
       ...(typed.kcal !== null ? [{
         key: 'typed', icon: <Plus size={15} />, title: typed.name, kcal: typed.kcal, sub: 'New food, calories only',
-        run: () => { const id = uid(); saveFood({ id, date: day, meal, name: typed.name, kcal: typed.kcal!, protein: 0, carbs: 0, fat: 0, source: 'manual', ...timeNow(day) }); added(typed.name, [id]); },
+        run: () => { const id = uid(); log.save({ id, date: day, meal, name: typed.name, kcal: typed.kcal!, protein: 0, carbs: 0, fat: 0, source: 'manual', ...timeNow(day) }); added(typed.name, [id]); },
       }] : []),
       ...usualFoods(entries, day, meal, 365, true).filter(u => hit(u.entry.name)).slice(0, 6).map(u => again(u.entry)),
       ...heads.filter(r => hit(r.name)).slice(0, 4).map(r => ({ key: r.id, icon: <Utensils size={14} />, title: r.name, sub: 'Recipe, pick a portion', run: () => setRecipe(r) })),
       { key: 'details', icon: <Pencil size={13} />, title: `Add “${typed.name}” with details`, sub: typed.kcal === null ? 'Or type calories after it, like “Latte 180”' : 'Amount, protein, carbs and fat', run: () => { onDetails(meal, typed.name); setQ(''); } },
     ];
-  }, [entries, day, meal, q, heads]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [entries, day, meal, q, heads, log]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Card glow={ACC.food} className="p-4 flex flex-col gap-3">
       <form onSubmit={e => { e.preventDefault(); if (typed.name) options[0]?.run(); }}>
         {/* 16px text: iPhones zoom the page into anything smaller */}
-        <input value={q} onChange={e => setQ(e.target.value)} enterKeyHint="done" autoComplete="off" aria-label="What did you eat?" placeholder="What did you eat?"
+        <input value={q} onChange={e => setQ(e.target.value)} enterKeyHint="done" autoComplete="off" aria-label={ask} placeholder={ask}
           className="w-full rounded-xl bg-white/[0.06] border border-white/[0.1] px-4 py-3 text-[16px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-300/60" />
       </form>
       <div className="flex gap-1.5" role="group" aria-label="Meal">

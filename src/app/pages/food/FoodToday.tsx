@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen, Utensils, Copy } from 'lucide-react';
-import { Burn, FoodEntry, Meal, saveFood, removeFood, uid, useRecipes } from '../../lib/trackStore';
+import { Burn, FoodEntry, Meal, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Targets, portionText, qtyNumber, scaleEntry, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
 import { QuickAdd, copyEntry } from './FoodQuick';
+import { useFoodLog } from './foodLog';
 import { Chart, BalanceChart } from './FoodTrends';
 import { field, btnPrimary, btnGhost, label, tag, MACRO, WEIGHT, fmtN, fmtDay, h2Style } from './ui';
 import { Modal } from './Modal';
@@ -111,7 +112,7 @@ function MiniTrend({ day, entries, weights, targets }: { day: string; entries: F
   );
 }
 
-const blank = (date: string, meal: Meal): FoodEntry => ({ id: uid(), date, meal, name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manual', updatedAt: 0 });
+export const blank = (date: string, meal: Meal): FoodEntry => ({ id: uid(), date, meal, name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manual', updatedAt: 0 });
 
 const EXERCISE_INFO = "Your tracker's active calories arrive via Health Connect. Only 60% are added, because trackers usually overestimate burn by 20–50%. Your base target excludes exercise, so it isn't counted twice; the adaptive estimate also corrects for any tracker bias over time.";
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -208,21 +209,23 @@ function ExerciseLine({ burn, active }: { burn: Burn; active: number }) {
   return <div className="text-center text-[11px] text-zinc-500 -mt-1" style={tnum}>{bits.join(' · ')}</div>;
 }
 
-function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen: () => void; onOpenRecipe: (id: string) => void }) {
+export function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen?: () => void; onOpenRecipe?: (id: string) => void }) {
+  const who = e.editedBy && e.editedBy !== e.by ? `changed by ${e.editedBy}` : e.by ? `added by ${e.by}` : '';
   return (
-    <button onClick={onOpen} className="w-full text-left flex items-center gap-3 px-4 lg:px-5 py-2.5 border-b border-white/[0.05] hover:bg-white/[0.04] transition-colors">
+    <button onClick={onOpen} disabled={!onOpen} className="w-full text-left flex items-center gap-3 px-4 lg:px-5 py-2.5 border-b border-white/[0.05] hover:bg-white/[0.04] transition-colors">
       {e.photoUrl ? <img src={e.photoUrl} alt="" className="h-9 w-9 rounded-md object-cover shrink-0" /> : null}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-sm text-zinc-100 truncate">{e.name || 'Untitled'}</span>
-          {e.recipeId && <span role="button" tabIndex={0} title="Open the recipe version this came from"
+          {e.recipeId && onOpenRecipe && <span role="button" tabIndex={0} title="Open the recipe version this came from"
             onClick={ev => { ev.stopPropagation(); onOpenRecipe(e.recipeId!); }}
             onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onOpenRecipe(e.recipeId!); } }}
             className={`${tag} bg-amber-300/15 text-amber-200 hover:bg-amber-300/25`}>recipe</span>}
           {e.source === 'estimate' && <span className={`${tag} bg-white/[0.07] text-zinc-400`}>est.</span>}
         </div>
         <div className="text-[12px] text-zinc-500 truncate lg:hidden" style={tnum}>{[e.time, e.qty, `P ${fmtN(e.protein)} · C ${fmtN(e.carbs)} · F ${fmtN(e.fat)}`].filter(Boolean).join(' · ')}</div>
-        {(e.time || e.qty) && <div className="hidden lg:block text-[12px] text-zinc-500 truncate">{[e.time, e.qty].filter(Boolean).join(' · ')}</div>}
+        {who && <div className="text-[12px] text-amber-200/70 truncate lg:hidden">{who}</div>}
+        {(e.time || e.qty || who) && <div className="hidden lg:block text-[12px] text-zinc-500 truncate">{[e.time, e.qty, who].filter(Boolean).join(' · ')}</div>}
       </div>
       <span className="text-sm text-zinc-100 shrink-0 lg:hidden" style={tnum}>{fmtN(e.kcal)}</span>
       <MacroCols e={e} />
@@ -230,7 +233,8 @@ function EntryRow({ e, onOpen, onOpenRecipe }: { e: FoodEntry; onOpen: () => voi
   );
 }
 
-function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodEntry; isNew?: boolean; inModal?: boolean; onDone: () => void; onOpenRecipe?: (id: string) => void }) {
+export function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodEntry; isNew?: boolean; inModal?: boolean; onDone: () => void; onOpenRecipe?: (id: string) => void }) {
+  const log = useFoodLog();
   const [f, setF] = useState(init);
   const recipes = useRecipes();
   const recipe = f.recipeId ? recipes[f.recipeId] : undefined;
@@ -257,7 +261,7 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
     if (!ok) return;
     const { updatedAt: _u, ...rest } = f;
     const clean = Object.fromEntries(Object.entries({ ...rest, name: f.name.trim() }).filter(([, v]) => v !== '' && v !== undefined)) as Omit<FoodEntry, 'updatedAt'>;
-    saveFood(clean);
+    log.save(clean);
     onDone();
   };
   return (
@@ -293,12 +297,12 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
         <select className={field} value={f.source} onChange={e => set('source', e.target.value as FoodEntry['source'])} aria-label="Source">
           <option value="manual">Manual</option><option value="label">From label</option><option value="estimate">Estimate</option>
         </select>
-        <div className="relative"><Camera size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" /><input className={`${field} !pl-7`} placeholder="Photo URL" value={f.photoUrl ?? ''} onChange={e => set('photoUrl', e.target.value)} /></div>
+        {!log.friend && <div className="relative"><Camera size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" /><input className={`${field} !pl-7`} placeholder="Photo URL" value={f.photoUrl ?? ''} onChange={e => set('photoUrl', e.target.value)} /></div>}
       </div>
       <input className={field} placeholder="Note" value={f.note ?? ''} onChange={e => set('note', e.target.value)} />
       <div className="flex gap-2 items-center">
         {f.recipeId && onOpenRecipe && !inModal && <button type="button" onClick={() => onOpenRecipe(f.recipeId!)} className="inline-flex items-center gap-1 text-[12px] text-amber-300!"><BookOpen size={12} />Recipe</button>}
-        {!isNew && <button type="button" onClick={() => { removeFood(f.id); onDone(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[13px] text-zinc-400! hover:text-rose-300! hover:border-rose-300/40 transition-colors" aria-label="Delete"><Trash2 size={14} />{inModal && 'Delete'}</button>}
+        {!isNew && <button type="button" onClick={() => { log.remove(f.id); onDone(); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[13px] text-zinc-400! hover:text-rose-300! hover:border-rose-300/40 transition-colors" aria-label="Delete"><Trash2 size={14} />{inModal && 'Delete'}</button>}
         <button type="button" onClick={onDone} className={`${btnGhost} ml-auto`}>Cancel</button>
         <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>{isNew ? 'Add' : 'Save'}</button>
       </div>
@@ -316,6 +320,7 @@ const possessive = (rel: string) => (rel === 'Today' || rel === 'Yesterday' ? `$
 // Foods logged on other days (last 60), newest first, one row per distinct food (name + amount + kcal).
 // Tap one to add it to this meal; "all of <day>'s <meal>" copies that whole meal.
 function CopyPicker({ entries, day, meal, onDone }: { entries: FoodEntry[]; day: string; meal: Meal; onDone: () => void }) {
+  const log = useFoodLog();
   const [q, setQ] = useState('');
   const today = todayKey();
   const from = addDays(day, -60);
@@ -340,7 +345,7 @@ function CopyPicker({ entries, day, meal, onDone }: { entries: FoodEntry[]; day:
         <button type="button" onClick={onDone} className={btnGhost}>Cancel</button>
       </div>
       {prevMeal && !ql && (
-        <button type="button" onClick={() => { prevMeal.list.forEach(e => copyEntry(e, day, meal)); onDone(); }}
+        <button type="button" onClick={() => { prevMeal.list.forEach(e => copyEntry(log, e, day, meal)); onDone(); }}
           className="text-left flex items-center gap-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-2 py-2 hover:bg-amber-300/10 transition-colors">
           <Copy size={13} className="text-amber-300 shrink-0" />
           <span className="flex-1 min-w-0"><span className="block text-sm text-white truncate">All of {possessive(relDay(prevMeal.date, today))} {MEAL_LABEL[meal].toLowerCase()}</span>
@@ -350,7 +355,7 @@ function CopyPicker({ entries, day, meal, onDone }: { entries: FoodEntry[]; day:
       {list.length === 0 && <div className="text-[12px] text-zinc-500 py-1">{distinct.length ? 'No match' : 'Nothing logged on other days yet'}</div>}
       <div className="flex flex-col max-h-72 overflow-auto">
         {list.map(e => (
-          <button key={e.id} type="button" onClick={() => { copyEntry(e, day, meal); onDone(); }} className="text-left flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-white/[0.05] transition-colors">
+          <button key={e.id} type="button" onClick={() => { copyEntry(log, e, day, meal); onDone(); }} className="text-left flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-white/[0.05] transition-colors">
             <Plus size={13} className="text-amber-300/70 shrink-0" />
             <span className="flex-1 min-w-0">
               <span className="block text-sm text-white truncate">{e.name}</span>

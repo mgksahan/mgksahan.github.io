@@ -34,6 +34,16 @@ edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.
 - ChatGPT opens links in its own browser, which has its own sign-in. The page says when the food has reached the account, so closing it early isn't a silent loss.
 - The same foods already in that meal bring a warning, so tapping a link twice doesn't count them twice unnoticed.
 
+## Friends
+
+`/app/friends` (`FriendsPage.tsx`, `lib/friends.ts`): ask by email, accept, and choose what each friend may do with your food log
+(nothing, see it, add and edit). Sharing goes one way at a time. The API checks it on every request; see `Friends` in my-aws-environment.
+
+- When someone shares with you, Today shows "Me" and their name. `FriendDay.tsx` reads their entries from `GET /track?person=` every
+  30 s and never stores them on the device. No goal, weight or exercise comes back, so it shows what was eaten, not what is left.
+- The forms save through `useFoodLog()` (`foodLog.ts`), so the same quick add and entry form work on either log. Never call `saveFood` in them.
+- `by` and `editedBy` on an entry are the friend's name, set by the server, and show under the entry.
+
 ## Layout
 
 - Look: the /app hub's (`components/appkit.tsx`): near-black page, glass cards (`Card.tsx`, the hub's `Glass` with an
