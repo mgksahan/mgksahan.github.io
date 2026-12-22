@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen, Utensi
 import { Burn, FoodEntry, Meal, saveFood, removeFood, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Targets, portionText, qtyNumber, scaleEntry, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
+import { QuickAdd, copyEntry } from './FoodQuick';
 import { Chart, BalanceChart } from './FoodTrends';
 import { field, btnPrimary, btnGhost, label, tag, MACRO, WEIGHT, fmtN, fmtDay, h2Style } from './ui';
 import { Modal } from './Modal';
@@ -33,6 +34,7 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
   const tot = sum(mine);
   const [editing, setEditing] = useState<string | null>(null);   // "new:<meal>", "recipe:<meal>" or "copy:<meal>" (inline)
   const [openId, setOpenId] = useState<string | null>(null);     // existing entry being edited in the dialog
+  const [draft, setDraft] = useState('');                        // name typed in the quick-add box, for the "new:<meal>" form
   const openEntry = openId ? entries.find(e => e.id === openId) : undefined;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
@@ -45,10 +47,11 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
       </aside>
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
+      <QuickAdd entries={entries} day={day} onDetails={(meal, name) => { setDraft(name); setEditing('new:' + meal); }} />
       <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_72px_72px_72px_88px] px-5 -mb-1 text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">
         <span>Food</span><span className="text-right">Protein</span><span className="text-right">Carbs</span><span className="text-right">Fat</span><span className="text-right">kcal</span>
       </div>
-      {mine.length === 0 && <Empty icon={<Utensils size={15} />}>Send Claude a photo or "I ate…" to log food</Empty>}
+      {mine.length === 0 && <Empty icon={<Utensils size={15} />}>Nothing logged yet. You can also tell Claude "I ate…" or send it a photo.</Empty>}
 
       {MEALS.map(meal => {
         const list = mine.filter(e => e.meal === meal);
@@ -62,13 +65,13 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
             </div>
             {list.map(e => <EntryRow key={e.id} e={e} onOpen={() => setOpenId(e.id)} onOpenRecipe={onOpenRecipe} />)}
             {editing === 'new:' + meal
-              ? <EntryForm init={blank(day, meal)} isNew onDone={() => setEditing(null)} />
+              ? <EntryForm key={draft} init={{ ...blank(day, meal), name: draft }} isNew onDone={() => setEditing(null)} />
               : editing === 'recipe:' + meal
               ? <RecipePicker date={day} meal={meal} onDone={() => setEditing(null)} />
               : editing === 'copy:' + meal
               ? <CopyPicker entries={entries} day={day} meal={meal} onDone={() => setEditing(null)} />
               : <div className="flex">
-                  <button onClick={() => setEditing('new:' + meal)} className="flex-1 flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-amber-300! hover:text-amber-200! hover:bg-white/[0.03] transition-colors"><Plus size={14} />Add</button>
+                  <button onClick={() => { setDraft(''); setEditing('new:' + meal); }} className="flex-1 flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-amber-300! hover:text-amber-200! hover:bg-white/[0.03] transition-colors"><Plus size={14} />Add</button>
                   <button onClick={() => setEditing('recipe:' + meal)} className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><BookOpen size={13} />From recipe</button>
                   <button onClick={() => setEditing('copy:' + meal)} title="Copy food you logged on another day" className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><Copy size={13} />Copy</button>
                 </div>}
@@ -110,7 +113,7 @@ function MiniTrend({ day, entries, weights, targets }: { day: string; entries: F
 
 const blank = (date: string, meal: Meal): FoodEntry => ({ id: uid(), date, meal, name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manual', updatedAt: 0 });
 
-const EXERCISE_INFO = "Your Fitbit's active calories arrive via Health Connect. Only 60% are added, because trackers usually overestimate burn by 20–50%. Your base target excludes exercise, so it isn't counted twice; the adaptive estimate also corrects for any tracker bias over time.";
+const EXERCISE_INFO = "Your tracker's active calories arrive via Health Connect. Only 60% are added, because trackers usually overestimate burn by 20–50%. Your base target excludes exercise, so it isn't counted twice; the adaptive estimate also corrects for any tracker bias over time.";
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 interface SummaryProps { tot: ReturnType<typeof sum>; targets: Targets; burn?: Burn; day: string; today: string }
@@ -307,13 +310,6 @@ function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init: FoodE
 
 // A copy of an entry on another day / meal: same food, portion and macros (recipe link too), new id.
 // Time is "now" when copying into today, otherwise left blank.
-function copyEntry(e: FoodEntry, day: string, meal: Meal) {
-  const { id: _i, updatedAt: _u, time: _t, date: _d, meal: _m, photoUrl: _p, ...rest } = e;
-  const d = new Date();
-  const time = day === todayKey() ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : undefined;
-  saveFood({ ...rest, id: uid(), date: day, meal, ...(time ? { time } : {}) });
-}
-
 const relDay = (d: string, today: string) => d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : fmtDay(d);
 const possessive = (rel: string) => (rel === 'Today' || rel === 'Yesterday' ? `${rel.toLowerCase()}'s` : `${rel}'s`);
 

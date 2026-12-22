@@ -8,6 +8,19 @@ async function bearer(token) {
   return fresh ? (fresh.startsWith('Bearer ') ? fresh : `Bearer ${fresh}`) : '';
 }
 
+// GET a private path as the signed-in person. Errors carry .status (0 when signed out).
+async function getMine(path, fallback) {
+  const auth = await bearer();
+  if (!auth) throw Object.assign(new Error('Not signed in.'), { status: 0 });
+  const res = await fetch(`${API_URL}${path}`, { headers: { 'Authorization': auth } });
+  if (!res.ok) throw await failure(res, fallback);
+  return await res.json();
+}
+async function failure(res, fallback) {
+  const body = await res.json().catch(() => ({}));
+  return Object.assign(new Error(body.error || body.message || fallback), { status: res.status });
+}
+
 export const apiService = {
   isConfigured: !!API_URL,
 
@@ -141,13 +154,27 @@ export const apiService = {
     return await res.json();
   },
 
+  // WHO AM I: { sub, owner, sections }. A 403 means no section is switched on.
+  fetchMe: () => getMine('/me', 'Failed to load your account.'),
+
+  // PEOPLE (owner only): every account and the sections switched on for it
+  fetchPeople: () => getMine('/admin/people', 'Failed to load people.'),
+  setPersonSections: async (sub, sections) => {
+    const res = await fetch(`${API_URL}/admin/people/${encodeURIComponent(sub)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': await bearer() },
+      body: JSON.stringify({ sections })
+    });
+    if (!res.ok) throw await failure(res, 'Failed to save.');
+    return await res.json();
+  },
+
+  // Gym logs and body weight below are the signed-in person's own (GET /me/fitness)
   // 5. FETCH UNIQUE FITNESS EXERCISES
   fetchFitnessExercises: async () => {
     if (!API_URL) return [];
     try {
-      const res = await fetch(`${API_URL}/fitness`);
-      if (!res.ok) throw new Error('Failed to fetch exercises');
-      return await res.json();
+      return await getMine('/me/fitness', 'Failed to fetch exercises');
     } catch (e) {
       console.error('[API ERROR] fetchFitnessExercises failed:', e);
       return [];
@@ -157,27 +184,14 @@ export const apiService = {
   // 6. FETCH FITNESS HISTORY FOR EXERCISE
   fetchFitnessHistory: async (exerciseName) => {
     if (!API_URL) return [];
-    const res = await fetch(`${API_URL}/fitness?exercise_name=${encodeURIComponent(exerciseName)}`);
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || errData.message || `Server returned error status ${res.status}`);
-    }
-    const data = await res.json();
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      if (data.error || data.message) {
-        throw new Error(data.error || data.message);
-      }
-    }
-    return data;
+    return await getMine(`/me/fitness?exercise_name=${encodeURIComponent(exerciseName)}`, 'Failed to fetch history');
   },
 
   // 7. FETCH FITNESS FOR SPECIFIC DATE (ALL EXERCISES)
   fetchFitnessDay: async (date) => {
     if (!API_URL) return [];
     try {
-      const res = await fetch(`${API_URL}/fitness?date=${encodeURIComponent(date)}`);
-      if (!res.ok) throw new Error('Failed to fetch fitness day logs');
-      return await res.json();
+      return await getMine(`/me/fitness?date=${encodeURIComponent(date)}`, 'Failed to fetch fitness day logs');
     } catch (e) {
       console.error('[API ERROR] fetchFitnessDay failed:', e);
       return [];
@@ -219,11 +233,11 @@ export const apiService = {
     return await res.json();
   },
 
-  // 11. TIME TRACKER (owner only): one item per task / entry / timer / settings
+  // 11. TIME TRACKER (your own items): one item per task / entry / timer / settings
   fetchTrack: async () => {
     if (!API_URL) throw new Error('API URL is not configured.');
     const res = await fetch(`${API_URL}/track`, { headers: { 'Authorization': await bearer() } });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load tracker.');
+    if (!res.ok) throw await failure(res, 'Failed to load tracker.');
     return await res.json();
   },
   putTrack: async (kind, id, data, updatedAt) => {
@@ -233,7 +247,7 @@ export const apiService = {
       headers: { 'Content-Type': 'application/json', 'Authorization': await bearer() },
       body: JSON.stringify({ data, updatedAt })
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to save tracker item.');
+    if (!res.ok) throw await failure(res, 'Failed to save tracker item.');
     return await res.json();
   },
   deleteTrack: async (kind, id, updatedAt) => {
@@ -243,7 +257,7 @@ export const apiService = {
       headers: { 'Content-Type': 'application/json', 'Authorization': await bearer() },
       body: JSON.stringify({ updatedAt })
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to delete tracker item.');
+    if (!res.ok) throw await failure(res, 'Failed to delete tracker item.');
     return await res.json();
   },
 

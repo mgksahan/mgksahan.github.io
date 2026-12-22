@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Play, Dumbbell, RefreshCw, AlertTriangle, ChevronDown, Check, TrendingUp, History, LineChart } from 'lucide-react';
+import { Play, Dumbbell, RefreshCw, ChevronDown, Check, TrendingUp, History, LineChart } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService } from '../../apiService';
 import { useAuth } from '../context/AuthContext';
@@ -426,7 +426,7 @@ function useIsDesktop() {
 }
 
 export function GymPlanPage() {
-  const { isAdmin, isLoading: authLoading } = useAuth();
+  const { isAdmin } = useAuth();   // Jefit sync is the owner's; logging is for everyone with the gym section
   const desktop = useIsDesktop();
   const [history, setHistory] = useState<Record<string, FitnessRow[]>>({});
   const [bodyWeightLb, setBodyWeightLb] = useState(160);
@@ -590,7 +590,7 @@ export function GymPlanPage() {
     routine.days.forEach(d => d.exercises.forEach(e => { all.add(e.name.trim()); alternativesFor(e.name).forEach(a => all.add(a.trim())); }));
     return [...all].filter(n => !n.startsWith('__')).sort();
   }, []);
-  const canLog = !desktop && isAdmin && cur.kind === 'upcoming' && (cur.k === 0 || cur.offset === 0) && !loading;
+  const canLog = !desktop && cur.kind === 'upcoming' && (cur.k === 0 || cur.offset === 0) && !loading;
 
   const handleSync = async () => {
     setSyncing(true);
@@ -627,7 +627,7 @@ export function GymPlanPage() {
           <span className="hidden sm:inline text-[11px] uppercase tracking-[0.12em] font-medium text-zinc-500">Powerbuilding plan</span>
         </div>
         <nav className="flex items-center gap-2">
-          {isAdmin && !logging && <span className="hidden sm:block"><SyncPill /></span>}
+          {!logging && <span className="hidden sm:block"><SyncPill /></span>}
           {isAdmin && (
             <button onClick={handleSync} disabled={syncing} className={`${ghost} disabled:opacity-50`}>
               <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} /> <span className="hidden sm:inline">Sync Jefit</span>
@@ -672,11 +672,6 @@ export function GymPlanPage() {
 
           {!loading && <div className="hidden lg:block"><RankCard ranks={rankInputs} bodyWeightLb={bodyWeightLb} /></div>}
 
-          {!authLoading && !isAdmin && (
-            <a href="/login?next=/gym" className="flex items-center gap-2 text-xs text-amber-200/90 hover:text-amber-100">
-              <AlertTriangle size={14} className="shrink-0" /> Log in to sync from Jefit
-            </a>
-          )}
         </aside>
 
         {/* RIGHT: what to do (or what you did), in order */}

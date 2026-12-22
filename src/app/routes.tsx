@@ -11,6 +11,8 @@ import { GymPlanPage } from "./pages/GymPlanPage";
 import { TrackPage } from "./pages/TrackPage";
 import { HubPage } from "./pages/HubPage";
 import { FoodApp } from "./pages/food/FoodApp";
+import { PeoplePage } from "./pages/PeoplePage";
+import { Gate } from "./components/Gate";
 
 // Old /track URLs (bookmarks, installed app) move to /app/time, keeping any query and hash.
 function TrackRedirect() {
@@ -26,13 +28,14 @@ export const router = createBrowserRouter([
       { index: true, Component: HomePage },
       { path: "interests", Component: InterestsPage },
       { path: "login", Component: LoginPage },
-      { path: "fitness", Component: FitnessPage },
-      { path: "gym", Component: GymPlanPage },
-      { path: "gym/tracker", Component: GymPage },
-      { path: "app", Component: HubPage },
-      { path: "app/time", Component: TrackPage },
-      { path: "app/organizer", Component: TrackPage },   // alias: the Organizer (was "Time")
-      { path: "app/food", Component: FoodApp },
+      { path: "fitness", element: <Gate anyOf={["food", "gym"]}><FitnessPage /></Gate> },
+      { path: "gym", element: <Gate anyOf={["gym"]}><GymPlanPage /></Gate> },
+      { path: "gym/tracker", element: <Gate anyOf={["gym"]}><GymPage /></Gate> },
+      { path: "app", element: <Gate anyOf={["food", "organizer", "gym"]}><HubPage /></Gate> },
+      { path: "app/time", element: <Gate anyOf={["organizer"]}><TrackPage /></Gate> },
+      { path: "app/organizer", element: <Gate anyOf={["organizer"]}><TrackPage /></Gate> },   // alias: the Organizer (was "Time")
+      { path: "app/food", element: <Gate anyOf={["food"]}><FoodApp /></Gate> },
+      { path: "app/people", element: <Gate ownerOnly><PeoplePage /></Gate> },
       { path: "track/*", Component: TrackRedirect },
       { path: "diary", Component: DiaryPage },
       { path: "diary/write", Component: WritePage },

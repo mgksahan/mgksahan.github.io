@@ -5,7 +5,7 @@ Backend resources (API, Lambdas, DynamoDB) live in the other repo: `my-aws-envir
 
 ## What it is
 
-A personal training app (owner only for now; multi-user is planned, see the direction note in memory).
+A personal training app (for each person with the Gym section on; the plan itself is still the owner's).
 It shows the next session from a rule-based powerbuilding plan, lets you log the workout in the app
 (Jefit-style, works offline), and charts history. It is an installed web app (PWA) on the owner's phone.
 
@@ -82,7 +82,7 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
   as `base` and appends to them without altering their stored values.
 - The Jefit sync replaces rows it owns but skips `source = peak`.
 - Pull-ups are stored as **total load** (body + added). The logging screen shows added weight.
-- `POST /fitness` is owner-only and replaces the whole row, so retrying is safe. Notes need the `notes` field
+- Rows are read from `GET /me/fitness` and are private to each person. `POST /fitness` needs the Gym section and replaces the whole row, so retrying is safe. Notes need the `notes` field
   (backend change applied 2026-11).
 - No delete route: unticking every set does not remove a row already saved.
 
@@ -132,8 +132,8 @@ a Kotlin port. Change the progression rules in all three places (Android: new AP
 
 - **New routes need a build copy.** It is a single-page app on GitHub Pages: `npm run build` copies
   `dist/index.html` into each route folder (`dist/gym/`, `dist/gym/tracker/`, ...). Add new URLs to that script.
-- **Owner check is client-side too:** `isAdmin` compares the token's `sub` with `VITE_OWNER_SUB`. The real
-  enforcement is the API (`isOwner`).
+- **Access checks here are display only:** `Gate.tsx` uses the sections from `GET /me`, and `isAdmin` (Jefit sync, `/app/people`)
+  compares the token's `sub` with `VITE_OWNER_SUB`. The real enforcement is the API.
 - **Global CSS fights Tailwind in places.** `section`, `h1`/`h2` get margins and `button` colours from global
   styles. Use `div` or inline style when a utility class does not apply.
 - **Never put `overscroll-behavior` on `body`** (only `html`): `body` is a scroll container here and it blocks

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
-import { KanbanSquare, Utensils, Dumbbell, Scale, Check, Footprints, Flame, Timer, Pause, Sparkles, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { KanbanSquare, Utensils, Dumbbell, Scale, Check, Footprints, Flame, Timer, Pause, Sparkles, TrendingUp, TrendingDown, Minus, Users } from 'lucide-react';
+import { useAuth, type Section } from '../context/AuthContext';
 import { apiService } from '../../apiService';
 import { useTrack, useFood, startSync, toggleTaskDone, earnedPts, taskPts, type TrackState, type Cat, type Task, type Burn } from '../lib/trackStore';
 import { Glass, Label, Big, PanelHead, Ring, Spark, Bars, Meter, Delta, Empty, ACC, num } from '../components/appkit';
 import { useStrengthTrend, TREND_SESSIONS, type Dir, type LiftTrend, type StrengthTrend } from '../lib/liftTrend';
 import { computeTargets, sum, todayKey, addDays, ymd, parseYmd, activeFor, dayFraction, weighInsFromFitness, type Weigh } from '../lib/food';
 
-// Personal "super app" hub at /app (owner only).
+// Personal "super app" hub at /app. Shows the sections the person has; with just one, /app goes straight to it.
 // Phone (<1024px): greeting, live timer, a compact hero strip, one tile per sub-app with a mini chart, and the next tasks.
 // Desktop: a control center: greeting header, hero row (points, kcal ring, weight, focus time), then live panels
 // (Organizer timer + up next, Food macros, Body activity, Gym sessions + strength trend), each linking into its sub-app.
@@ -151,7 +151,9 @@ type HubData = ReturnType<typeof useHubData>;
 
 function greeting(at: number) { const h = new Date(at).getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
 
-function Header({ now, name, d, compact }: { now: number; name?: string; d: HubData; compact?: boolean }) {
+type Can = (s: Section) => boolean;
+
+function Header({ now, name, d, compact, can, owner }: { now: number; name?: string; d: HubData; compact?: boolean; can: Can; owner?: boolean }) {
   const due = d.dueToday.length;
   return (
     <div className="flex items-end gap-4">
@@ -161,10 +163,11 @@ function Header({ now, name, d, compact }: { now: number; name?: string; d: HubD
           {greeting(now)}{name ? `, ${name}` : ''}
         </h1>
         <span className="text-[13.5px] text-zinc-400">
-          {due ? <>{due} task{due === 1 ? '' : 's'} due{d.ptsOnTable ? <> · <span className="text-cyan-200" style={num}>{d.ptsOnTable} pts</span> on the table</> : ''}</> : 'Nothing due today.'}
-          {d.food.left !== null && <> · <span className="text-amber-200" style={num}>{d.food.left.toLocaleString()}</span> kcal left</>}
+          {!can('organizer') ? null : due ? <>{due} task{due === 1 ? '' : 's'} due{d.ptsOnTable ? <> · <span className="text-cyan-200" style={num}>{d.ptsOnTable} pts</span> on the table</> : ''}</> : 'Nothing due today.'}
+          {can('food') && d.food.left !== null && <>{can('organizer') && ' · '}<span className="text-amber-200" style={num}>{d.food.left.toLocaleString()}</span> kcal left</>}
         </span>
       </div>
+      {owner && <Link to="/app/people" title="People" aria-label="People" className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-300! hover:text-white! hover:bg-white/10"><Users size={17} /></Link>}
     </div>
   );
 }
@@ -508,24 +511,24 @@ function PhoneTimer({ s, now }: { s: TrackState; now: number }) {
   );
 }
 
-function PhoneHero({ d }: { d: HubData }) {
+function PhoneHero({ d, can }: { d: HubData; can: Can }) {
   const { targets, eaten, left } = d.food;
   const over = left !== null && left < 0;
   return (
     <Glass className="p-4">
-      <div className="grid grid-cols-3 gap-2 items-center">
-        <div className="flex flex-col items-center gap-1">
+      <div className="grid grid-flow-col auto-cols-fr gap-2 items-center">
+        {can('organizer') && <div className="flex flex-col items-center gap-1">
           <Ring value={d.ptsToday} max={Math.max(1, Math.ceil(d.avg7))} color={ACC.org} size={72} stroke={7}>
             <span className="text-[18px] font-semibold text-white leading-none" style={num}>{d.ptsToday}</span>
           </Ring>
           <span className="text-[11px] text-zinc-500" style={num}>pts · avg {d.avg7.toFixed(1)}</span>
-        </div>
-        <div className="flex flex-col items-center gap-1">
+        </div>}
+        {can('food') && <div className="flex flex-col items-center gap-1">
           <Ring value={eaten.kcal} max={targets.kcal || 0} color={over ? ACC.late : ACC.food} size={72} stroke={7}>
             <span className="text-[15px] font-semibold text-white leading-none" style={num}>{left === null ? '–' : Math.abs(left).toLocaleString()}</span>
           </Ring>
           <span className="text-[11px] text-zinc-500">kcal {over ? 'over' : 'left'}</span>
-        </div>
+        </div>}
         <div className="flex flex-col items-center gap-1">
           <div className="h-[72px] w-full flex flex-col justify-center items-center gap-1">
             <span className="text-[20px] font-semibold leading-none" style={{ ...num, color: ACC.body }}>{d.latest ? d.latest.kg.toFixed(1) : '–'}</span>
@@ -555,23 +558,23 @@ function Tile({ to, title, icon, color, glance, children }: { to: string; title:
   );
 }
 
-function PhoneView({ d, now }: { d: HubData; now: number }) {
+function PhoneView({ d, now, can }: { d: HubData; now: number; can: Can }) {
   const g = gymStats(d);
   const b = d.food.burnToday;
   return (
     <>
-      <PhoneTimer s={d.s} now={now} />
-      <PhoneHero d={d} />
+      {can('organizer') && <PhoneTimer s={d.s} now={now} />}
+      <PhoneHero d={d} can={can} />
       <div className="grid grid-cols-2 gap-3">
-        <Tile to="/app/time" title="Organizer" icon={<KanbanSquare size={17} />} color={ACC.org}
+        {can('organizer') && <Tile to="/app/time" title="Organizer" icon={<KanbanSquare size={17} />} color={ACC.org}
           glance={`${d.dueToday.length} due · ${d.tracked ? fmtDur(d.tracked) : 'no time'} today`}>
           <Bars values={d.pts.slice(-7).map(x => x.pts)} color={ACC.org} height={20} />
-        </Tile>
-        <Tile to="/app/food" title="Food" icon={<Utensils size={17} />} color={ACC.food}
+        </Tile>}
+        {can('food') && <Tile to="/app/food" title="Food" icon={<Utensils size={17} />} color={ACC.food}
           glance={`${Math.round(d.food.eaten.protein)}${d.food.targets.protein ? `/${d.food.targets.protein}` : ''} g protein`}>
           <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${d.food.targets.kcal ? Math.min(100, d.food.eaten.kcal / d.food.targets.kcal * 100) : 0}%`, background: ACC.food }} /></div>
-        </Tile>
-        <Tile to="/gym" title="Gym" icon={<Dumbbell size={17} />} color={ACC.gym}
+        </Tile>}
+        {can('gym') && <Tile to="/gym" title="Gym" icon={<Dumbbell size={17} />} color={ACC.gym}
           glance={g.ago === null ? 'Workouts' : `${agoText(g.ago)} · ${g.week} this week`}>
           {d.strength.rated > 0 ? (
             <div className="flex items-center gap-2 min-w-0" title={`${verdictText(d.strength)}: ${d.strength.up} of ${d.strength.rated} lifts up`}>
@@ -579,23 +582,23 @@ function PhoneView({ d, now }: { d: HubData; now: number }) {
               <div className="flex flex-wrap gap-x-2 gap-y-1 min-w-0">{d.strength.lifts.filter(l => l.sessions.length).map(l => <LiftDots key={l.name} l={l} small />)}</div>
             </div>
           ) : <GymDots days={g.set} today={d.today} n={7} />}
-        </Tile>
+        </Tile>}
         <Tile to="/fitness" title="Body" icon={<Scale size={17} />} color={ACC.body}
           glance={b?.steps != null ? `${b.steps.toLocaleString()} steps today` : 'Weight & body'}>
           <Bars values={lastDays(7, d.today).map(k => d.food.burn[k]?.steps ?? 0)} color={ACC.body} height={20} />
         </Tile>
       </div>
-      <Glass className="px-4 py-3">
+      {can('organizer') && <Glass className="px-4 py-3">
         <div className="flex items-center"><Label>Up next</Label><Link to="/app/time" className="ml-auto text-[12px] text-zinc-500! no-underline">All tasks</Link></div>
         {d.next.length === 0
           ? <div className="mt-2"><Empty icon={<Sparkles size={15} />}>All clear for the week.</Empty></div>
           : <ul className="m-0 mt-1 p-0 list-none flex flex-col">{d.next.slice(0, 4).map(x => <TaskRow key={x.id} t={x} today={d.today} />)}</ul>}
-      </Glass>
+      </Glass>}
     </>
   );
 }
 
-export function Hub({ name }: { name?: string } = {}) {
+export function Hub({ name, can = () => true, owner }: { name?: string; can?: Can; owner?: boolean } = {}) {
   const now = useNow();
   const d = useHubData(now);
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
@@ -608,32 +611,40 @@ export function Hub({ name }: { name?: string } = {}) {
 
   return (
     <div className={`w-full mx-auto px-4 py-6 sm:py-10 flex flex-col ${desktop ? 'max-w-[1760px] lg:px-8 2xl:px-12 gap-5' : 'max-w-xl gap-4'}`} style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-      <Header now={now} name={name} d={d} compact={!desktop} />
+      <Header now={now} name={name} d={d} compact={!desktop} can={can} owner={owner} />
       {desktop ? (
         <>
-          <div className="grid grid-cols-4 gap-4">
-            <PointsHero d={d} />
-            <FuelHero d={d} />
+          <div className="grid grid-flow-col auto-cols-fr gap-4">
+            {can('organizer') && <PointsHero d={d} />}
+            {can('food') && <FuelHero d={d} />}
             <WeightHero d={d} />
-            <FocusHero d={d} />
+            {can('organizer') && <FocusHero d={d} />}
           </div>
           <div className="grid grid-cols-3 2xl:grid-cols-4 gap-4 items-stretch">
-            <OrganizerPanel d={d} now={now} />
-            <FoodPanel d={d} />
+            {can('organizer') && <OrganizerPanel d={d} now={now} />}
+            {can('food') && <FoodPanel d={d} />}
             <BodyPanel d={d} />
-            <GymPanel d={d} />
+            {can('gym') && <GymPanel d={d} />}
           </div>
         </>
-      ) : <PhoneView d={d} now={now} />}
+      ) : <PhoneView d={d} now={now} can={can} />}
     </div>
   );
 }
 
-export function HubPage() {
-  const { isAdmin, isLoading, user } = useAuth();
-  useEffect(() => { if (isAdmin) return startSync(); }, [isAdmin]);
+const HOME: Record<Section, string> = { food: '/app/food', organizer: '/app/time', gym: '/gym' };
 
-  if (isLoading) return <div className="flex-1 flex items-center justify-center text-zinc-400">Loading...</div>;
-  if (!isAdmin) return <Navigate to="/login?next=/app" replace />;
-  return <Hub name={user?.name?.split(' ')[0] || undefined} />;
+export function HubPage() {
+  const { isAdmin, user, can, sections, logout } = useAuth();
+  const only = sections.length === 1 ? sections[0] : null;
+  const hasOrganizer = can('organizer'), syncs = !only && (hasOrganizer || can('food'));
+  useEffect(() => { if (syncs) return startSync({ hasOrganizer }); }, [syncs, hasOrganizer]);
+
+  if (only) return <Navigate to={HOME[only]} replace />;
+  return (
+    <>
+      <Hub name={user?.name?.split(' ')[0] || undefined} can={can} owner={isAdmin} />
+      {!isAdmin && <div className="px-4 pb-8 text-center text-[12.5px] text-zinc-500">Signed in as {user?.email} · <button onClick={logout} className="text-[12.5px]! font-semibold text-zinc-300! hover:text-white!">Sign out</button></div>}
+    </>
+  );
 }

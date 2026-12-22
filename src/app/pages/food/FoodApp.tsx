@@ -32,23 +32,25 @@ function useWeights(): Weigh[] {
 }
 
 // The harness mounts this without an AuthProvider: treat that as signed out (local only, no sync)
-function useIsAdmin() {
-  try { return useAuth().isAdmin; } catch { return false; }
+function useAccount() {
+  try { return useAuth(); } catch { return null; }
 }
 
 type Tab = 'today' | 'recipes' | 'trends' | 'goal';
 
 export function FoodApp() {
-  const isAdmin = useIsAdmin();
+  const account = useAccount();
+  const signedIn = !!account?.user, hasOrganizer = !!account?.can('organizer');
+  const onlyApp = account?.sections.length === 1;   // nothing to go back to
   // Sync on open, and refresh whenever the app comes back to the front (focus or tab visible): Claude logs food from elsewhere.
   useEffect(() => {
-    if (!isAdmin) return;
-    const stop = startSync();          // starts with an immediate sync
+    if (!signedIn) return;
+    const stop = startSync({ hasOrganizer });          // starts with an immediate sync
     const refresh = () => { if (document.visibilityState === 'visible') void syncNow(); };
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => { stop(); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
-  }, [isAdmin]);
+  }, [signedIn, hasOrganizer]);
   const { entries, goal, burn } = useFood();
   const weights = useWeights();
   const [tab, setTab] = useState<Tab>('today');
@@ -68,7 +70,7 @@ export function FoodApp() {
       style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
       <header className="flex items-end justify-between gap-3 lg:items-center lg:justify-start lg:gap-8">
         <div className="flex flex-col gap-1.5 min-w-0">
-          <BackLink />
+          {!onlyApp && <BackLink />}
           <h1 className="font-semibold text-white flex items-center gap-2.5" style={{ margin: 0, fontSize: 26, lineHeight: 1.15, letterSpacing: '-0.01em', maxWidth: 'none' }}>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${ACC.food}1f`, color: ACC.food }}><Utensils size={18} aria-hidden /></span>Food
           </h1>
@@ -81,7 +83,7 @@ export function FoodApp() {
         </div>
         <div className="flex items-center gap-4 lg:ml-auto">
           {tab === 'today' && <DayStepper day={day} setDay={setDay} className="hidden lg:flex w-72" />}
-          {isAdmin && <SyncPill />}
+          {signedIn && <SyncPill />}
         </div>
       </header>
       <div className="flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1 lg:hidden" role="tablist">
@@ -94,6 +96,10 @@ export function FoodApp() {
       {tab === 'recipes' && <RecipesView openId={recipeId} setOpenId={setRecipeId} day={day} />}
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
+      {tab === 'goal' && account?.user && (
+        <div className="flex items-center gap-3 text-[12.5px] text-zinc-500"><span className="truncate">Signed in as {account.user.email}</span>
+          <button onClick={account.logout} className="shrink-0 text-[12.5px]! font-semibold text-zinc-300! hover:text-white!">Sign out</button></div>
+      )}
     </div>
   );
 }

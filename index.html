@@ -72,7 +72,7 @@
   <body>
     <div id="splash" aria-hidden="true"><img id="splash-img" alt="" /></div>
     <script>
-      document.getElementById('splash-img').src = location.pathname.indexOf('/gym') === 0 ? '/dumbbell_icon.png' : '/favicon-white-180.png';
+      document.getElementById('splash-img').src = location.pathname.indexOf('/gym') === 0 ? '/dumbbell_icon.png' : location.pathname.indexOf('/app/food') === 0 ? '/food_icon_192.png' : location.pathname.indexOf('/app/food') === 0 ? '/food_icon_192.png' : '/favicon-white-180.png';
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
