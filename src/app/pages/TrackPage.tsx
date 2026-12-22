@@ -10,7 +10,7 @@ import { PtsBadge, PtsPicker } from './TrackPoints';
 import { ACC, Big, num } from '../components/appkit';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
-  saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
+  saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, linkOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
   isPastRepeatDay,
 } from '../lib/trackStore';
 
@@ -693,17 +693,13 @@ function OutingRow({ o, open }: { o: Outing; open: Task[] }) {
   const d = new Date(o.start), e = new Date(o.end);
   const hm = (x: Date) => `${pad(x.getHours())}:${pad(x.getMinutes())}`;
   const when = `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${hm(d)}–${hm(e)}`;
-  const used = () => saveOuting({ ...o, status: 'used' });
   const addToTask = () => {
-    const t = open.find(x => x.id === pick); if (!t) return;
-    saveEntry({ id: uid(), start: o.start, end: o.end, cat: t.cat, taskId: t.id, note: '' });
-    used();
+    const t = open.find(x => x.id === pick); if (t) linkOuting(o, t);
   };
   const makeErrand = () => {
     const id = uid(), title = (name.trim() || 'Errand').slice(0, 120);
     saveTask({ id, title, cat: 'life', pts: 0, due: '', done: false });
-    saveEntry({ id: uid(), start: o.start, end: o.end, cat: 'life', taskId: id, note: '' });
-    used();
+    linkOuting(o, { id, cat: 'life' });
   };
   return (
     <div className="flex items-center gap-2 flex-wrap rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2">
