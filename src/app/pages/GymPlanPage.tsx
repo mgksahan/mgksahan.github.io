@@ -9,7 +9,8 @@ import { ExerciseHistory } from '../components/ExerciseHistory';
 import { WorkoutSession, SyncPill } from '../components/WorkoutSession';
 import { RestBar } from '../components/RestBar';
 import { GymOverview } from '../components/GymOverview';
-import { Glass, Label, num } from '../components/appkit';
+import { Glass, Label, fade, num } from '../components/appkit';
+import { ThemeLink } from '../components/ThemeLink';
 import { GYM, GLASS, INSET, ACTIVE, FROST, Glow, Pill, chipCls, ghostCls, primaryCls } from '../components/gymkit';
 import { setRest } from '../lib/restTimer';
 import { SESSION_STATE, markSession } from '../lib/offlineLog';
@@ -395,7 +396,7 @@ function SessionStrip({ items, selectedKey, onSelect }: { items: StripItem[]; se
                 <div className="flex items-center justify-between gap-1">
                   <span className={`text-[10.5px] uppercase tracking-[0.08em] font-medium whitespace-nowrap ${isNext ? 'text-emerald-300' : 'text-zinc-500'}`}>{label}</span>
                   {done && <Check size={13} className="text-emerald-300 shrink-0" />}
-                  {isNext && <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_10px_#6ee7b7] shrink-0" aria-hidden />}
+                  {isNext && <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_10px_var(--acc-gym,#6ee7b7)] shrink-0" aria-hidden />}
                 </div>
                 <div className="mt-1.5 text-[13px] font-semibold text-white leading-tight">{shortDayName(day.name)}</div>
                 <div className="mt-1 text-[11px] text-zinc-500">Day {it.day}{projected ? ' · projected' : ''}</div>
@@ -622,7 +623,7 @@ export function GymPlanPage() {
 
       <header className={`sticky top-0 z-30 ${FROST} border-b border-white/[0.06] px-5 lg:px-8 2xl:px-12 py-3 flex items-center justify-between gap-3`}>
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: `${GYM}1f`, color: GYM }}><Dumbbell size={15} /></span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: fade(GYM, 12), color: GYM }}><Dumbbell size={15} /></span>
           <span className="text-[15px] font-semibold tracking-tight">Peak</span>
           <span className="hidden sm:inline text-[11px] uppercase tracking-[0.12em] font-medium text-zinc-500">Powerbuilding plan</span>
         </div>
@@ -633,6 +634,7 @@ export function GymPlanPage() {
               <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} /> <span className="hidden sm:inline">Sync Jefit</span>
             </button>
           )}
+          <ThemeLink className="h-[30px] w-[30px] rounded-full!" size={13} />
           <Link to="/fitness" className={ghost}><TrendingUp size={13} /> <span className="hidden sm:inline">Progress</span></Link>
           <Link to="/gym/tracker" className={ghost}><History size={13} /> <span className="hidden sm:inline">Classic tracker</span></Link>
         </nav>
@@ -732,7 +734,7 @@ export function GymPlanPage() {
           <div className="mx-auto max-w-md flex flex-col items-stretch gap-1.5">
             <button
               onClick={() => { setSelected(null); setLogging(true); }}
-              style={{ color: '#09090b' }}
+              style={{ color: 'var(--on-accent,#09090b)' }}
               className={`w-full flex items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-semibold ${primaryCls}`}
             >
               <Play size={17} /> {hasActiveSession ? 'Resume workout' : 'Start workout'} · {shortDayName(day.name)}

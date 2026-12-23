@@ -101,7 +101,7 @@ function Saved({ what, onClose }: { what: string; onClose: () => void }) {
     <Modal title={waiting ? 'Saving…' : 'Saved'} onClose={onClose}>
       <div className="px-4 pb-4 flex flex-col gap-3">
         <div className="flex items-center gap-3 text-[14px] text-zinc-300" role="status">
-          {waiting ? <RefreshCw size={18} className={`shrink-0 text-amber-300 ${s.error ? '' : 'animate-spin'}`} /> : <Check size={18} className="shrink-0 text-emerald-300" />}
+          {waiting ? <RefreshCw size={18} className={`shrink-0 text-amber-300 ${s.error ? '' : 'animate-spin'}`} /> : <Check size={18} className="shrink-0 text-mint-300" />}
           <span>{waiting ? (s.error ? `Not saved to your account yet (${s.error}). Keep this page open and try again.` : 'Keep this page open for a moment.') : `${what} added. You can go back to your chat.`}</span>
         </div>
         {waiting && s.error && <button type="button" className={btnGhost} onClick={() => void syncNow()}>Try again</button>}

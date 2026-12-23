@@ -164,6 +164,9 @@ export const apiService = {
   // WHO AM I: { sub, owner, sections }. A 403 means no section is switched on.
   fetchMe: () => getMine('/me', 'Failed to load your account.'),
 
+  // MY THEME: { bg, food, organizer, gym, body } as #rrggbb, or null for the original look. GET /me returns it.
+  saveTheme: (theme) => sendMine('PUT', '/me/theme', { theme }),
+
   // PEOPLE (owner only): every account and the sections switched on for it
   fetchPeople: () => getMine('/admin/people', 'Failed to load people.'),
   setPersonSections: async (sub, sections) => {

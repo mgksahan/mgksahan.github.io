@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, useEffect, ReactNode } from 'react';
 import { cognitoService } from '../../cognitoService';
 import { apiService } from '../../apiService';
+import { themeFromAccount, themeSignedOut } from '../lib/themeStore';
 import { claimDevice } from '../lib/deviceData';
 
 interface User {
@@ -32,7 +33,7 @@ interface AuthContextType {
 const OWNER_SUB = import.meta.env.VITE_OWNER_SUB;
 
 // Only decides whether to show owner controls; the API checks the token itself
-function tokenSub(token?: string): string | null {
+export function tokenSub(token?: string): string | null {
   try {
     const payload = token?.split('.')[1];
     if (!payload) return null;
@@ -78,14 +79,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const accessState: AccessState = !user || isAdmin || known ? 'ready' : access?.sub === sub && access.failed ? 'error' : 'loading';
 
   const refreshAccess = useCallback(async () => {
-    if (!sub || isAdmin) return;
+    if (!sub) return;
     let next: Section[] | null;
     try {
       const me = await apiService.fetchMe();
+      themeFromAccount(sub, me.theme);
       next = SECTIONS.filter(s => me.sections?.includes(s));
     } catch (err: any) {
       next = err?.status === 403 ? [] : null;   // 403: signed in, but nothing is switched on
     }
+    if (isAdmin) return;   // the owner has every section; only the theme was needed
     if (next) {
       try { localStorage.setItem(ACCESS_KEY, JSON.stringify({ sub, sections: next })); } catch { /* storage blocked */ }
     }
@@ -131,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     cognitoService.signOut();
+    themeSignedOut();
     setUser(null);
   };
 

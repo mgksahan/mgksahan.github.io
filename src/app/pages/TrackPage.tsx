@@ -6,7 +6,8 @@ import { Play, Pause, Square, X, Check, Minimize2, Maximize2, KanbanSquare, Clou
 import { BoardTab } from './TrackBoard';
 import { RecurringTab } from './TrackRecurring';
 import { PtsBadge, PtsPicker } from './TrackPoints';
-import { ACC, Big, num } from '../components/appkit';
+import { ThemeLink } from '../components/ThemeLink';
+import { ACC, Big, fade, num } from '../components/appkit';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
   saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, linkOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
@@ -19,21 +20,21 @@ import {
 
 const CATS: Record<Cat, { label: string; dot: string; text: string; ring: string; bar: string; chipOn: string }> = {
   work:  { label: 'Work',     dot: 'bg-sky-400',     text: 'text-sky-300',     ring: 'border-sky-400',     bar: 'bg-sky-400',     chipOn: 'border-sky-400 bg-sky-400/15 text-white!' },
-  learn: { label: 'Learning', dot: 'bg-amber-400',   text: 'text-amber-300',   ring: 'border-amber-400',   bar: 'bg-amber-400',   chipOn: 'border-amber-400 bg-amber-400/15 text-white!' },
-  life:  { label: 'Personal', dot: 'bg-emerald-400', text: 'text-emerald-300', ring: 'border-emerald-400', bar: 'bg-emerald-400', chipOn: 'border-emerald-400 bg-emerald-400/15 text-white!' },
+  learn: { label: 'Learning', dot: 'bg-gold-400',   text: 'text-gold-300',   ring: 'border-gold-400',   bar: 'bg-gold-400',   chipOn: 'border-gold-400 bg-gold-400/15 text-white!' },
+  life:  { label: 'Personal', dot: 'bg-mint-400', text: 'text-mint-300', ring: 'border-mint-400', bar: 'bg-mint-400', chipOn: 'border-mint-400 bg-mint-400/15 text-white!' },
 };
 const CAT_KEYS = Object.keys(CATS) as Cat[];
 
 // Hub look (see components/appkit.tsx): glass cards with a hairline border, soft gradient and a cyan glow in the corner.
 // `glass` is a class string (not appkit's Glass) because the main card is itself a flex column that panes scroll inside.
-const glass = 'relative isolate overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]';
+const glass = 'relative isolate overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))]';
 const card = `${glass} p-4 sm:p-5`;
 // Accent glow, painted under the card's content (the card is `isolate`, the glow sits at -z-10)
 const Glow = ({ color = ACC.org }: { color?: string }) => <div aria-hidden className="pointer-events-none absolute -z-10 -top-24 -right-20 h-56 w-56 rounded-full opacity-[0.16] blur-3xl" style={{ background: color }} />;
 const sub = 'rounded-xl border border-white/[0.06] bg-white/[0.03]';   // inner panel, like the hub's "Today by category"
-const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#17181b]';
+const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[var(--raise,#17181b)]';
 const btn = 'rounded-lg border border-white/[0.08] bg-white/[0.05] px-4 py-2 text-sm font-semibold text-zinc-100! hover:bg-white/10 disabled:opacity-40 disabled:cursor-default transition-colors';
-const btnPrimary = 'rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-cyan-200 disabled:opacity-40 disabled:cursor-default transition-colors';
+const btnPrimary = 'rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-[var(--on-accent,#000)]! hover:bg-cyan-200 disabled:opacity-40 disabled:cursor-default transition-colors';
 const label = 'text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500';
 // Section heading: small uppercase label with a pill count (instead of the site's big h2)
 const Head = ({ children, n, className = '' }: { children: React.ReactNode; n?: number; className?: string }) => (
@@ -97,7 +98,7 @@ const NAG_STEP = 60000, NAG_STOP = 180000;
 interface Sel { cat: Cat; taskId: string | null; note: string }
 
 // Pomodoro ring: the part of the focus block still left. Empty ring = block over.
-function Ring({ left, total, size = 64, color = '#67e8f9', track = 'rgba(255,255,255,0.08)', text = '#fff' }: { left: number; total: number; size?: number; color?: string; track?: string; text?: string }) {
+function Ring({ left, total, size = 64, color = 'var(--acc-org,#67e8f9)', track = 'color-mix(in srgb, var(--color-white,#fff) 8%, transparent)', text = 'var(--color-white,#fff)' }: { left: number; total: number; size?: number; color?: string; track?: string; text?: string }) {
   const r = size / 2 - 4, c = 2 * Math.PI * r, f = total ? Math.max(0, Math.min(1, left / total)) : 0;
   return (
     <div style={{ position: 'relative', width: size, height: size, flex: 'none' }} role="img" aria-label={`${fmtMS(Math.max(0, left))} left in this block`}>
@@ -427,7 +428,7 @@ export function Tracker() {
         <div className={`${card} flex flex-col gap-3.5`}>
           <Glow />
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${ACC.org}1f`, color: ACC.org }} aria-hidden><KanbanSquare size={17} /></span><span className="text-[15px]">Organizer</span></h1>
+            <h1 className="font-semibold text-white flex items-center gap-2" style={{ margin: 0, fontSize: 18, lineHeight: 1.25, letterSpacing: 'normal', maxWidth: 'none' }}>{!mini && <Link to="/app" className="shell-hide text-zinc-500! hover:text-white! no-underline -ml-1 flex" title="All apps" aria-label="Back to apps"><ChevronLeft size={18} /></Link>}<span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: fade(ACC.org, 12), color: ACC.org }} aria-hidden><KanbanSquare size={17} /></span><span className="text-[15px]">Organizer</span></h1>
             <div className="flex items-center gap-2">
               <SyncPill sync={sync} />
               {installEvt && (
@@ -436,6 +437,7 @@ export function Tracker() {
                 </button>
               )}
               {pipApi && <button onClick={toggleFloat} onContextMenu={e => { e.preventDefault(); stopFloating(); }} className={`rounded-lg border p-1.5 hover:text-white! transition-colors ${pip || floatOn ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-300!' : 'border-white/[0.08] bg-white/[0.03] text-zinc-400!'}`} title={pip ? 'Close floating timer' : floatOn ? 'Floating timer is on (opens when you leave this tab). Click to open now, right-click to turn off.' : 'Float the timer above other windows'} aria-label="Floating timer"><PictureInPicture2 size={14} /></button>}
+              {!mini && <ThemeLink className="h-7 w-7 rounded-lg!" size={14} />}
               <button onClick={toggleMini} className={iconBtn} title={mini ? 'Full view' : 'Corner mode'} aria-label={mini ? 'Full view' : 'Corner mode'}>
                 {mini ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
               </button>
@@ -515,7 +517,7 @@ export function Tracker() {
             <div className="flex items-center"><span className={label}>Points today</span><span className="ml-auto rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 text-[11px] font-medium leading-[18px] text-cyan-200" style={num} title="Story points from completed tasks">Level {level} · {points} pts</span></div>
             <div className="flex items-baseline gap-2"><Big color={ACC.org}>{ptsToday}</Big><span className="text-[12.5px] text-zinc-500" style={num}>pts · {doneToday} done today</span></div>
             <div className="flex flex-col gap-1.5">
-              <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${into / LEVEL_PTS * 100}%`, background: `linear-gradient(90deg, ${ACC.org}99, ${ACC.org})` }} /></div>
+              <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${into / LEVEL_PTS * 100}%`, background: `linear-gradient(90deg, ${fade(ACC.org, 60)}, ${ACC.org})` }} /></div>
               <div className="flex text-[11.5px] text-zinc-500" style={num}><span>Level {level}</span><span className="ml-auto">{LEVEL_PTS - into} pts to level {level + 1}</span></div>
             </div>
           </div>
@@ -538,7 +540,7 @@ export function Tracker() {
               <div className="ml-auto flex items-center gap-2.5 pb-1 text-[13px] text-zinc-400 min-w-0">
                 <span className="truncate max-w-[260px]">{hasActivity ? labelOf(cur.taskId, seg ? cur.note : noteText) : 'Nothing tracking'}</span>
                 <span className={`text-[17px] font-semibold tracking-tight ${running ? 'text-cyan-300' : 'text-white'}`} style={num}>{fmtHMS(ms)}</span>
-                <button onClick={startPause} className="rounded-lg bg-cyan-300 p-1.5 text-black!" aria-label={running ? 'Pause' : seg ? 'Resume' : 'Start'}>{running ? <Pause size={14} /> : <Play size={14} />}</button>
+                <button onClick={startPause} className="rounded-lg bg-cyan-300 p-1.5 text-[var(--on-accent,#000)]!" aria-label={running ? 'Pause' : seg ? 'Resume' : 'Start'}>{running ? <Pause size={14} /> : <Play size={14} />}</button>
                 <button onClick={toggleMini} className={iconBtn} title="Corner mode" aria-label="Corner mode"><Minimize2 size={14} /></button>
               </div>
             )}
@@ -560,7 +562,7 @@ export function Tracker() {
 function SyncPill({ sync }: { sync: ReturnType<typeof useTrackSync> }) {
   if (sync.error) {
     return (
-      <button onClick={() => void syncNow()} title={sync.error} className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 px-2 py-0.5 text-[11px] text-amber-300!">
+      <button onClick={() => void syncNow()} title={sync.error} className="inline-flex items-center gap-1 rounded-full border border-gold-400/40 px-2 py-0.5 text-[11px] text-gold-300!">
         <CloudOff size={11} />{sync.pending ? `${sync.pending} waiting` : 'Retry'}
       </button>
     );
@@ -582,7 +584,7 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
   return (
     <div className="flex items-center max-sm:flex-wrap gap-x-3 gap-y-1.5 rounded-xl px-2.5 py-2.5 -mx-2.5 hover:bg-white/[0.035] transition-colors">
       <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'} title={t.missed ? 'Not done. Click to reopen' : undefined}
-        className={`h-5 w-5 shrink-0 rounded-full border-[1.5px] grid place-items-center transition-colors ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : 'hover:bg-white/[0.06]'}`}>
+        className={`h-5 w-5 shrink-0 rounded-full border-[1.5px] grid place-items-center transition-colors ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-[var(--on-accent,#000)]!' : 'hover:bg-white/[0.06]'}`}>
         {t.missed ? <X size={13} strokeWidth={3} /> : t.done && <Check size={14} strokeWidth={3} />}
       </button>
       <div className="flex-1 min-w-0">
@@ -781,9 +783,9 @@ export function CalendarTab({ tasks, cards, entries, activityTotals, onToggle, o
             const sel = k === selDay, isToday = k === td;
             return (
               <button key={k} onClick={() => pick(k)} aria-pressed={sel} aria-label={d.toDateString()}
-                className={`h-[64px] md:h-[104px] 2xl:h-[120px] min-w-0 rounded-lg md:rounded-xl border p-1.5 md:p-2 flex flex-col gap-[3px] text-left overflow-hidden transition-colors ${sel ? 'border-cyan-300/60 bg-cyan-300/[0.08] shadow-[0_0_24px_-8px_rgba(103,232,249,0.45)]' : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'} ${d.getMonth() !== mo ? 'opacity-35' : ''}`}>
+                className={`h-[64px] md:h-[104px] 2xl:h-[120px] min-w-0 rounded-lg md:rounded-xl border p-1.5 md:p-2 flex flex-col gap-[3px] text-left overflow-hidden transition-colors ${sel ? 'border-cyan-300/60 bg-cyan-300/[0.08] shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--acc-org,#67e8f9)_45%,transparent)]' : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'} ${d.getMonth() !== mo ? 'opacity-35' : ''}`}>
                 <span className="flex items-center justify-between gap-1">
-                  <span className={`text-xs font-semibold leading-5 ${isToday ? 'bg-cyan-300 text-black rounded-full px-1.5' : 'text-zinc-200'}`} style={num}>{d.getDate()}</span>
+                  <span className={`text-xs font-semibold leading-5 ${isToday ? 'bg-cyan-300 text-[var(--on-accent,#000)] rounded-full px-1.5' : 'text-zinc-200'}`} style={num}>{d.getDate()}</span>
                   {!!i?.ms && <span className="text-[10px] text-zinc-500" style={num}>{fmtDur(i.ms)}</span>}
                 </span>
                 {/* phones: dots; wider: names */}
@@ -894,8 +896,8 @@ function AddTime({ day, tasks, dayEntries }: { day: string; tasks: Task[]; dayEn
         <button type="button" onClick={() => setCat(NEXT_CAT[cat])} title={`${CATS[cat].label}: click to change`} aria-label={`Category: ${CATS[cat].label}`} className="shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[cat].dot}`} /></button>
         <input className={`${field} !py-1.5`} placeholder="What was it? e.g. Cooking" value={note} onChange={e => setNote(e.target.value)} />
       </div>}
-      {overlap && <div className="text-[12px] text-amber-300/90">Overlaps time already on this day.</div>}
-      {Number.isFinite(ms) && ms > 16 * 3600000 && <div className="text-[12px] text-amber-300/90">Longer than 16 hours: check the times.</div>}
+      {overlap && <div className="text-[12px] text-gold-300/90">Overlaps time already on this day.</div>}
+      {Number.isFinite(ms) && ms > 16 * 3600000 && <div className="text-[12px] text-gold-300/90">Longer than 16 hours: check the times.</div>}
       <div className="flex gap-2 justify-end">
         <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white!">Close</button>
         <button disabled={!ok} className={`${btnPrimary} !px-3 !py-1.5`}>Add time</button>
@@ -912,7 +914,7 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
   return (
     <div className="flex items-start gap-2.5 py-2 border-b border-white/[0.05] last:border-b-0">
       <button onClick={() => onToggle(t)} aria-label={t.done ? 'Mark open' : 'Mark done'} title={t.missed ? 'Not done. Click to change' : undefined}
-        className={`mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-black!' : ''}`}>
+        className={`mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] grid place-items-center ${t.missed ? 'border-red-400/60 text-red-300!' : CATS[t.cat].ring} ${t.done && !t.missed ? CATS[t.cat].bar + ' text-[var(--on-accent,#000)]!' : ''}`}>
         {t.missed ? <X size={12} strokeWidth={3} /> : t.done && <Check size={13} strokeWidth={3} />}
       </button>
       <div className="flex-1 min-w-0">

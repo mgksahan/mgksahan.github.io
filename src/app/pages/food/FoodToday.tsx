@@ -192,12 +192,12 @@ function Breakdown({ base, food, exercise, left, big }: { base: number; food: nu
         {cell(fmtN(base), 'Base')}{op('−')}{cell(fmtN(food), 'Food')}
         {exercise !== null && <>{op('+')}{cell(`+${fmtN(exercise)}`, <>Exercise
           <button type="button" onClick={() => setInfo(o => !o)} title={EXERCISE_INFO} aria-label="About exercise calories" aria-expanded={info}
-            className="inline-flex p-0.5 text-zinc-500! hover:text-zinc-200!"><Info size={12} /></button></>, 'text-emerald-300')}</>}
+            className="inline-flex p-0.5 text-zinc-500! hover:text-zinc-200!"><Info size={12} /></button></>, 'text-mint-300')}</>}
         {op('=')}{cell(fmtN(Math.abs(left)), left < 0 ? 'Over' : 'Remaining', left < 0 ? 'text-rose-300' : 'text-amber-200')}
       </div>
       {info && (
         <div role="note" onClick={() => setInfo(false)}
-          className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl border border-white/[0.1] bg-[#18191d] px-3 py-2 text-[12px] leading-relaxed text-zinc-300 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]">
+          className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl border border-white/[0.1] bg-[var(--raise,#18191d)] px-3 py-2 text-[12px] leading-relaxed text-zinc-300 shadow-[0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.8))]">
           {EXERCISE_INFO}
         </div>
       )}

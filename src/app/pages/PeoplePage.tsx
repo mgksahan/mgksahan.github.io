@@ -69,7 +69,7 @@ export function PeoplePage() {
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: INFO[s].color }} />
                 <span className="flex-1 min-w-0"><span className="block text-[14px] text-zinc-100">{INFO[s].name}</span><span className="block text-[12px] text-zinc-500">{INFO[s].what}</span></span>
                 <Switch checked={p.sections.includes(s)} disabled={saving === p.sub} onCheckedChange={on => void flip(p, s, on)} aria-label={`${INFO[s].name} for ${p.name || p.email}`}
-                  className="h-6 w-10 data-[state=checked]:bg-emerald-400 data-[state=unchecked]:bg-white/15 [&>span]:size-5 [&>span]:bg-white! [&>span]:data-[state=checked]:translate-x-[17px]" />
+                  className="h-6 w-10 data-[state=checked]:bg-mint-400 data-[state=unchecked]:bg-white/15 [&>span]:size-5 [&>span]:bg-[#fff]! [&>span]:data-[state=checked]:translate-x-[17px]" />
               </label>
             ))}
           </div>

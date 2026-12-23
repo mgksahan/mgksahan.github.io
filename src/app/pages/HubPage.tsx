@@ -4,7 +4,8 @@ import { KanbanSquare, Utensils, Dumbbell, Scale, Check, Footprints, Flame, Time
 import { useAuth, type Section } from '../context/AuthContext';
 import { apiService } from '../../apiService';
 import { useTrack, useFood, startSync, toggleTaskDone, earnedPts, taskPts, type TrackState, type Cat, type Task, type Burn } from '../lib/trackStore';
-import { Glass, Label, Big, PanelHead, Ring, Spark, Bars, Meter, Delta, Empty, ACC, num } from '../components/appkit';
+import { Glass, Label, Big, PanelHead, Ring, Spark, Bars, Meter, Delta, Empty, ACC, fade, num } from '../components/appkit';
+import { ThemeLink } from '../components/ThemeLink';
 import { useStrengthTrend, TREND_SESSIONS, type Dir, type LiftTrend, type StrengthTrend } from '../lib/liftTrend';
 import { computeTargets, sum, todayKey, addDays, ymd, parseYmd, activeFor, dayFraction, weighInsFromFitness, type Weigh } from '../lib/food';
 
@@ -20,8 +21,8 @@ const fmtClock = (ms: number) => { const s = Math.floor(ms / 1000); return `${Ma
 
 const CATS: Record<Cat, { label: string; bar: string; dot: string }> = {
   work: { label: 'Work', bar: 'bg-sky-400', dot: 'bg-sky-400' },
-  learn: { label: 'Learning', bar: 'bg-amber-400', dot: 'bg-amber-400' },
-  life: { label: 'Personal', bar: 'bg-emerald-400', dot: 'bg-emerald-400' },
+  learn: { label: 'Learning', bar: 'bg-gold-400', dot: 'bg-gold-400' },
+  life: { label: 'Personal', bar: 'bg-mint-400', dot: 'bg-mint-400' },
 };
 const CAT_KEYS = Object.keys(CATS) as Cat[];
 
@@ -167,7 +168,10 @@ function Header({ now, name, d, compact, can, owner }: { now: number; name?: str
           {can('food') && d.food.left !== null && <>{can('organizer') && ' · '}<span className="text-amber-200" style={num}>{d.food.left.toLocaleString()}</span> kcal left</>}
         </span>
       </div>
-      {owner && <Link to="/app/people" title="People" aria-label="People" className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-300! hover:text-white! hover:bg-white/10"><Users size={17} /></Link>}
+      <span className="ml-auto flex shrink-0 gap-2">
+        <ThemeLink className="h-10 w-10" />
+        {owner && <Link to="/app/people" title="People" aria-label="People" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-300! hover:text-white! hover:bg-white/10"><Users size={17} /></Link>}
+      </span>
     </div>
   );
 }
@@ -237,7 +241,7 @@ function WeightHero({ d }: { d: HubData }) {
 function FocusHero({ d }: { d: HubData }) {
   return (
     <Link to="/app/time" className="no-underline block min-w-0">
-      <Glass glow="#38bdf8" className="p-5 h-full hover:border-white/15 transition-colors">
+      <Glass glow="var(--color-sky-400,#38bdf8)" className="p-5 h-full hover:border-white/15 transition-colors">
         <div className="flex flex-col gap-3 h-full">
           <Label>Focus today</Label>
           <Big className="text-white">{d.tracked ? fmtDur(d.tracked) : '0m'}</Big>
@@ -269,8 +273,8 @@ function TimerCard({ s, now }: { s: TrackState; now: number }) {
   const title = (t.taskId && s.tasks[t.taskId]?.title) || t.note || CATS[t.cat].label;
   return (
     <div className={`relative overflow-hidden rounded-xl border p-4 flex flex-col gap-2 ${running ? 'border-cyan-300/30' : 'border-white/10'}`}
-      style={{ background: running ? 'linear-gradient(135deg, rgba(103,232,249,0.16), rgba(56,189,248,0.04) 60%)' : 'rgba(255,255,255,0.03)' }}>
-      <span className="flex items-center gap-2 text-[11px] uppercase tracking-[0.08em] font-medium" style={{ color: running ? ACC.org : '#a1a1aa' }}>
+      style={{ background: running ? 'linear-gradient(135deg, color-mix(in srgb, var(--acc-org,#67e8f9) 16%, transparent), color-mix(in srgb, var(--color-sky-400,#38bdf8) 4%, transparent) 60%)' : 'color-mix(in srgb, var(--color-white,#fff) 3%, transparent)' }}>
+      <span className="flex items-center gap-2 text-[11px] uppercase tracking-[0.08em] font-medium" style={{ color: running ? ACC.org : 'var(--color-zinc-400,#a1a1aa)' }}>
         {running ? <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-60" /><span className="relative h-2 w-2 rounded-full bg-cyan-300" /></span> : <Pause size={12} />}
         {running ? 'Tracking now' : 'Paused'}
       </span>
@@ -383,7 +387,7 @@ function GymDots({ days, today, n }: { days: Set<string>; today: string; n: numb
   return (
     <div className="flex gap-1.5" aria-label={`Workouts in the last ${n} days`}>
       {lastDays(n, today).map(k => (
-        <span key={k} title={k} className={`h-2.5 flex-1 rounded-full ${days.has(k) ? '' : 'bg-white/[0.07]'} ${k === today ? 'ring-1 ring-white/30 ring-offset-1 ring-offset-[#17181b]' : ''}`}
+        <span key={k} title={k} className={`h-2.5 flex-1 rounded-full ${days.has(k) ? '' : 'bg-white/[0.07]'} ${k === today ? 'ring-1 ring-white/30 ring-offset-1 ring-offset-[var(--raise,#17181b)]' : ''}`}
           style={days.has(k) ? { background: ACC.gym } : undefined} />
       ))}
     </div>
@@ -398,10 +402,10 @@ function gymStats(d: HubData) {
   return { set, last, ago: last ? daysAgo(last, d.today) : null, week };
 }
 
-const DIR_COLOR: Record<Dir, string> = { up: ACC.gym, flat: '#a1a1aa', down: ACC.late };
+const DIR_COLOR: Record<Dir, string> = { up: ACC.good, flat: 'var(--color-zinc-400,#a1a1aa)', down: ACC.late };
 function TrendIcon({ dir, size = 14 }: { dir: Dir | null; size?: number }) {
   const Icon = dir === 'up' ? TrendingUp : dir === 'down' ? TrendingDown : Minus;
-  return <Icon size={size} style={{ color: dir ? DIR_COLOR[dir] : '#52525b' }} aria-hidden className="shrink-0" />;
+  return <Icon size={size} style={{ color: dir ? DIR_COLOR[dir] : 'var(--color-zinc-600,#52525b)' }} aria-hidden className="shrink-0" />;
 }
 
 // One dot per session (oldest left): size = e1RM within this lift's 5-session range, colour = up/down vs the session before.
@@ -418,7 +422,7 @@ function LiftDots({ l, small }: { l: LiftTrend; small?: boolean }) {
         const sz = Math.round(min + f * (max - min));
         const prev = i ? l.sessions[i - 1].e1rm : null;
         const ch = prev === null ? 0 : (x.e1rm - prev) / prev;
-        const color = prev === null || Math.abs(ch) < 0.005 ? '#71717a' : ch > 0 ? ACC.gym : ACC.late;
+        const color = prev === null || Math.abs(ch) < 0.005 ? 'var(--color-zinc-500,#71717a)' : ch > 0 ? ACC.good : ACC.late;
         return <span key={x.date} title={`${x.date}: ~${Math.round(x.e1rm)} lb est. 1RM`} className="rounded-full shrink-0" style={{ width: sz, height: sz, background: color }} />;
       })}
     </span>
@@ -433,7 +437,7 @@ function StrengthTrendCard({ t }: { t: StrengthTrend }) {
       <Label>Strength · last {TREND_SESSIONS} sessions</Label>
       {t.rated === 0 ? <Empty icon={<Dumbbell size={15} />}>Not enough lift history yet</Empty> : (
         <>
-          <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: t.dir ? `${DIR_COLOR[t.dir]}14` : 'rgba(255,255,255,0.03)' }}>
+          <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: t.dir ? fade(DIR_COLOR[t.dir], 8) : 'color-mix(in srgb, var(--color-white,#fff) 3%, transparent)' }}>
             <TrendIcon dir={t.dir} size={18} />
             <span className="text-[15px] font-semibold" style={{ color: t.dir ? DIR_COLOR[t.dir] : undefined }}>{verdictText(t)}</span>
             <span className="ml-auto text-[12px] text-zinc-400" style={num}>{t.up} of {t.rated} lifts up</span>
@@ -446,7 +450,7 @@ function StrengthTrendCard({ t }: { t: StrengthTrend }) {
                   <span className="text-zinc-200 truncate">{l.short}</span>
                   {l.sessions.length ? <LiftDots l={l} /> : <span className="text-[12px] text-zinc-600">no data</span>}
                   <span className="text-zinc-400 text-right" style={num}>{last ? <>{Math.round(last.e1rm)}<span className="text-zinc-600"> lb</span></> : ''}</span>
-                  <span className="flex items-center justify-end gap-1 text-[12px]" style={{ ...num, color: l.dir ? DIR_COLOR[l.dir] : '#52525b' }}>
+                  <span className="flex items-center justify-end gap-1 text-[12px]" style={{ ...num, color: l.dir ? DIR_COLOR[l.dir] : 'var(--color-zinc-600,#52525b)' }}>
                     <TrendIcon dir={l.dir} size={13} />{l.pct === null ? '–' : `${l.pct > 0 ? '+' : ''}${l.pct.toFixed(1)}%`}
                   </span>
                 </li>
@@ -503,7 +507,7 @@ function PhoneTimer({ s, now }: { s: TrackState; now: number }) {
   const title = (t.taskId && s.tasks[t.taskId]?.title) || t.note || CATS[t.cat].label;
   return (
     <Link to="/app/time" className={`no-underline flex items-center gap-3 rounded-2xl border px-4 py-3 ${running ? 'border-cyan-300/30' : 'border-white/10'}`}
-      style={{ background: running ? 'linear-gradient(135deg, rgba(103,232,249,0.18), rgba(56,189,248,0.04) 70%)' : 'rgba(255,255,255,0.04)' }}>
+      style={{ background: running ? 'linear-gradient(135deg, color-mix(in srgb, var(--acc-org,#67e8f9) 18%, transparent), color-mix(in srgb, var(--color-sky-400,#38bdf8) 4%, transparent) 70%)' : 'color-mix(in srgb, var(--color-white,#fff) 4%, transparent)' }}>
       {running ? <span className="relative flex h-2.5 w-2.5 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-60" /><span className="relative h-2.5 w-2.5 rounded-full bg-cyan-300" /></span> : <Pause size={14} className="text-zinc-400 shrink-0" />}
       <span className="text-zinc-200 text-[14px] truncate">{title}</span>
       <span className={`ml-auto text-[20px] font-semibold ${running ? 'text-white' : 'text-zinc-400'}`} style={num}>{fmtClock(t.acc + (t.since ? now - t.since : 0))}</span>
@@ -546,7 +550,7 @@ function Tile({ to, title, icon, color, glance, children }: { to: string; title:
     <Link to={to} className="no-underline block min-w-0">
       <Glass glow={color} className="p-4 min-h-[132px] active:scale-[0.98] transition-transform">
         <div className="flex flex-col gap-2.5 h-full">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${color}1f`, color }}>{icon}</span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: fade(color, 12), color }}>{icon}</span>
           <div className="mt-auto flex flex-col gap-1.5 min-w-0">
             {children}
             <span className="text-white font-semibold text-[15px]">{title}</span>

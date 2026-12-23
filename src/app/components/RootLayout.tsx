@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { showThemeOn } from '../lib/themeStore';
 
 const navLinks = [
   { to: '/diary', label: 'Diary' },
@@ -24,6 +25,8 @@ export function RootLayout() {
     mediaQuery.addEventListener('change', handler);
     return () => mediaQuery.removeEventListener('change', handler);
   }, []);
+
+  useLayoutEffect(() => showThemeOn(location.pathname), [location.pathname]);
 
   useEffect(() => {
     const isGym = location.pathname.startsWith('/gym');
@@ -183,9 +186,9 @@ export function RootLayout() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="shell-hide border-b border-[#22313a] bg-[#0b1115]/90 backdrop-blur sticky top-0 z-30">
+      <header className="shell-hide border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur sticky top-0 z-30">
         <div className="max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between text-[0.95rem]">
-          <Link to="/" className="font-mono text-[#8399a4] hover:text-[#6fd3ff] transition-colors no-underline">
+          <Link to="/" className="font-mono text-[var(--muted)] hover:text-[var(--ice)] transition-colors no-underline">
             sahan.gamage
           </Link>
           
@@ -198,7 +201,7 @@ export function RootLayout() {
                   to={to}
                   className={[
                     'transition-colors no-underline',
-                    active ? 'text-[#6fd3ff]' : 'text-[#d6e2e8] hover:text-[#6fd3ff]',
+                    active ? 'text-[var(--ice)]' : 'text-[var(--text)] hover:text-[var(--ice)]',
                   ].join(' ')}
                 >
                   {label}

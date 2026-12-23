@@ -58,7 +58,7 @@ function RecipeList({ all, selectedFamily, onOpen, onNew }: { all: Record<string
   const archived = heads.filter(r => r.archived && match(r));
   const row = (r: Recipe) => (
     <button key={r.id} onClick={() => onOpen(r.id)} aria-current={familyOf(r) === selectedFamily || undefined}
-      className={`w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] transition-colors ${familyOf(r) === selectedFamily ? 'bg-amber-300/[0.07] shadow-[inset_2px_0_0_#fcd34d]' : ''}`}>
+      className={`w-full text-left flex items-center gap-3 px-4 py-2.5 border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] transition-colors ${familyOf(r) === selectedFamily ? 'bg-amber-300/[0.07] shadow-[inset_2px_0_0_var(--acc-food,#fcd34d)]' : ''}`}>
       <div className="flex-1 min-w-0">
         <div className="text-sm text-zinc-100 truncate">{r.name || 'Untitled'}</div>
         <div className="text-[12px] text-zinc-500 truncate" style={tnum}>{fmtDay(r.date)} · {perLine(r)}</div>
@@ -91,7 +91,7 @@ function MacroCells({ t, title }: { t: Totals; title: string }) {
       <div className={label}>{title}</div>
       <div className="grid grid-cols-5 gap-1.5 text-center" style={tnum}>
         {([['kcal', fmtN(t.kcal)], ['P', r1(t.protein)], ['C', r1(t.carbs)], ['F', r1(t.fat)], ['Fibre', r1(t.fibre)]] as const).map(([k, v]) => (
-          <div key={k} className="rounded-xl bg-white/[0.04] px-1 py-2"><div className="text-[15px] font-semibold leading-tight" style={{ color: MC[k] ?? '#fff' }}>{v}</div><div className="text-[10px] uppercase tracking-wider text-zinc-500 mt-0.5">{k}</div></div>
+          <div key={k} className="rounded-xl bg-white/[0.04] px-1 py-2"><div className="text-[15px] font-semibold leading-tight" style={{ color: MC[k] ?? 'var(--color-white,#fff)' }}>{v}</div><div className="text-[10px] uppercase tracking-wider text-zinc-500 mt-0.5">{k}</div></div>
         ))}
       </div>
     </div>
@@ -128,7 +128,7 @@ function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Reco
         {!!r.cookedWeightG && <MacroCells t={scale(t, 100 / r.cookedWeightG)} title="Per 100 g" />}
       </Card>
 
-      {logged && <div className="rounded-xl border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-[12px] text-emerald-200">Logged {logged}.</div>}
+      {logged && <div className="rounded-xl border border-mint-300/30 bg-mint-300/10 px-3 py-2 text-[12px] text-mint-200">Logged {logged}.</div>}
       {logging
         ? <LogPortion r={r} date={day} onDone={msg => { setLogging(false); setLogged(msg); }} />
         : <button className={`${btnPrimary} lg:self-start lg:px-6`} onClick={() => { setLogging(true); setLogged(null); }}>Log a portion</button>}
@@ -208,7 +208,7 @@ export function LogPortion({ r, date, meal, onDone }: { r: Recipe; date: string;
         {modes.map(([k, l, ok]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} disabled={!ok} title={ok ? undefined : k === 'grams' ? 'Set the cooked batch weight first' : 'Set servings first'}
             onClick={() => { setMode(k); setVal(k === 'servings' ? '1' : ''); setFrac(k === 'fraction' ? 1 / 4 : null); }}
-            className={`flex-1 rounded-md px-2 py-1.5 text-[13px] disabled:opacity-30 transition-colors ${mode === k ? 'bg-amber-300/15 text-amber-200! font-semibold shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-400! hover:text-white!'}`}>{l}</button>
+            className={`flex-1 rounded-md px-2 py-1.5 text-[13px] disabled:opacity-30 transition-colors ${mode === k ? 'bg-amber-300/15 text-amber-200! font-semibold shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--acc-food,#fcd34d)_25%,transparent)]' : 'text-zinc-400! hover:text-white!'}`}>{l}</button>
         ))}
       </div>
       {mode === 'fraction' ? (
