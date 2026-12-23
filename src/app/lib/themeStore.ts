@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiService } from '../../apiService';
 import { cognitoService } from '../../cognitoService';
-import { isNativeShell } from './shell';
 import { cleanTheme, fitBackground, isLight, themeCss, type Theme } from './theme';
 
 // The signed-in person's theme: applied to the page, kept on this device (so it shows before the first paint and offline)
@@ -18,10 +17,10 @@ const subs = new Set<() => void>();
 const changed = () => subs.forEach(fn => fn());
 
 // Same rule as the routes: the personal apps have themes, the public site keeps its own look.
-// The Android app draws its own dark screens around these pages, so they stay as they are in there.
+// The Android app's own screens follow the same theme (ThemeColors.kt there), so its website tabs show it too.
 const APPS = /^\/(app|gym|fitness)(\/|$)/;
 export function showThemeOn(pathname: string) {
-  const theme = mine?.theme && APPS.test(pathname) && !isNativeShell() ? mine.theme : null;
+  const theme = mine?.theme && APPS.test(pathname) ? mine.theme : null;
   let el = document.getElementById('my-theme');
   if (theme) {
     if (!el) { el = document.createElement('style'); el.id = 'my-theme'; document.head.appendChild(el); }
