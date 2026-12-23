@@ -64,7 +64,7 @@ export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; da
         key: 'typed', icon: <Plus size={15} />, title: typed.name, kcal: typed.kcal, sub: 'New food, calories only',
         run: () => { const id = uid(); log.save({ id, date: day, meal, name: typed.name, kcal: typed.kcal!, protein: 0, carbs: 0, fat: 0, source: 'manual', ...timeNow(day) }); added(typed.name, [id]); },
       }] : []),
-      ...usualFoods(entries, day, meal, 365, true).filter(u => hit(u.entry.name)).slice(0, 6).map(u => again(u.entry)),
+      ...usualFoods(entries, day, meal, true).filter(u => hit(u.entry.name)).slice(0, 6).map(u => again(u.entry)),
       ...heads.filter(r => hit(r.name)).slice(0, 4).map(r => ({ key: r.id, icon: <Utensils size={14} />, title: r.name, sub: 'Recipe, pick a portion', run: () => setRecipe(r) })),
       { key: 'details', icon: <Pencil size={13} />, title: `Add “${typed.name}” with details`, sub: typed.kcal === null ? 'Or type calories after it, like “Latte 180”' : 'Amount, protein, carbs and fat', run: () => { onDetails(meal, typed.name); setQ(''); } },
     ];

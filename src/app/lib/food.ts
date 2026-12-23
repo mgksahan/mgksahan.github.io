@@ -189,19 +189,20 @@ export function parseQuick(text: string): { name: string; kcal: number | null } 
 }
 
 /**
- * Foods logged in the last `days`, one per name + amount, with their latest numbers. The most usual come first: each time
- * counts, recent times and this meal's times count more. Foods already in this meal on `day` are left out unless `all`.
+ * Foods logged in the 60 days up to `day`, one per name + amount, with their latest numbers. The most usual come first: each
+ * time counts, recent times and this meal's times count more. Foods already in this meal on `day` are left out.
+ * `all` (for searching): everything ever logged, later days and this meal included.
  */
-export function usualFoods(entries: FoodEntry[], day: string, meal: Meal, days = 60, all = false): { entry: FoodEntry; timesAtMeal: number }[] {
-  const from = addDays(day, -days);
+export function usualFoods(entries: FoodEntry[], day: string, meal: Meal, all = false): { entry: FoodEntry; timesAtMeal: number }[] {
+  const from = addDays(day, -60);
   const key = (e: FoodEntry) => `${e.name.trim().toLowerCase()}|${(e.qty || '').trim().toLowerCase()}`;
   const by = new Map<string, { entry: FoodEntry; timesAtMeal: number; score: number }>();
   for (const e of entries) {
-    if (e.date < from || e.date > day || !e.name.trim()) continue;
+    if (!e.name.trim() || (!all && (e.date < from || e.date > day))) continue;
     const k = key(e), cur = by.get(k) ?? { entry: e, timesAtMeal: 0, score: 0 };
     if (e.date > cur.entry.date || (e.date === cur.entry.date && e.updatedAt > cur.entry.updatedAt)) cur.entry = e;
     if (e.meal === meal) cur.timesAtMeal++;
-    cur.score += 0.97 ** (dayNum(day) - dayNum(e.date)) * (e.meal === meal ? 3 : 1);
+    cur.score += 0.97 ** Math.abs(dayNum(day) - dayNum(e.date)) * (e.meal === meal ? 3 : 1);
     by.set(k, cur);
   }
   const have = new Set(all ? [] : entries.filter(e => e.date === day && e.meal === meal).map(key));

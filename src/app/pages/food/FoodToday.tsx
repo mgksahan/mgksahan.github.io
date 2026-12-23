@@ -74,7 +74,7 @@ export function TodayView({ day, setDay, entries, targets, burn, weights, onOpen
               : <div className="flex">
                   <button onClick={() => { setDraft(''); setEditing('new:' + meal); }} className="flex-1 flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-amber-300! hover:text-amber-200! hover:bg-white/[0.03] transition-colors"><Plus size={14} />Add</button>
                   <button onClick={() => setEditing('recipe:' + meal)} className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><BookOpen size={13} />From recipe</button>
-                  <button onClick={() => setEditing('copy:' + meal)} title="Copy food you logged on another day" className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><Copy size={13} />Copy</button>
+                  <button onClick={() => setEditing('copy:' + meal)} title="Copy food you logged before" className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><Copy size={13} />Copy</button>
                 </div>}
           </Card>
         );
@@ -310,38 +310,39 @@ export function EntryForm({ init, isNew, inModal, onDone, onOpenRecipe }: { init
   );
 }
 
-// --- copy from another day ---
+// --- copy food logged before ---
 
-// A copy of an entry on another day / meal: same food, portion and macros (recipe link too), new id.
+// A copy of an entry on the viewed day / meal: same food, portion and macros (recipe link too), new id.
 // Time is "now" when copying into today, otherwise left blank.
 const relDay = (d: string, today: string) => d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : fmtDay(d);
 const possessive = (rel: string) => (rel === 'Today' || rel === 'Yesterday' ? `${rel.toLowerCase()}'s` : `${rel}'s`);
 
-// Foods logged on other days (last 60), newest first, one row per distinct food (name + amount + kcal).
+// Everything ever logged, today included, newest first, one row per distinct food (name + amount + kcal).
 // Tap one to add it to this meal; "all of <day>'s <meal>" copies that whole meal.
 function CopyPicker({ entries, day, meal, onDone }: { entries: FoodEntry[]; day: string; meal: Meal; onDone: () => void }) {
   const log = useFoodLog();
   const [q, setQ] = useState('');
   const today = todayKey();
-  const from = addDays(day, -60);
-  const others = useMemo(() => entries.filter(e => e.date !== day && e.date >= from)
-    .sort((a, b) => b.date.localeCompare(a.date) || Number(b.meal === meal) - Number(a.meal === meal) || b.updatedAt - a.updatedAt), [entries, day, meal, from]);
+  const logged = useMemo(() => entries.filter(e => e.name.trim())
+    .sort((a, b) => b.date.localeCompare(a.date) || Number(b.meal === meal) - Number(a.meal === meal) || b.updatedAt - a.updatedAt), [entries, meal]);
   const distinct = useMemo(() => {
     const seen = new Set<string>(), out: FoodEntry[] = [];
-    for (const e of others) { const k = `${e.name.trim().toLowerCase()}|${(e.qty || '').trim().toLowerCase()}|${Math.round(e.kcal)}`; if (!seen.has(k)) { seen.add(k); out.push(e); } }
+    for (const e of logged) { const k = `${e.name.trim().toLowerCase()}|${(e.qty || '').trim().toLowerCase()}|${Math.round(e.kcal)}`; if (!seen.has(k)) { seen.add(k); out.push(e); } }
     return out;
-  }, [others]);
-  // The latest other day (before the viewed one) that has this meal logged
+  }, [logged]);
+  // The latest day before the viewed one that has this meal logged
   const prevMeal = useMemo(() => {
-    const d = others.find(e => e.meal === meal && e.date < day)?.date;
-    return d ? { date: d, list: others.filter(e => e.date === d && e.meal === meal) } : null;
-  }, [others, meal, day]);
+    const d = logged.find(e => e.meal === meal && e.date < day)?.date;
+    return d ? { date: d, list: logged.filter(e => e.date === d && e.meal === meal) } : null;
+  }, [logged, meal, day]);
   const ql = q.trim().toLowerCase();
-  const list = distinct.filter(e => !ql || e.name.toLowerCase().includes(ql) || (e.qty || '').toLowerCase().includes(ql)).slice(0, 60);
+  const words = ql.split(/\s+/);
+  const found = distinct.filter(e => { const text = `${e.name} ${e.qty || ''}`.toLowerCase(); return words.every(w => text.includes(w)); });
+  const list = found.slice(0, 100);
   return (
     <div className="flex flex-col gap-2 px-4 py-3 border-b border-white/[0.05] bg-white/[0.02]">
       <div className="flex gap-2">
-        <input className={field} placeholder="Search foods from other days" value={q} onChange={e => setQ(e.target.value)} autoFocus aria-label="Search past foods" />
+        <input className={field} placeholder="Search everything you've logged" value={q} onChange={e => setQ(e.target.value)} autoFocus aria-label="Search logged foods" />
         <button type="button" onClick={onDone} className={btnGhost}>Cancel</button>
       </div>
       {prevMeal && !ql && (
@@ -352,7 +353,7 @@ function CopyPicker({ entries, day, meal, onDone }: { entries: FoodEntry[]; day:
             <span className="block text-[11px] text-zinc-500 truncate" style={tnum}>{prevMeal.list.length} item{prevMeal.list.length === 1 ? '' : 's'} · {fmtN(sum(prevMeal.list).kcal)} kcal · {prevMeal.list.map(e => e.name).join(', ')}</span></span>
         </button>
       )}
-      {list.length === 0 && <div className="text-[12px] text-zinc-500 py-1">{distinct.length ? 'No match' : 'Nothing logged on other days yet'}</div>}
+      {list.length === 0 && <div className="text-[12px] text-zinc-500 py-1">{distinct.length ? 'No match' : 'Nothing logged yet'}</div>}
       <div className="flex flex-col max-h-72 overflow-auto">
         {list.map(e => (
           <button key={e.id} type="button" onClick={() => { copyEntry(log, e, day, meal); onDone(); }} className="text-left flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-white/[0.05] transition-colors">
@@ -364,6 +365,7 @@ function CopyPicker({ entries, day, meal, onDone }: { entries: FoodEntry[]; day:
             <span className="text-sm text-zinc-200 shrink-0" style={tnum}>{fmtN(e.kcal)}</span>
           </button>
         ))}
+        {found.length > list.length && <div className="px-2 py-2 text-[12px] text-zinc-500">Showing the newest {list.length} of {found.length}. {ql ? 'Add another word' : 'Type'} to find older ones.</div>}
       </div>
     </div>
   );
