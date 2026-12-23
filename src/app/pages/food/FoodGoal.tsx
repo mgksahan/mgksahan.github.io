@@ -54,7 +54,7 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
               Method: <span className="text-zinc-200">{targets.method ? METHOD_LABEL[targets.method] : '–'}</span>
               {goal?.kcalOverride !== undefined && <> · base calories set by hand</>}
               <br />
-              {targets.hasBurn && <>Base excludes exercise: Fitbit active calories (via Health Connect) are added each day at {Math.round(EXERCISE_FACTOR * 100)}%{targets.method === 'mifflin12' || targets.method === 'weight27' ? ', so your activity setting is ignored' : ''}.<br /></>}
+              {targets.hasBurn && <>Base excludes exercise: active calories from your phone are added each day at {Math.round(EXERCISE_FACTOR * 100)}%{targets.method === 'mifflin12' || targets.method === 'weight27' ? ', so your activity setting is ignored' : ''}.<br /></>}
               {targets.method === 'adaptive'
                 ? <>From {targets.loggedDays} logged days and {targets.weighIns} weigh-ins (trend {targets.slopeKgPerWeek! >= 0 ? '+' : ''}{targets.slopeKgPerWeek!.toFixed(2)} kg/week).</>
                 : <>Adaptive kicks in after 10 logged days and 2 weigh-ins in 28 days (now {targets.loggedDays} and {targets.weighIns}).</>}
@@ -109,7 +109,7 @@ function HowItWorks() {
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Maintenance</span>: adaptive once there are 10 logged days and 2 weigh-ins in the last 28 days
         (average intake minus the weight trend × 7,700 kcal/kg). Before that, Mifflin-St Jeor × activity if height, age and sex are set, else weight × 33.</p>
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Daily calories</span> (the base) = maintenance + kg per week × 7,700 ÷ 7, unless you set a kcal override.
-        Each day, {Math.round(EXERCISE_FACTOR * 100)}% of Fitbit active calories is added on top.</p>
+        Each day, {Math.round(EXERCISE_FACTOR * 100)}% of the active calories from your phone is added on top.</p>
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Protein</span> = g/kg × latest weight (default {DEFAULT_PROTEIN_PER_KG}). Fat is 25% of calories, carbs the rest.</p>
       <p className={li} style={{ margin: 0 }}><span className="text-zinc-200">Reach target</span> = today + (target − current weight) ÷ kg per week.</p>
     </Card>

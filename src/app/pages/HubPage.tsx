@@ -353,7 +353,7 @@ function BodyPanel({ d }: { d: HubData }) {
     <Glass glow={ACC.body} className="p-5 lg:col-span-2">
       <div className="flex flex-col gap-4">
         <PanelHead to="/fitness" title="Body" icon={<Scale size={17} />} color={ACC.body}
-          extra={b ? <span className="text-[11.5px] text-zinc-500 font-normal">Fitbit · synced {new Date(b.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : undefined} />
+          extra={b ? <span className="text-[11.5px] text-zinc-500 font-normal">{b.source === 'apple-health' ? 'Apple Health' : 'Fitbit'} · synced {new Date(b.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : undefined} />
         <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-5">
           <div className="flex flex-col gap-2 min-w-0">
             <div className="flex items-center"><Label>Weight · 90 days</Label>{w90.length >= 2 && <span className="ml-auto text-[11.5px] text-zinc-500" style={num}>{lo.toFixed(1)}–{hi.toFixed(1)} kg</span>}</div>
@@ -374,7 +374,7 @@ function BodyPanel({ d }: { d: HubData }) {
             <div className="flex flex-col gap-1.5">
               <Label>Steps · 7 days</Label>
               {steps.some(Boolean) ? <Bars values={steps} color={ACC.body} height={34} titles={week.map((k, i) => `${k}: ${steps[i].toLocaleString()} steps`)} />
-                : <span className="text-[12px] text-zinc-500">No Fitbit data this week</span>}
+                : <span className="text-[12px] text-zinc-500">No steps this week</span>}
             </div>
           </div>
         </div>

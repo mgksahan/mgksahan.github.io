@@ -14,6 +14,7 @@ import { FoodApp } from "./pages/food/FoodApp";
 import { PeoplePage } from "./pages/PeoplePage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { ThemePage } from "./pages/ThemePage";
+import { ActivityPage } from "./pages/ActivityPage";
 import { Gate } from "./components/Gate";
 
 // Old /track URLs (bookmarks, installed app) move to /app/time, keeping any query and hash.
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
       { path: "app/food", element: <Gate anyOf={["food"]}><FoodApp /></Gate> },
       { path: "app/friends", element: <Gate anyOf={["food", "organizer", "gym"]}><FriendsPage /></Gate> },
       { path: "app/theme", element: <Gate anyOf={["food", "organizer", "gym"]}><ThemePage /></Gate> },
+      { path: "app/activity", element: <Gate anyOf={["food"]}><ActivityPage /></Gate> },
       { path: "app/people", element: <Gate ownerOnly><PeoplePage /></Gate> },
       { path: "track/*", Component: TrackRedirect },
       { path: "diary", Component: DiaryPage },

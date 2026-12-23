@@ -34,6 +34,16 @@ edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.
 - ChatGPT opens links in its own browser, which has its own sign-in. The page says when the food has reached the account, so closing it early isn't a silent loss.
 - The same foods already in that meal bring a warning, so tapping a link twice doesn't count them twice unnoticed.
 
+## Activity from an iPhone
+
+`/app/activity` (`ActivityPage.tsx`, linked from the Goal tab) sets up a Shortcut that sends active calories from Apple Health.
+
+- A Shortcut can't sign in, so each person makes a key there. It only works for `POST /activity`; Disconnect cancels it, a new key replaces it.
+- It runs when an app is opened, not at a set time: Health data can't be read while the phone is locked.
+- It sends one line per Health sample in `dates` (ISO 8601 with offset) and `kcal`. The API keeps today and yesterday and adds up samples of the same day.
+- Once someone has built the Shortcut on an iPhone, put its iCloud link in `SHORTCUT_LINK` and the page shows a button instead of the build steps.
+- `POST /activity` must be deployed (my-aws-environment) before this page is useful.
+
 ## Friends
 
 `/app/friends` (`FriendsPage.tsx`, `lib/friends.ts`): ask by email, accept, and choose what each friend may do with your food log
@@ -72,6 +82,7 @@ flowchart LR
   body["/fitness Body page"] -- "POST /fitness __WEIGH_TAGS__ row (offline queue)" --> fit
   claude["Claude (MCP)"] -- "writes food + recipe items" --> api
   phone["Android app<br/>(Health Connect / Fitbit)"] -- "PUT /track/burn/{date}" --> api
+  iphone["iPhone Shortcut<br/>(Apple Health)"] -- "POST /activity with the person's key" --> api
 ```
 
 - Opening the app syncs at once, and it syncs again on window focus and when the tab becomes visible (Claude logs food from elsewhere); the header pill shows "Syncing" / "Saving" meanwhile.
@@ -89,7 +100,7 @@ flowchart LR
   `{fraction}`. Numbers are a snapshot: recipe totals × fraction (servings/servings, grams/cookedWeightG, fraction); name = recipe
   name, qty = "1/4 of batch" / "350 g" / "1.5 servings" (`portionEntry`). Editing the recipe later never changes logged entries.
 - `foodgoal` item: id `current`, `{targetWeight, ratePerWeek (kg/wk, negative = lose), startDate, startWeight?, heightCm?, age?, sex?, activity?, proteinPerKg?, kcalOverride?}`.
-- `burn` item (read-only on the web, written by the Android app): id = date, `{date, activeKcal?, totalKcal?, steps?, source: "health-connect", syncedAt, updatedAt}`. Exposed as `useFood().burn` (by date).
+- `burn` item (read-only on the web, written by the Android app or an iPhone Shortcut): id = date, `{date, activeKcal?, totalKcal?, steps?, source: "health-connect" or "apple-health", syncedAt, updatedAt}`. Exposed as `useFood().burn` (by date).
 - Weigh-ins: Renpho rows `{workout_date, one_rep_max_lbs}` → kg, cached in localStorage `food_weights_v1` for offline use.
 - **Weigh-in tags** (`lib/weighTags.ts`, set on the Body page `/fitness`): per date, "Pooped" and "Drink" (pre-workout /
   morning drink, default 0.45 kg, adjustable with −/+ on that page, stored per device in `weigh_drink_kg`). Stored as a

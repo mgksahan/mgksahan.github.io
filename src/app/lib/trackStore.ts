@@ -69,9 +69,9 @@ export interface FoodGoal {
   targetWeight: number; ratePerWeek: number; startDate: string; startWeight?: number; heightCm?: number; age?: number;
   sex?: 'm' | 'f'; activity?: number; proteinPerKg?: number; kcalOverride?: number; updatedAt: number;
 }
-// Exercise burn for one day, written by Sahan's Android app from Health Connect (Fitbit). id = date. Read-only on the web.
+// Exercise burn for one day, written by the person's Android app (Health Connect) or iPhone Shortcut (Apple Health, /app/activity). id = date. Read-only on the web.
 export interface Burn {
-  date: string; activeKcal?: number; totalKcal?: number; steps?: number; source: 'health-connect'; syncedAt: number; updatedAt: number;
+  date: string; activeKcal?: number; totalKcal?: number; steps?: number; source: 'health-connect' | 'apple-health'; syncedAt: number; updatedAt: number;
 }
 export interface TrackState {
   food: Record<string, FoodEntry>;
