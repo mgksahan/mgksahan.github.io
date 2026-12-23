@@ -12,6 +12,8 @@ export const btnGhost = 'rounded-lg border border-white/[0.08] bg-white/[0.03] p
 export const label = 'text-[11px] uppercase tracking-[0.08em] text-zinc-500 font-medium';
 // Small pill tags on entries (recipe link, estimate)
 export const tag = 'shrink-0 rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide';
+// In search results: a food from a friend's diary that I have never logged
+export const friendTag = `${tag} max-w-[50%] truncate bg-sky-300/15 text-sky-200`;
 export const MACRO = {
   protein: { label: 'Protein', hex: ACC.protein },
   carbs: { label: 'Carbs', hex: ACC.carbs },

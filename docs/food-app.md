@@ -41,6 +41,9 @@ edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.
 
 - When someone shares with you, Today shows "Me" and their name. `FriendDay.tsx` reads their entries from `GET /track?person=` every
   30 s and never stores them on the device. No goal, weight or exercise comes back, so it shows what was eaten, not what is left.
+- Both searches (quick add and Copy) also find foods from friends who share with you, after your own, with a "<name>'s diary" tag.
+  A food you have logged yourself (same name) shows only as yours. Adding one makes a plain entry of your own, without their note or
+  recipe link. `useFriendFoods` in `lib/friends.ts` reads them; they are never stored on the device, and go when the sharing stops.
 - The forms save through `useFoodLog()` (`foodLog.ts`), so the same quick add and entry form work on either log. Never call `saveFood` in them.
 - `by` and `editedBy` on an entry are the friend's name, set by the server, and show under the entry.
 

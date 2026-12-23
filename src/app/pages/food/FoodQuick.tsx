@@ -5,7 +5,8 @@ import { FoodEntry, Meal, Recipe, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, addDays, latestRecipes, parseQuick, sum, todayKey, usualFoods } from '../../lib/food';
 import { LogPortion, defaultMeal } from './FoodRecipes';
 import { useFoodLog, type FoodLog } from './foodLog';
-import { fmtN } from './ui';
+import type { FriendFood } from '../../lib/friends';
+import { fmtN, friendTag } from './ui';
 import { Card } from './Card';
 import { ACC, num as tnum } from '../../components/appkit';
 
@@ -19,11 +20,17 @@ export function copyEntry(log: FoodLog, e: FoodEntry, day: string, meal: Meal): 
   log.save({ ...rest, id, date: day, meal, ...timeNow(day) });
   return id;
 }
+
+/** Log a food from a friend's diary as my own. Their note and recipe link stay behind: neither is shared with me. */
+export function copyFriendFood(log: FoodLog, e: FriendFood, day: string, meal: Meal): string {
+  const { from: _f, note: _n, recipeId: _r, portion: _p, ...food } = e;
+  return copyEntry(log, food, day, meal);
+}
 const timeNow = (day: string) => (day === todayKey() ? { time: new Date().toTimeString().slice(0, 5) } : {});
 
-interface Option { key: string; icon: ReactNode; title: string; sub: string; kcal?: number; run: () => void }
+interface Option { key: string; icon: ReactNode; title: string; sub: string; from?: string; kcal?: number; run: () => void }
 
-export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; day: string; onDetails: (meal: Meal, name: string) => void }) {
+export function QuickAdd({ entries, friendFoods = [], day, onDetails }: { entries: FoodEntry[]; friendFoods?: FriendFood[]; day: string; onDetails: (meal: Meal, name: string) => void }) {
   const log = useFoodLog();
   const [q, setQ] = useState('');
   const [meal, setMeal] = useState<Meal>(defaultMeal);
@@ -66,9 +73,13 @@ export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; da
       }] : []),
       ...usualFoods(entries, day, meal, true).filter(u => hit(u.entry.name)).slice(0, 6).map(u => again(u.entry)),
       ...heads.filter(r => hit(r.name)).slice(0, 4).map(r => ({ key: r.id, icon: <Utensils size={14} />, title: r.name, sub: 'Recipe, pick a portion', run: () => setRecipe(r) })),
+      ...usualFoods(friendFoods, day, meal, true).filter(u => hit(u.entry.name)).slice(0, 4).map(u => {
+        const e = u.entry as FriendFood;
+        return { ...again(e), key: `${e.from}:${e.id}`, from: e.from, run: () => added(e.name, [copyFriendFood(log, e, day, meal)]) };
+      }),
       { key: 'details', icon: <Pencil size={13} />, title: `Add “${typed.name}” with details`, sub: typed.kcal === null ? 'Or type calories after it, like “Latte 180”' : 'Amount, protein, carbs and fat', run: () => { onDetails(meal, typed.name); setQ(''); } },
     ];
-  }, [entries, day, meal, q, heads, log]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [entries, friendFoods, day, meal, q, heads, log]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Card glow={ACC.food} className="p-4 flex flex-col gap-3">
@@ -91,7 +102,7 @@ export function QuickAdd({ entries, day, onDetails }: { entries: FoodEntry[]; da
               <button key={o.key} type="button" onClick={o.run} className="flex items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-white/[0.05] active:bg-white/[0.08] transition-colors">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-300/10 text-amber-300">{o.icon}</span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[14.5px] text-white truncate">{o.title}</span>
+                  <span className="flex items-center gap-1.5 min-w-0"><span className="text-[14.5px] text-white truncate">{o.title}</span>{o.from && <span className={friendTag}>{o.from}'s diary</span>}</span>
                   <span className="block text-[12px] text-zinc-500 truncate" style={tnum}>{o.sub}</span>
                 </span>
                 {o.kcal !== undefined && <span className="shrink-0 text-[14px] text-zinc-300" style={tnum}>{fmtN(o.kcal)}</span>}
