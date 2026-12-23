@@ -61,8 +61,8 @@ function SyncPill() {
   useEffect(() => subscribeSync(() => tick(n => n + 1)), []);
   const s = getSyncStatus();
   if (s.syncing) return <span className="flex items-center gap-1 text-xs text-zinc-400"><Loader2 size={13} className="animate-spin" /> Saving…</span>;
-  if (s.pending && s.error && /unauthori|expired|not authenticated/i.test(s.error)) return <a href="/login?next=/gym" className="flex items-center gap-1 text-xs text-amber-300! no-underline"><CloudOff size={13} /> {s.pending} waiting to sync · log in again</a>;
-  if (s.pending) return <button onClick={() => void flushLogs()} className="flex items-center gap-1 text-xs text-amber-300! cursor-pointer"><CloudOff size={13} /> {s.pending} waiting to sync{s.error ? ` · ${s.error}` : ''}</button>;
+  if (s.pending && s.error && /unauthori|expired|not authenticated/i.test(s.error)) return <a href="/login?next=/gym" className="flex items-center gap-1 text-xs text-gold-300! no-underline"><CloudOff size={13} /> {s.pending} waiting to sync · log in again</a>;
+  if (s.pending) return <button onClick={() => void flushLogs()} className="flex items-center gap-1 text-xs text-gold-300! cursor-pointer"><CloudOff size={13} /> {s.pending} waiting to sync{s.error ? ` · ${s.error}` : ''}</button>;
   return <span className="flex items-center gap-1 text-xs text-emerald-300"><Cloud size={13} /> Saved</span>;
 }
 export { SyncPill };
@@ -313,7 +313,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
   };
 
   const addable = extraNames.filter(n => !blocks.some(b => b.names.includes(n)));
-  const input = 'w-full min-w-0 rounded-lg bg-black/30 border border-white/10 px-2 py-2 text-center text-base font-semibold tabular-nums text-white outline-none focus:border-emerald-300/70 focus:bg-black/40 transition-colors';
+  const input = 'w-full min-w-0 rounded-lg bg-[var(--inset,rgba(0,0,0,0.3))] border border-white/10 px-2 py-2 text-center text-base font-semibold tabular-nums text-white outline-none focus:border-emerald-300/70 focus:bg-black/40 transition-colors';
 
   return (
     <div className="pb-40">
@@ -325,7 +325,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
         <div className="flex items-center gap-3">
           <SyncPill />
           <button onClick={discard} aria-label="Close" className="p-2 rounded-full border border-white/10 text-zinc-400! hover:text-white! hover:bg-white/10 cursor-pointer"><X size={18} /></button>
-          <button onClick={finish} style={{ color: '#09090b' }} className={`px-4 py-2 rounded-full text-sm font-semibold ${primaryCls}`}>Finish</button>
+          <button onClick={finish} style={{ color: 'var(--on-accent,#09090b)' }} className={`px-4 py-2 rounded-full text-sm font-semibold ${primaryCls}`}>Finish</button>
         </div>
       </div>
 
@@ -337,7 +337,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
           <div className="flex items-center justify-center gap-1.5 mt-1.5">
             {blocks.map((b, i) => (
               <button key={b.key} onClick={() => goTo(i)} aria-label={`Go to exercise ${i + 1}`} aria-current={i === page}
-                className={`h-2 rounded-full cursor-pointer transition-all ${i === page ? 'w-5 bg-emerald-300 shadow-[0_0_8px_#6ee7b7]' : isComplete(b) ? 'w-2 bg-emerald-400/60' : 'w-2 bg-white/20'}`} />
+                className={`h-2 rounded-full cursor-pointer transition-all ${i === page ? 'w-5 bg-emerald-300 shadow-[0_0_8px_var(--acc-gym,#6ee7b7)]' : isComplete(b) ? 'w-2 bg-emerald-400/60' : 'w-2 bg-white/20'}`} />
             ))}
           </div>
         </div>
@@ -403,7 +403,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                   const warm = s.type === 'warm-up';
                   const pv = warm ? prev.warm[w++] : prev.work[k++];
                   const label = warm ? 'W' : s.type === 'drop' ? 'D' : s.type === 'failure' ? 'F' : String(d.sets.slice(0, i + 1).filter(x => x.type !== 'warm-up').length);
-                  const tone = warm ? 'text-amber-300! bg-amber-300/10' : s.type === 'drop' ? 'text-violet-300! bg-violet-300/10' : s.type === 'failure' ? 'text-rose-300! bg-rose-300/10' : 'text-zinc-200! bg-white/[0.05]';
+                  const tone = warm ? 'text-gold-300! bg-gold-300/10' : s.type === 'drop' ? 'text-violet-300! bg-violet-300/10' : s.type === 'failure' ? 'text-rose-300! bg-rose-300/10' : 'text-zinc-200! bg-white/[0.05]';
                   return (
                     <div key={i} className={`contents ${s.done ? '[&_input]:bg-emerald-400/10 [&_input]:border-emerald-400/30' : ''}`}>
                       <button onClick={() => cycleType(b, i)} title="Tap to change set type (warm-up, normal, drop, failure)"
@@ -414,7 +414,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                       <input className={input} inputMode="numeric" value={s.reps || ''} placeholder="0" aria-label={`Set ${i + 1} reps`}
                         onFocus={e => e.target.select()} onChange={e => setCell(b, i, { reps: Math.floor(num(e.target.value)) })} />
                       <button onClick={() => toggleDone(b, i)} aria-label={s.done ? `Untick set ${i + 1}` : `Tick set ${i + 1}`}
-                        className={`h-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${s.done ? 'bg-emerald-300 text-zinc-950! shadow-[0_0_14px_-4px_#6ee7b7]' : 'bg-white/[0.06] border border-white/[0.08] text-zinc-400! hover:text-white!'}`}>
+                        className={`h-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${s.done ? 'bg-emerald-300 text-[var(--on-accent,#09090b)]! shadow-[0_0_14px_-4px_var(--acc-gym,#6ee7b7)]' : 'bg-white/[0.06] border border-white/[0.08] text-zinc-400! hover:text-white!'}`}>
                         <Check size={18} />
                       </button>
                       <button onClick={() => removeSet(b, i)} aria-label={`Remove set ${i + 1}`} className="text-zinc-600! hover:text-rose-300! cursor-pointer"><Trash2 size={14} /></button>
@@ -443,7 +443,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                 const work = d.sets.filter(x => x.done && x.type !== 'warm-up' && x.lb > 0 && x.reps > 0);
                 const ef = effortCheck({ ...p.backoff, lb: toAdded(p.backoff.lb, p.isPullUp) }, work);
                 if (!ef) return null;
-                const tone = ef.verdict === 'cost' ? 'border-amber-300/25 bg-amber-300/[0.06] text-amber-100' : 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-100';
+                const tone = ef.verdict === 'cost' ? 'border-gold-300/25 bg-gold-300/[0.06] text-gold-100' : 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-100';
                 return <div className={`rounded-xl border px-3 py-2 text-[12px] ${tone}`} style={tnum}>{ef.text}</div>;
               })()}
 
@@ -469,9 +469,9 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                           onChange={e => patch(b, x => ({ ...x, note: e.target.value }))}
                           rows={3}
                           placeholder="How did it feel? Setup, cues, pain, what to change next time…"
-                          className="w-full rounded-xl bg-black/30 border border-white/10 px-3 py-2 text-[13px] text-white outline-none focus:border-emerald-300/70 resize-y"
+                          className="w-full rounded-xl bg-[var(--inset,rgba(0,0,0,0.3))] border border-white/10 px-3 py-2 text-[13px] text-white outline-none focus:border-emerald-300/70 resize-y"
                         />
-                        {d.note.trim() && !d.sets.some(x => x.done) && <p className="text-[11px] text-amber-300/80">Saves with your first ticked set.</p>}
+                        {d.note.trim() && !d.sets.some(x => x.done) && <p className="text-[11px] text-gold-300/80">Saves with your first ticked set.</p>}
                         <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">All notes for this exercise</div>
                         <NoteHistory notes={past} />
                       </div>
@@ -482,7 +482,7 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
 
               <button
                 onClick={() => (bi >= blocks.length - 1 ? finish() : goTo(bi + 1))}
-                style={isComplete(b) ? { color: '#09090b' } : undefined}
+                style={isComplete(b) ? { color: 'var(--on-accent,#09090b)' } : undefined}
                 className={`w-full py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-1 cursor-pointer ${
                   isComplete(b) ? primaryCls : 'bg-white/[0.06] border border-white/[0.08] text-zinc-200! hover:bg-white/10'
                 }`}

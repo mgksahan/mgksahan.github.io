@@ -5,12 +5,13 @@ import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../../apiService';
 import { startSync, syncNow, useFood, useTrackSync } from '../../lib/trackStore';
 import { computeTargets, todayKey, weighInsFromFitness, Weigh } from '../../lib/food';
-import { ACC } from '../../components/appkit';
+import { ACC, fade } from '../../components/appkit';
 import { TodayView, DayStepper } from './FoodToday';
 import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
 import { RecipesView } from './FoodRecipes';
 import { FriendDay } from './FriendDay';
+import { ThemeLink } from '../../components/ThemeLink';
 import { useFriends } from '../../lib/friends';
 import { ChatGptSetup, FoodFromLink } from './FoodFromLink';
 
@@ -80,25 +81,26 @@ export function FoodApp() {
         <div className="flex flex-col gap-1.5 min-w-0">
           {!onlyApp && <BackLink />}
           <h1 className="font-semibold text-white flex items-center gap-2.5" style={{ margin: 0, fontSize: 26, lineHeight: 1.15, letterSpacing: '-0.01em', maxWidth: 'none' }}>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${ACC.food}1f`, color: ACC.food }}><Utensils size={18} aria-hidden /></span>Food
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: fade(ACC.food, 12), color: ACC.food }}><Utensils size={18} aria-hidden /></span>Food
           </h1>
         </div>
         <div className="hidden lg:flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1" role="tablist">
           {tabs.map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)}
-              className={`rounded-lg px-4 py-1.5 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-400! hover:text-white! hover:bg-white/[0.04]'}`}>{l}</button>
+              className={`rounded-lg px-4 py-1.5 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--acc-food,#fcd34d)_25%,transparent)]' : 'text-zinc-400! hover:text-white! hover:bg-white/[0.04]'}`}>{l}</button>
           ))}
         </div>
-        <div className="flex items-center gap-4 lg:ml-auto">
+        <div className="flex items-center gap-2 lg:gap-3 lg:ml-auto">
           {tab === 'today' && <DayStepper day={day} setDay={setDay} className="hidden lg:flex w-72" />}
           {signedIn && !friend && <SyncPill />}
           {signedIn && <FriendsLink waiting={people?.requests.length ?? 0} />}
+          {signedIn && inRouter && <ThemeLink />}
         </div>
       </header>
       <div className="flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1 lg:hidden" role="tablist">
         {tabs.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)}
-            className={`flex-1 rounded-lg px-2 py-2 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
+            className={`flex-1 rounded-lg px-2 py-2 text-[13.5px] font-semibold transition-colors ${tab === k ? 'bg-amber-300/15 text-amber-200! shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--acc-food,#fcd34d)_25%,transparent)]' : 'text-zinc-500! hover:text-zinc-300!'}`}>{l}</button>
         ))}
       </div>
       {tab === 'today' && sharing.length > 0 && (

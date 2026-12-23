@@ -9,11 +9,11 @@ import { PtsBadge, PtsPicker } from './TrackPoints';
 
 const CATS: Record<Cat, { label: string; dot: string; fill: string }> = {
   work:  { label: 'Work',     dot: 'bg-sky-400',     fill: 'bg-sky-400' },
-  learn: { label: 'Learning', dot: 'bg-amber-400',   fill: 'bg-amber-400' },
-  life:  { label: 'Personal', dot: 'bg-emerald-400', fill: 'bg-emerald-400' },
+  learn: { label: 'Learning', dot: 'bg-gold-400',   fill: 'bg-gold-400' },
+  life:  { label: 'Personal', dot: 'bg-mint-400', fill: 'bg-mint-400' },
 };
-const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#17181b]';
-const small = 'rounded-lg bg-white/[0.04] border border-white/[0.08] px-2 py-1 text-[13px] text-white tabular-nums focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[#17181b]';
+const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[var(--raise,#17181b)]';
+const small = 'rounded-lg bg-white/[0.04] border border-white/[0.08] px-2 py-1 text-[13px] text-white tabular-nums focus:outline-none focus:border-cyan-300/60 [&>option]:bg-[var(--raise,#17181b)]';
 const pad = (n: number) => String(n).padStart(2, '0');
 const dkey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => dkey(new Date());
@@ -62,7 +62,7 @@ export function RecurringTab({ onToggle }: { tasks: Task[]; onToggle: (t: Task) 
         <select className={`${field} !w-auto`} aria-label="How often" value={repeat} onChange={e => setRepeat(e.target.value as Repeat)}>
           {REPEAT_KEYS.map(k => <option key={k} value={k}>{REPEATS[k]}</option>)}
         </select>
-        <button className="rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-cyan-200">Add</button>
+        <button className="rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-[var(--on-accent,#000)]! hover:bg-cyan-200">Add</button>
       </form>
       <div className="flex flex-wrap items-center gap-3 mb-5 text-[13px] text-zinc-400">
         <button type="button" onClick={() => setCat(NEXT_CAT[cat])} className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[13px] text-zinc-300! hover:text-white!" title="Category: click to change"><span className={`h-2 w-2 rounded-full ${CATS[cat].dot}`} />{CATS[cat].label}</button>
@@ -121,18 +121,18 @@ function SeriesRow({ sr, days, onToggle, cards }: { sr: Series; days: Record<str
             const t = days[d], sched = onRhythm(sr, d);
             const label = new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
             let cls = 'border border-white/[0.08]', icon = null, what = 'not due';
-            if (t?.done && !t.missed) { cls = CATS[sr.cat].fill + ' text-black'; icon = <Check size={10} strokeWidth={3.5} />; what = 'done'; }
+            if (t?.done && !t.missed) { cls = CATS[sr.cat].fill + ' text-[var(--on-accent,#000)]'; icon = <Check size={10} strokeWidth={3.5} />; what = 'done'; }
             else if (t?.missed) { cls = 'border border-red-400/50 text-red-300'; icon = <X size={10} strokeWidth={3} />; what = 'not done'; }
             else if (t) { cls = 'border-2 border-cyan-300/70'; what = 'open'; }
             else if (sched && d < td) { cls = 'border border-white/20 bg-white/[0.05]'; what = 'no entry'; }
             else if (!sched) cls = 'opacity-30 border border-white/[0.08]';
-            return <span key={d} title={`${label}: ${what}`} className={`h-[18px] w-[18px] rounded-[5px] grid place-items-center ${cls} ${d === td ? 'ring-1 ring-white/30 ring-offset-1 ring-offset-[#17181b]' : ''}`}>{icon}</span>;
+            return <span key={d} title={`${label}: ${what}`} className={`h-[18px] w-[18px] rounded-[5px] grid place-items-center ${cls} ${d === td ? 'ring-1 ring-white/30 ring-offset-1 ring-offset-[var(--raise,#17181b)]' : ''}`}>{icon}</span>;
           })}
         </div>
         <span className="text-xs text-zinc-500 tabular-nums">{due.length ? `${doneCount}/${due.length} done` : 'New'}{streak > 1 ? ` · ${streak} in a row` : ''}</span>
         <div className="ml-auto flex items-center gap-2">
           {now && !now.done && <>
-            <button onClick={() => onToggle(now)} className="inline-flex items-center gap-1 rounded-lg bg-cyan-300 px-2.5 py-1 text-xs font-semibold text-black! hover:bg-cyan-200"><Check size={12} strokeWidth={3} />Done today</button>
+            <button onClick={() => onToggle(now)} className="inline-flex items-center gap-1 rounded-lg bg-cyan-300 px-2.5 py-1 text-xs font-semibold text-[var(--on-accent,#000)]! hover:bg-cyan-200"><Check size={12} strokeWidth={3} />Done today</button>
             <button onClick={() => markNotDone(now)} className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-xs text-zinc-400! hover:text-red-300! hover:border-red-400/50">Not done</button>
           </>}
           {now?.done && <button onClick={() => onToggle(now)} title="Reopen today" className={`text-xs ${now.missed ? 'text-red-300/80!' : 'text-zinc-400!'} hover:text-white!`}>{now.missed ? 'Not done today' : 'Done today'} · undo</button>}

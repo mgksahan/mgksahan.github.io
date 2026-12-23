@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { X, Smartphone, ChevronRight, Flame, CalendarDays, Activity, Scale, Dumbbell } from 'lucide-react';
 import { ExerciseHistory, DRAWER } from './ExerciseHistory';
-import { Label, num } from './appkit';
+import { Label, fade, num } from './appkit';
 import { GYM, GLASS, INSET, ACTIVE, Glow, Pill, pillCls } from './gymkit';
 import { displayName, mediaFor } from '../lib/exerciseMedia';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
@@ -45,7 +45,7 @@ const muscleOf = (name: string) => mediaFor(name)?.muscle ?? 'other';
 
 const panel = `${GLASS} p-5`;
 const label = 'text-[11px] uppercase tracking-[0.08em] text-zinc-500 font-medium';
-const TIP = { background: 'rgba(15,16,18,0.95)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, fontSize: 12, backdropFilter: 'blur(12px)' };
+const TIP = { background: 'var(--raise,rgba(15,16,18,0.95))', border: '1px solid color-mix(in srgb, var(--color-white,#fff) 10%, transparent)', borderRadius: 12, fontSize: 12, backdropFilter: 'blur(12px)' };
 
 // Card title row: uppercase label left, quiet hint right (the hub's panel head, without a link)
 const Head = ({ title, hint }: { title: string; hint?: string }) => (
@@ -86,10 +86,10 @@ function Spark({ points, fmt, height = 44 }: { points: { t: number; v: number }[
         <defs><linearGradient id={`gs-${height}-${points.length}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={CYAN} stopOpacity={0.28} /><stop offset="1" stopColor={CYAN} stopOpacity={0} /></linearGradient></defs>
         <path d={`${d} L${W},${height} L0,${height} Z`} fill={`url(#gs-${height}-${points.length})`} />
         <path d={d} fill="none" stroke={CYAN} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-        {hover !== null && <line x1={x(p.t)} x2={x(p.t)} y1={0} y2={height} stroke="#a1a1aa" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="2 2" />}
+        {hover !== null && <line x1={x(p.t)} x2={x(p.t)} y1={0} y2={height} stroke="var(--color-zinc-400,#a1a1aa)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="2 2" />}
       </svg>
       <span
-        className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-emerald-300 shadow-[0_0_8px_#6ee7b7] pointer-events-none"
+        className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-emerald-300 shadow-[0_0_8px_var(--acc-gym,#6ee7b7)] pointer-events-none"
         style={{ left: `${(x(p.t) / W) * 100}%`, top: y(p.v) }}
       />
       <div className="mt-1 text-[11px] text-zinc-500 h-4" style={num}>{fmt(p.v, p.t)}</div>
@@ -134,7 +134,7 @@ function PanelShell({ title, kicker, onClose, children }: { title: string; kicke
             {kicker && <div className="text-[11px] uppercase tracking-[0.1em] text-emerald-300 font-medium">{kicker}</div>}
             <div className="text-xl font-semibold text-white leading-tight mt-1">{title}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ color: '#a1a1aa', background: 'transparent' }} className="p-1.5 rounded-full border border-white/10 hover:bg-white/[0.08] cursor-pointer"><X size={16} /></button>
+          <button onClick={onClose} aria-label="Close" style={{ color: 'var(--color-zinc-400,#a1a1aa)', background: 'transparent' }} className="p-1.5 rounded-full border border-white/10 hover:bg-white/[0.08] cursor-pointer"><X size={16} /></button>
         </div>
         {children}
       </aside>
@@ -161,7 +161,7 @@ function RowButton({ onClick, active, className, children, title }: { onClick: (
     <button
       onClick={onClick}
       title={title}
-      style={{ background: active ? 'rgba(110,231,183,0.07)' : undefined, color: 'inherit' }}
+      style={{ background: active ? 'color-mix(in srgb, var(--acc-gym,#6ee7b7) 7%, transparent)' : undefined, color: 'inherit' }}
       className={`w-full text-left cursor-pointer rounded-xl border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60 ${
         active ? 'border-emerald-300/50' : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/[0.12]'
       } ${className ?? ''}`}
@@ -307,7 +307,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
             className={`${GLASS} flex items-center gap-3 px-4 py-3 text-left cursor-pointer border-emerald-300/30! hover:border-emerald-300/60! ${isOpen({ kind: 'day', day: nextDayObj.day_index }) ? ACTIVE : ''}`}
           >
             <Glow />
-            <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_10px_#6ee7b7]" aria-hidden />
+            <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_10px_var(--acc-gym,#6ee7b7)]" aria-hidden />
             <span>
               <span className="block text-[10.5px] uppercase tracking-[0.1em] font-medium text-emerald-300">Up next · Day {nextDayObj.day_index}</span>
               <span className="block text-[15px] font-semibold text-white">{shortDayName(nextDayObj.name)}</span>
@@ -376,13 +376,13 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeks} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
                   <defs><linearGradient id="vol-bar" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={CYAN} stopOpacity={0.95} /><stop offset="1" stopColor={CYAN} stopOpacity={0.45} /></linearGradient></defs>
-                  <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} interval={1} />
-                  <YAxis tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={fmtK} width={48} />
+                  <CartesianGrid vertical={false} stroke="color-mix(in srgb, var(--color-white,#fff) 5%, transparent)" />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--color-zinc-500,#71717a)', fontSize: 10 }} axisLine={false} tickLine={false} interval={1} />
+                  <YAxis tick={{ fill: 'var(--color-zinc-500,#71717a)', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={fmtK} width={48} />
                   <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    cursor={{ fill: 'color-mix(in srgb, var(--color-white,#fff) 4%, transparent)' }}
                     contentStyle={TIP}
-                    labelStyle={{ color: '#e4e4e7' }}
+                    labelStyle={{ color: 'var(--color-zinc-200,#e4e4e7)' }}
                     itemStyle={{ color: CYAN }}
                     formatter={(v: number, _n, item) => [`${v.toLocaleString()} lb · ${(item.payload as { sessions: number }).sessions} sessions`, 'Volume']}
                     labelFormatter={l => `Week of ${l}`}
@@ -430,7 +430,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
                     <div className="flex items-center gap-3">
                       <span className="w-24 shrink-0 truncate text-[13px] text-zinc-200">{cap(m.muscle)}</span>
                       <span className="flex-1 h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
-                        <span className="block h-full rounded-full" style={{ width: `${(m.sets / maxMuscle) * 100}%`, background: `linear-gradient(90deg, ${CYAN}99, ${CYAN})` }} />
+                        <span className="block h-full rounded-full" style={{ width: `${(m.sets / maxMuscle) * 100}%`, background: `linear-gradient(90deg, ${fade(CYAN, 60)}, ${CYAN})` }} />
                       </span>
                       <span className="w-14 text-right text-xs text-zinc-300" style={num}>{m.sets} sets</span>
                     </div>
@@ -447,7 +447,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
                 const day = s.day ? routine.days.find(d => Number(d.day_index) === s.day) : null;
                 return (
                   <li key={s.date} className="relative">
-                    <span className="absolute -left-4 top-3.5 w-[11px] h-[11px] rounded-full border-2 border-[#121314] bg-emerald-300" aria-hidden />
+                    <span className="absolute -left-4 top-3.5 w-[11px] h-[11px] rounded-full border-2 border-[var(--raise,#121314)] bg-emerald-300" aria-hidden />
                     <RowButton onClick={() => open({ kind: 'session', date: s.date })} active={isOpen({ kind: 'session', date: s.date })} className="px-3 py-2.5">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-[13.5px] font-medium text-white">{day ? shortDayName(day.name) : 'Extra session'}</span>
@@ -473,7 +473,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
                   <li key={d.id} className="min-w-0">
                     <RowButton onClick={() => open({ kind: 'day', day: d.day_index })} active={isOpen({ kind: 'day', day: d.day_index })} className={`px-3 py-2.5 2xl:p-4 h-full ${next ? 'border-emerald-300/30' : ''}`}>
                       <div className="flex items-center gap-3 2xl:items-start">
-                        <span className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-semibold ${next ? 'bg-emerald-300 text-zinc-950 shadow-[0_0_14px_-2px_#6ee7b7]' : 'bg-white/[0.06] text-zinc-300'}`} style={num}>{d.day_index}</span>
+                        <span className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-semibold ${next ? 'bg-emerald-300 text-[var(--on-accent,#09090b)] shadow-[0_0_14px_-2px_var(--acc-gym,#6ee7b7)]' : 'bg-white/[0.06] text-zinc-300'}`} style={num}>{d.day_index}</span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline justify-between gap-2 2xl:flex-col 2xl:gap-1">
                             <span className="text-[13.5px] font-medium text-white">{shortDayName(d.name)}{next && <Pill tone="gym" className="ml-2">up next</Pill>}</span>
@@ -573,11 +573,11 @@ function MuscleDetail({ muscle, sessions, thisMonday, onClose, onLift }: {
         <div style={{ height: 140 }} className="mt-2">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={weeks} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
-              <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} interval={2} />
-              <YAxis tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} width={32} />
-              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={TIP} itemStyle={{ color: CYAN }}
-                labelStyle={{ color: '#e4e4e7' }} labelFormatter={l => `Week of ${l}`} formatter={(v: number) => [`${v} sets`, cap(muscle)]} />
+              <CartesianGrid vertical={false} stroke="color-mix(in srgb, var(--color-white,#fff) 6%, transparent)" />
+              <XAxis dataKey="label" tick={{ fill: 'var(--color-zinc-500,#71717a)', fontSize: 10 }} axisLine={false} tickLine={false} interval={2} />
+              <YAxis tick={{ fill: 'var(--color-zinc-500,#71717a)', fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} width={32} />
+              <Tooltip cursor={{ fill: 'color-mix(in srgb, var(--color-white,#fff) 4%, transparent)' }} contentStyle={TIP} itemStyle={{ color: CYAN }}
+                labelStyle={{ color: 'var(--color-zinc-200,#e4e4e7)' }} labelFormatter={l => `Week of ${l}`} formatter={(v: number) => [`${v} sets`, cap(muscle)]} />
               <Bar isAnimationActive={false} dataKey="sets" fill={CYAN} radius={[4, 4, 0, 0]} maxBarSize={22} />
             </BarChart>
           </ResponsiveContainer>

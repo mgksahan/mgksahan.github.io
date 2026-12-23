@@ -3,11 +3,11 @@ import { ACC } from '../../components/appkit';
 
 // Shared styling for the Food app: the /app hub look (components/appkit.tsx): glass cards, amber food accent,
 // small uppercase labels, zinc text, tabular numbers. Cards that want the accent glow use <Card glow> from ./Card.
-export const glass = 'rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]';
+export const glass = 'rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))]';
 export const card = `${glass} p-4`;
 // 16px on phones: iPhones zoom the page into inputs with smaller text
-export const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-base lg:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-300/60 focus:bg-white/[0.06] transition-colors [&>option]:bg-[#141518]';
-export const btnPrimary = 'rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-black! hover:bg-amber-200 disabled:opacity-40 disabled:cursor-default transition-colors';
+export const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-base lg:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-300/60 focus:bg-white/[0.06] transition-colors [&>option]:bg-[var(--raise,#141518)]';
+export const btnPrimary = 'rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-[var(--on-accent,#000)]! hover:bg-amber-200 disabled:opacity-40 disabled:cursor-default transition-colors';
 export const btnGhost = 'rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-zinc-400! hover:text-white! hover:bg-white/[0.06] transition-colors';
 export const label = 'text-[11px] uppercase tracking-[0.08em] text-zinc-500 font-medium';
 // Small pill tags on entries (recipe link, estimate)

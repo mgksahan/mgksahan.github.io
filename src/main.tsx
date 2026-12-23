@@ -4,7 +4,10 @@
   import "./styles/index.css";
   import { initShell } from "./app/lib/shell";
 
+  import { initTheme } from "./app/lib/themeStore";
+
   initShell();   // ?shell=native (Android app): hide site chrome before the first paint
+  initTheme();   // the person's own colours, from the copy on this device
 
   createRoot(document.getElementById("root")!).render(<App />);
 

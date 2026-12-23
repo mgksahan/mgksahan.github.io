@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { GYM, ghostCls, primaryCls } from '../components/gymkit';
+import { fade } from '../components/appkit';
 import { apiService } from '../../apiService';
 import routinesData from '../data/routines.json';
 import { Routine, RoutineDay, getPowerbuildingRoutine, withCodeRoutine } from '../lib/gymPlan';
@@ -1835,8 +1836,8 @@ export function GymPage() {
   if (recoverySession) {
     return (
       <div className="flex-1 flex flex-col justify-center items-center p-6 bg-background text-white! select-none">
-        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0f1012]/90 backdrop-blur-xl shadow-2xl p-6 space-y-6 text-center backdrop-blur-md">
-          <div className="mx-auto w-12 h-12 bg-amber-500/10 text-amber-500! rounded-full flex items-center justify-center animate-pulse">
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[var(--raise,#0f1012)]/90 backdrop-blur-xl shadow-2xl p-6 space-y-6 text-center backdrop-blur-md">
+          <div className="mx-auto w-12 h-12 bg-gold-500/10 text-gold-500! rounded-full flex items-center justify-center animate-pulse">
             <AlertTriangle size={28} />
           </div>
           <div className="space-y-2">
@@ -1848,7 +1849,7 @@ export function GymPage() {
           <div className="flex flex-col gap-2">
             <button
               onClick={handleRecoverSession}
-              className="w-full h-12 bg-emerald-300 hover:bg-emerald-200 text-zinc-950! font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full h-12 bg-emerald-300 hover:bg-emerald-200 text-[var(--on-accent,#09090b)]! font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <RotateCcw size={16} /> Resume Session
             </button>
@@ -1871,7 +1872,7 @@ export function GymPage() {
   if (workoutFinished) {
     return (
       <div className="flex-1 flex flex-col justify-center items-center p-6 bg-background text-white! select-none">
-        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0f1012]/90 backdrop-blur-xl shadow-2xl p-6 space-y-6 text-center backdrop-blur-md animate-scale-up">
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[var(--raise,#0f1012)]/90 backdrop-blur-xl shadow-2xl p-6 space-y-6 text-center backdrop-blur-md animate-scale-up">
           <div className="mx-auto w-16 h-16 bg-emerald-500/10 text-emerald-500! rounded-full flex items-center justify-center animate-bounce">
             <Award size={36} />
           </div>
@@ -1900,7 +1901,7 @@ export function GymPage() {
 
           <button
             onClick={handleCloseFinishedView}
-            className="w-full h-12 bg-emerald-400 hover:bg-emerald-300 text-zinc-950! font-bold rounded-xl cursor-pointer transition-colors"
+            className="w-full h-12 bg-emerald-400 hover:bg-emerald-300 text-[var(--on-accent,#09090b)]! font-bold rounded-xl cursor-pointer transition-colors"
           >
             Back to Portal
           </button>
@@ -1940,7 +1941,7 @@ export function GymPage() {
           <button
             onClick={handleFinishWorkout}
             disabled={isSubmitting}
-            className="text-xs font-bold bg-emerald-400 hover:bg-emerald-300 disabled:bg-emerald-400/50 text-zinc-950! px-4 py-2 rounded-xl cursor-pointer transition-all shadow-sm flex items-center gap-1.5"
+            className="text-xs font-bold bg-emerald-400 hover:bg-emerald-300 disabled:bg-emerald-400/50 text-[var(--on-accent,#09090b)]! px-4 py-2 rounded-xl cursor-pointer transition-all shadow-sm flex items-center gap-1.5"
           >
             {isSubmitting ? 'Saving...' : 'Finish'}
           </button>
@@ -1980,7 +1981,7 @@ export function GymPage() {
                   setRestTimeLeft(0);
                   setIsRestTimerActive(false);
                 }}
-                className="px-2.5 py-1 bg-emerald-300/80 hover:bg-emerald-300 text-white! text-[10px] font-bold rounded-lg active:scale-95"
+                className="px-2.5 py-1 bg-emerald-300/80 hover:bg-emerald-300 text-[var(--on-accent,#fff)]! text-[10px] font-bold rounded-lg active:scale-95"
               >
                 Skip
               </button>
@@ -2037,7 +2038,7 @@ export function GymPage() {
 
               return (
                 <div className="flex-1 flex flex-col justify-between space-y-4">
-                  <div className="border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] rounded-3xl p-4 space-y-4 shadow-lg flex-1">
+                  <div className="border border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))] rounded-3xl p-4 space-y-4 shadow-lg flex-1">
                     
                     {/* Header info */}
                     <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
@@ -2177,7 +2178,7 @@ export function GymPage() {
                                   set.completed 
                                     ? 'bg-emerald-500/5 text-emerald-400! font-bold' 
                                     : isSetWarmup
-                                      ? 'bg-amber-500/5 text-amber-500! font-medium'
+                                      ? 'bg-gold-500/5 text-gold-500! font-medium'
                                       : 'text-zinc-300!'
                                 }`}
                               >
@@ -2213,7 +2214,7 @@ export function GymPage() {
                                     onClick={() => handleToggleSetCompleted(exIdx, setIdx)}
                                     className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-all ${
                                       set.completed
-                                        ? 'bg-emerald-500 border-emerald-500 text-white!'
+                                        ? 'bg-emerald-500 border-emerald-500 text-[var(--on-accent,#fff)]!'
                                         : 'border-white/10 bg-background text-zinc-600! hover:text-zinc-400!'
                                     }`}
                                   >
@@ -2231,7 +2232,7 @@ export function GymPage() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleAddSet(exIdx)}
-                        className="flex-1 h-9 border border-dashed border-white/10 bg-black/20 hover:bg-white/[0.06] rounded-xl text-[11px] font-bold text-zinc-400! flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="flex-1 h-9 border border-dashed border-white/10 bg-[var(--inset,rgba(0,0,0,0.2))] hover:bg-white/[0.06] rounded-xl text-[11px] font-bold text-zinc-400! flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <Plus size={12} /> Add Set
                       </button>
@@ -2310,7 +2311,7 @@ export function GymPage() {
             {activeExerciseIndex < activeExercises.length - 1 ? (
               <button
                 onClick={() => setActiveExerciseIndex(prev => prev + 1)}
-                className="flex-1 h-12 bg-emerald-300 hover:bg-emerald-200 text-zinc-950! font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
+                className="flex-1 h-12 bg-emerald-300 hover:bg-emerald-200 text-[var(--on-accent,#09090b)]! font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
               >
                 Next <ChevronRight size={16} />
               </button>
@@ -2318,7 +2319,7 @@ export function GymPage() {
               <button
                 onClick={handleFinishWorkout}
                 disabled={isSubmitting}
-                className="flex-1 h-12 bg-emerald-400 hover:bg-emerald-300 disabled:bg-emerald-400/50 text-zinc-950! font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
+                className="flex-1 h-12 bg-emerald-400 hover:bg-emerald-300 disabled:bg-emerald-400/50 text-[var(--on-accent,#09090b)]! font-bold rounded-2xl text-xs flex items-center justify-center gap-1 cursor-pointer transition-all active:scale-[0.98]"
               >
                 {isSubmitting ? 'Saving...' : 'Finish Workout'}
               </button>
@@ -2373,7 +2374,7 @@ export function GymPage() {
                   <p className="text-xs text-zinc-500!">No exercise found matching "{searchQuery}"</p>
                   <button
                     onClick={handleCreateCustomExercise}
-                    className="h-9 px-4 bg-emerald-300 text-white! rounded-lg text-[10px] font-bold hover:bg-emerald-300 transition-colors"
+                    className="h-9 px-4 bg-emerald-300 text-[var(--on-accent,#fff)]! rounded-lg text-[10px] font-bold hover:bg-emerald-300 transition-colors"
                   >
                     Create Custom "{searchQuery}"
                   </button>
@@ -2392,7 +2393,7 @@ export function GymPage() {
       {/* App Header */}
       <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl border-b border-white/[0.06] px-5 lg:px-8 2xl:px-12 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: `${GYM}1f`, color: GYM }}><Dumbbell size={15} /></span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: fade(GYM, 12), color: GYM }}><Dumbbell size={15} /></span>
           <h1 className="font-semibold text-white!" style={{ margin: 0, fontSize: 15, lineHeight: 1.3, letterSpacing: '-0.01em', maxWidth: 'none' }}>Classic tracker</h1>
           <span className="hidden sm:inline text-[11px] uppercase tracking-[0.12em] font-medium text-zinc-500!">Routines · Jefit-style logging</span>
         </div>
@@ -2414,7 +2415,7 @@ export function GymPage() {
 
         {/* Last Workout Quick Info Card */}
         {analyzeLastSession && (
-          <div className="border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm animate-fade-in">
+          <div className="border border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))] rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm animate-fade-in">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-[9px] font-bold text-emerald-300! uppercase tracking-widest flex items-center gap-1 leading-none">
@@ -2423,7 +2424,7 @@ export function GymPage() {
                 <span className={`text-[8px] font-semibold px-1.5 py-0.5 rounded uppercase ${
                   analyzeLastSession.isOnProgram 
                     ? 'bg-emerald-500/10 text-emerald-300! border border-emerald-500/20' 
-                    : 'bg-amber-500/10 text-amber-300! border border-amber-500/20'
+                    : 'bg-gold-500/10 text-gold-300! border border-gold-500/20'
                 }`}>
                   {analyzeLastSession.isOnProgram 
                     ? `On Program (Week ${analyzeLastSession.expectedWeek})` 
@@ -2450,14 +2451,14 @@ export function GymPage() {
                     {l.matchesPrescription ? (
                       <span className="text-emerald-500! text-[8px]">(Matches Week {l.matchedWeek})</span>
                     ) : (
-                      <span className="text-amber-500! text-[8px]">(Adjusted)</span>
+                      <span className="text-gold-500! text-[8px]">(Adjusted)</span>
                     )}
                   </div>
                 ))}
               </div>
             </div>
             <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-              analyzeLastSession.isOnProgram ? 'bg-emerald-500/10 text-emerald-500!' : 'bg-amber-500/10 text-amber-500!'
+              analyzeLastSession.isOnProgram ? 'bg-emerald-500/10 text-emerald-500!' : 'bg-gold-500/10 text-gold-500!'
             }`}>
               <CheckCircle2 size={20} />
             </div>
@@ -2467,7 +2468,7 @@ export function GymPage() {
 
 
         {/* Global Cycle Week Card */}
-        <div className="border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm">
+        <div className="border border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))] rounded-2xl p-4 flex items-center justify-between backdrop-blur-sm">
           <div className="space-y-1">
             <span className="text-[9px] font-bold text-emerald-300! uppercase tracking-widest flex items-center gap-1 leading-none">
               <Clock size={10} /> Powerbuilding Training Cycle
@@ -2545,7 +2546,7 @@ export function GymPage() {
                 <div 
                   key={routine.id}
                   className={`border rounded-2xl transition-all ${
-                    isSelected ? 'border-emerald-300/30 bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]' : 'border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)]'
+                    isSelected ? 'border-emerald-300/30 bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))]' : 'border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))]'
                   }`}
                 >
                   {/* Routine Header */}
@@ -2634,7 +2635,7 @@ export function GymPage() {
  
                                 <button
                                   onClick={() => handleStartDayWorkout(day, routine)}
-                                  className="w-full h-9 bg-emerald-400 hover:bg-emerald-300 text-zinc-950! font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-sm"
+                                  className="w-full h-9 bg-emerald-400 hover:bg-emerald-300 text-[var(--on-accent,#09090b)]! font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-sm"
                                 >
                                   <Play size={10} fill="currentColor" /> Start Workout Day
                                 </button>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { apiService } from '../../apiService';
 import { Search, ChevronDown, Dumbbell, Scale, X, Droplet, Info, BarChart3, RefreshCw } from 'lucide-react';
-import { Glass, Label, Big, Spark, Delta, Empty, ACC, num } from '../components/appkit';
+import { Glass, Label, Big, Spark, Delta, Empty, ACC, fade, num } from '../components/appkit';
 import { useAuth } from '../context/AuthContext';
 import { weighInsFromFitness, slopeKgPerDay, todayKey, addDays, type Weigh } from '../lib/food';
 import { getWeighTags, subscribeWeighTags, setWeighTag, refreshWeighTags, getDrinkKg, setDrinkKg, adjustedKg, hasTag, type WeighTag } from '../lib/weighTags';
@@ -10,7 +10,7 @@ import { getWeighTags, subscribeWeighTags, setWeighTag, refreshWeighTags, getDri
 // Same look as the /app hub (components/appkit.tsx), violet accent. Public page: tag editing is owner only.
 
 const V = ACC.body;
-const POOP = '#fcd34d';  // tag marker colours
+const POOP = 'var(--color-gold-300,#fcd34d)';  // tag marker colours
 const DRINK = ACC.carbs;
 const LB = 2.20462;
 const BW = 'Body Weight';
@@ -42,7 +42,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
     <div className="inline-flex rounded-lg border border-white/10 bg-white/[0.03] p-0.5 gap-0.5">
       {options.map(o => (
         <button key={o.v} type="button" onClick={() => onChange(o.v)}
-          className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${value === o.v ? 'text-black!' : 'text-zinc-400! hover:text-zinc-100!'}`}
+          className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${value === o.v ? 'text-[var(--on-accent,#000)]!' : 'text-zinc-400! hover:text-zinc-100!'}`}
           style={value === o.v ? { background: V } : undefined}>{o.label}</button>
       ))}
     </div>
@@ -53,7 +53,7 @@ function Chip({ on, color, onClick, children, small, disabled }: { on: boolean; 
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on}
       className={`inline-flex items-center gap-1.5 rounded-full border font-medium transition-colors select-none ${small ? 'px-2 py-0.5 text-[11.5px]' : 'px-3.5 py-2 text-[13.5px]'} ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
-      style={on ? { background: `${color}26`, borderColor: `${color}80`, color } : { background: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.1)', color: '#a1a1aa' }}>
+      style={on ? { background: fade(color, 15), borderColor: fade(color, 50), color } : { background: 'color-mix(in srgb, var(--color-white,#fff) 3%, transparent)', borderColor: 'color-mix(in srgb, var(--color-white,#fff) 10%, transparent)', color: 'var(--color-zinc-400,#a1a1aa)' }}>
       {children}
     </button>
   );
@@ -79,7 +79,7 @@ function ExercisePicker({ value, options, onChange }: { value: string; options: 
         <ChevronDown size={14} className={`ml-auto text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute right-0 left-0 mt-1.5 z-50 rounded-xl border border-white/10 bg-[#121317] shadow-2xl overflow-hidden">
+        <div className="absolute right-0 left-0 mt-1.5 z-50 rounded-xl border border-white/10 bg-[var(--raise,#121317)] shadow-2xl overflow-hidden">
           <div className="flex items-center gap-2 border-b border-white/[0.08] px-3 py-2">
             <Search size={13} className="text-zinc-500" />
             <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search exercises"
@@ -153,11 +153,11 @@ function LineChart({ points, selected, onSelect, yFmt, smooth }: { points: Pt[];
           </defs>
           {yTicks.map((v, i) => (
             <g key={i}>
-              <line x1={P.l} x2={W - P.r} y1={py(v)} y2={py(v)} stroke="rgba(255,255,255,0.06)" />
-              <text x={P.l - 8} y={py(v) + 4} textAnchor="end" fontSize={11} fill="#71717a" style={num}>{yFmt(v)}</text>
+              <line x1={P.l} x2={W - P.r} y1={py(v)} y2={py(v)} stroke="color-mix(in srgb, var(--color-white,#fff) 6%, transparent)" />
+              <text x={P.l - 8} y={py(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-zinc-500,#71717a)" style={num}>{yFmt(v)}</text>
             </g>
           ))}
-          {xTicks.map((p, i) => <text key={p.date} x={px(dayNum(p.date))} y={H - 6} textAnchor={xTicks.length > 1 && i === 0 ? 'start' : i === xTicks.length - 1 && xTicks.length > 1 ? 'end' : 'middle'} fontSize={11} fill="#71717a">{x1 - x0 > 300 ? `${shortDate(p.date)} '${p.date.slice(2, 4)}` : shortDate(p.date)}</text>)}
+          {xTicks.map((p, i) => <text key={p.date} x={px(dayNum(p.date))} y={H - 6} textAnchor={xTicks.length > 1 && i === 0 ? 'start' : i === xTicks.length - 1 && xTicks.length > 1 ? 'end' : 'middle'} fontSize={11} fill="var(--color-zinc-500,#71717a)">{x1 - x0 > 300 ? `${shortDate(p.date)} '${p.date.slice(2, 4)}` : shortDate(p.date)}</text>)}
           {points.length > 1 && <path d={`${line} L${px(xs[xs.length - 1])},${H - P.b} L${px(xs[0])},${H - P.b} Z`} fill="url(#bodyArea)" />}
           {points.length > 1 && <path d={line} fill="none" stroke={V} strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" />}
           {points.map((p, i) => {
@@ -165,13 +165,13 @@ function LineChart({ points, selected, onSelect, yFmt, smooth }: { points: Pt[];
             return (
               <g key={p.date}>
                 {p.ghost !== undefined && <><line x1={cx} x2={cx} y1={py(p.ghost)} y2={cy} stroke={DRINK} strokeOpacity={0.5} strokeDasharray="2 2" /><circle cx={cx} cy={py(p.ghost)} r={2} fill="none" stroke={DRINK} strokeOpacity={0.7} /></>}
-                {!dense || sel ? <circle cx={cx} cy={cy} r={sel ? 5 : 2.6} fill={sel ? '#fff' : 'rgba(228,228,231,0.55)'} stroke={sel ? V : 'none'} strokeWidth={2} /> : null}
+                {!dense || sel ? <circle cx={cx} cy={cy} r={sel ? 5 : 2.6} fill={sel ? 'var(--color-white,#fff)' : 'color-mix(in srgb, var(--color-zinc-200,#e4e4e7) 55%, transparent)'} stroke={sel ? V : 'none'} strokeWidth={2} /> : null}
                 {p.tag?.poop && <circle cx={cx} cy={cy + 8} r={2.2} fill={POOP} />}
                 {p.tag && !p.tag.poop && <circle cx={cx} cy={cy + 8} r={2} fill="none" stroke={POOP} strokeOpacity={0.6} />}
               </g>
             );
           })}
-          {selected && points.some(p => p.date === selected) && <line x1={px(dayNum(selected))} x2={px(dayNum(selected))} y1={P.t} y2={H - P.b} stroke="rgba(255,255,255,0.15)" />}
+          {selected && points.some(p => p.date === selected) && <line x1={px(dayNum(selected))} x2={px(dayNum(selected))} y1={P.t} y2={H - P.b} stroke="color-mix(in srgb, var(--color-white,#fff) 15%, transparent)" />}
         </svg>
       )}
     </div>
@@ -203,7 +203,7 @@ function TagChips({ tag, onChange, small, readOnly }: { tag?: WeighTag | null; o
   if (readOnly && !hasTag(tag)) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {(!readOnly || poop) && <Chip small={small} disabled={readOnly} on={poop} color={POOP} onClick={() => onChange({ poop: !poop, drink })}><span className="h-1.5 w-1.5 rounded-full" style={{ background: poop ? POOP : '#52525b' }} />Pooped</Chip>}
+      {(!readOnly || poop) && <Chip small={small} disabled={readOnly} on={poop} color={POOP} onClick={() => onChange({ poop: !poop, drink })}><span className="h-1.5 w-1.5 rounded-full" style={{ background: poop ? POOP : 'var(--color-zinc-600,#52525b)' }} />Pooped</Chip>}
       {(!readOnly || drink) && <Chip small={small} disabled={readOnly} on={drink} color={DRINK} onClick={() => onChange({ poop, drink: !drink })}><Droplet size={small ? 11 : 13} />Drink <span style={num}>+{fmt(kg, 2)}</span></Chip>}
     </div>
   );
@@ -266,7 +266,7 @@ function WeightView({ rows, canEdit, unit, setUnit, onSync }: { rows: unknown[];
         <Glass glow={V} className="p-5 col-span-2 sm:col-span-1">
           <Label>Latest · {shortDate(latest.date)}</Label>
           <div className="mt-3 flex items-baseline gap-2">
-            <Big color="#fff">{fmt(u(latest.kg))}</Big><span className="text-zinc-500 text-[14px]">{unitL}</span>
+            <Big color="var(--color-white,#fff)">{fmt(u(latest.kg))}</Big><span className="text-zinc-500 text-[14px]">{unitL}</span>
             <span className="ml-auto"><Delta v={ago(7) ? u(latest.kg - ago(7)!.kg) : null} unit={` ${unitL}`} goodDown /></span>
           </div>
           <div className="mt-1.5 min-h-[18px] text-[12px] text-zinc-500" style={num}>{latest.raw !== undefined && latest.raw !== latest.kg ? `scale ${fmt(u(latest.raw))} ${unitL} − drink` : hasTag(latest.tag) ? (latest.tag!.poop ? 'post-poop' : 'pre-poop') : 'untagged'}</div>
@@ -303,7 +303,7 @@ function WeightView({ rows, canEdit, unit, setUnit, onSync }: { rows: unknown[];
         <Glass glow={V} className="p-4 sm:p-5">
           <Label>Trend · 28 days{compare !== 'all' ? (compare === 'poop' ? ' · post-poop' : ' · pre-poop') : ''}</Label>
           <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <Big color={slope === null ? undefined : slope < 0 ? '#6ee7b7' : '#fda4af'}>{slope === null ? '–' : `${slope > 0 ? '+' : ''}${fmt(u(slope * 7), 2)}`}</Big><span className="text-zinc-500 text-[14px]">{unitL}/wk</span>
+            <Big color={slope === null ? undefined : slope < 0 ? ACC.good : ACC.late}>{slope === null ? '–' : `${slope > 0 ? '+' : ''}${fmt(u(slope * 7), 2)}`}</Big><span className="text-zinc-500 text-[14px]">{unitL}/wk</span>
           </div>
           <div className="mt-1.5 text-[12px] text-zinc-500" style={num}>{trendSet.length} comparable weigh-in{trendSet.length === 1 ? '' : 's'} · least squares</div>
         </Glass>
@@ -469,14 +469,14 @@ export function FitnessPage() {
   const lift = view !== BW ? view : '';
 
   return (
-    <div className="min-h-screen w-full bg-[#07080a] text-zinc-100">
+    <div className="min-h-screen w-full bg-[var(--app-bg,#07080a)] text-zinc-100">
       <div className="w-full px-4 sm:px-6 lg:px-10 py-6 sm:py-8 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${V}1f`, color: V }}><Scale size={18} /></span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: fade(V, 12), color: V }}><Scale size={18} /></span>
           <div className="mr-auto"><div className="text-[20px] font-semibold leading-tight">Body</div><Label>Weight · strength</Label></div>
           <div className="flex w-full sm:w-auto items-center gap-2">
             <button type="button" onClick={() => setView(BW)}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] ${view === BW ? 'text-black!' : 'border-white/10 bg-white/[0.04] text-zinc-300! hover:bg-white/[0.07]'}`}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] ${view === BW ? 'text-[var(--on-accent,#000)]!' : 'border-white/10 bg-white/[0.04] text-zinc-300! hover:bg-white/[0.07]'}`}
               style={view === BW ? { background: V, borderColor: V } : undefined}><Scale size={14} />Weight</button>
             <div className="flex-1 sm:flex-none"><ExercisePicker value={view} options={lifts} onChange={setView} /></div>
           </div>

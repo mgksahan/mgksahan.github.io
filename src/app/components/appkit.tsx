@@ -8,12 +8,20 @@ import { ChevronRight, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 export const num = { fontVariantNumeric: 'tabular-nums' } as const;
 
 // One accent per sub-app, used for icons, glows and charts
-export const ACC = { org: '#67e8f9', food: '#fcd34d', body: '#c4b5fd', gym: '#6ee7b7', protein: '#fda4af', carbs: '#7dd3fc', fat: '#fdba74', late: '#fda4af' };
+// (lib/theme.ts sets the variables when the person picked their own theme; the hex is the original look).
+// `good` and `late` have a meaning, so they stay green and red whatever the section colours are.
+export const ACC = {
+  org: 'var(--acc-org,#67e8f9)', food: 'var(--acc-food,#fcd34d)', body: 'var(--acc-body,#c4b5fd)', gym: 'var(--acc-gym,#6ee7b7)',
+  protein: 'var(--color-rose-300,#fda4af)', carbs: 'var(--color-sky-300,#7dd3fc)', fat: 'var(--color-orange-300,#fdba74)',
+  good: 'var(--color-mint-300,#6ee7b7)', late: 'var(--color-rose-300,#fda4af)',
+};
+// A see-through version of any colour, also of the ACC variables
+export const fade = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 
 // Glass card: soft vertical gradient, hairline border, and an accent glow in the top-right corner.
 export function Glass({ glow, className = '', style, children }: { glow?: string; className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
-    <div className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.015] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_rgba(0,0,0,0.6)] min-w-0 ${className}`} style={style}>
+    <div className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[var(--card-hi,color-mix(in_oklab,var(--color-white)_6%,transparent))] to-[var(--card-lo,color-mix(in_oklab,var(--color-white)_1.5%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_-12px_var(--shade,rgba(0,0,0,0.6))] min-w-0 ${className}`} style={style}>
       {glow && <div aria-hidden className="pointer-events-none absolute -top-24 -right-20 h-56 w-56 rounded-full opacity-[0.16] blur-3xl" style={{ background: glow }} />}
       <div className="relative h-full">{children}</div>
     </div>
@@ -26,7 +34,7 @@ export const Big = ({ children, color, className = '' }: { children: ReactNode; 
 export function PanelHead({ to, title, icon, color, extra }: { to: string; title: string; icon: ReactNode; color: string; extra?: ReactNode }) {
   return (
     <Link to={to} className="group flex items-center gap-2.5 no-underline text-white! hover:text-white!">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${color}1f`, color }}>{icon}</span>
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: fade(color, 12), color }}>{icon}</span>
       <span className="font-semibold text-[15px]">{title}</span>
       {extra}
       <ChevronRight size={16} className="ml-auto text-zinc-600 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
@@ -39,7 +47,7 @@ export function Ring({ value, max, color, size = 96, stroke = 9, children }: { v
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="color-mix(in srgb, var(--color-white,#fff) 8%, transparent)" strokeWidth={stroke} />
         {f > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * f} ${c}`} style={{ transition: 'stroke-dasharray .6s ease' }} />}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
@@ -71,7 +79,7 @@ export function Bars({ values, color, height = 36, titles }: { values: number[];
   return (
     <div className="flex items-end gap-[3px]" style={{ height }} aria-hidden>
       {values.map((v, i) => (
-        <div key={i} title={titles?.[i]} className="flex-1 rounded-[3px]" style={{ height: `${Math.max(v > 0 ? 12 : 6, v / max * 100)}%`, background: v > 0 ? color : 'rgba(255,255,255,0.07)', opacity: v > 0 ? (i === values.length - 1 ? 1 : 0.45) : 1 }} />
+        <div key={i} title={titles?.[i]} className="flex-1 rounded-[3px]" style={{ height: `${Math.max(v > 0 ? 12 : 6, v / max * 100)}%`, background: v > 0 ? color : 'color-mix(in srgb, var(--color-white,#fff) 7%, transparent)', opacity: v > 0 ? (i === values.length - 1 ? 1 : 0.45) : 1 }} />
       ))}
     </div>
   );
@@ -82,7 +90,7 @@ export function Meter({ label, value, max, color, unit = 'g' }: { label: string;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline text-[12.5px] text-zinc-300">{label}<span className="ml-auto text-zinc-400" style={num}><span className="text-zinc-100">{Math.round(value)}</span>{max ? ` / ${max}` : ''} {unit}</span></div>
-      <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${f}%`, background: `linear-gradient(90deg, ${color}99, ${color})`, transition: 'width .6s ease' }} /></div>
+      <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${f}%`, background: `linear-gradient(90deg, ${fade(color, 60)}, ${color})`, transition: 'width .6s ease' }} /></div>
     </div>
   );
 }
@@ -93,7 +101,7 @@ export function Delta({ v, unit, goodDown = false, digits = 1 }: { v: number | n
   const good = flat ? null : (v < 0) === goodDown;
   const Icon = flat ? Minus : v > 0 ? TrendingUp : TrendingDown;
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11.5px] ${good === null ? 'bg-white/[0.06] text-zinc-400' : good ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'}`} style={num}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11.5px] ${good === null ? 'bg-white/[0.06] text-zinc-400' : good ? 'bg-mint-400/10 text-mint-300' : 'bg-rose-400/10 text-rose-300'}`} style={num}>
       <Icon size={12} />{v > 0 ? '+' : ''}{v.toFixed(digits)}{unit}
     </span>
   );

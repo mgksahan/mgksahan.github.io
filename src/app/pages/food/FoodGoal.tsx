@@ -87,7 +87,7 @@ export function GoalView({ goal, targets, weights }: { goal: FoodGoal | null; ta
           {inp('kcalOverride', 'kcal override', 'auto', '10')}
         </div>
         <div className="flex items-center gap-3 justify-end">
-          {saved && <span className="text-[12px] text-emerald-300">Saved</span>}
+          {saved && <span className="text-[12px] text-mint-300">Saved</span>}
           <button disabled={!ok} className={btnPrimary}>Save goal</button>
         </div>
       </form>

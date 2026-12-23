@@ -72,7 +72,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
     <div className="space-y-2">
       <Label>Sessions · {sessions.length}</Label>
       {trend && (
-        <div className={`rounded-xl border px-3 py-2 text-[12px] leading-relaxed ${trend.costly * 2 >= trend.lastReps ? 'border-amber-300/25 bg-amber-300/[0.05] text-amber-100' : 'border-emerald-300/20 bg-emerald-300/[0.04] text-zinc-300'}`}>
+        <div className={`rounded-xl border px-3 py-2 text-[12px] leading-relaxed ${trend.costly * 2 >= trend.lastReps ? 'border-gold-300/25 bg-gold-300/[0.05] text-gold-100' : 'border-emerald-300/20 bg-emerald-300/[0.04] text-zinc-300'}`}>
           <span className="font-semibold text-white">Effort · </span>{trend.text}
         </div>
       )}
@@ -104,7 +104,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
                     <span className="text-zinc-400">Target {Math.round(t.lb)}×{t.reps} · did {Math.round(t.did.lb)}×{t.did.reps} · {t.wave}</span>
                   </div>
                   {t.effort && (
-                    <div className={`mt-1 text-[11.5px] ${t.effort.verdict === 'cost' ? 'text-amber-300' : 'text-emerald-300/90'}`} style={num}>
+                    <div className={`mt-1 text-[11.5px] ${t.effort.verdict === 'cost' ? 'text-gold-300' : 'text-emerald-300/90'}`} style={num}>
                       Effort: {t.effort.text}
                     </div>
                   )}
@@ -242,7 +242,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
               {[
                 { label: 'Latest', value: latest !== undefined ? fmtValue(metric, latest) : '–' },
                 { label: 'Best', value: values.length ? fmtValue(metric, best) : '–' },
-                { label: 'Change', value: change === null ? '–' : `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, tone: change === null ? '' : change >= 0 ? 'text-emerald-300' : 'text-amber-300' },
+                { label: 'Change', value: change === null ? '–' : `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, tone: change === null ? '' : change >= 0 ? 'text-emerald-300' : 'text-gold-300' },
               ].map(s => (
                 <div key={s.label} className={`${INSET} px-3 py-2.5`}>
                   <Label>{s.label}</Label>
@@ -288,18 +288,18 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
                         <stop offset="100%" stopColor={GYM} stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
+                    <CartesianGrid stroke="color-mix(in srgb, var(--color-white,#fff) 5%, transparent)" vertical={false} />
                     <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtDate}
-                      tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={32} />
-                    <YAxis domain={['auto', 'auto']} width={44} tick={{ fill: '#71717a', fontSize: 10 }} axisLine={false} tickLine={false}
+                      tick={{ fill: 'var(--color-zinc-500,#71717a)', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={32} />
+                    <YAxis domain={['auto', 'auto']} width={44} tick={{ fill: 'var(--color-zinc-500,#71717a)', fontSize: 10 }} axisLine={false} tickLine={false}
                       tickFormatter={v => (isRatio(metric) ? Number(v).toFixed(2) : Math.round(Number(v)).toLocaleString())} />
                     <Tooltip
-                      cursor={{ stroke: 'rgba(110,231,183,0.4)' }}
+                      cursor={{ stroke: 'color-mix(in srgb, var(--acc-gym,#6ee7b7) 40%, transparent)' }}
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const p = payload[0].payload as { t: number; oneRm: number; volume: number; multiplier: number; added: number; addedMult: number };
                         return (
-                          <div className="rounded-xl border border-white/10 bg-[#0f1012]/95 backdrop-blur-xl px-3 py-2 text-[11px] text-zinc-300 shadow-xl" style={num}>
+                          <div className="rounded-xl border border-white/10 bg-[var(--raise,#0f1012)]/95 backdrop-blur-xl px-3 py-2 text-[11px] text-zinc-300 shadow-xl" style={num}>
                             <div className="font-bold text-white mb-1">{fmtDay(p.t)}</div>
                             <div>1RM <b className="text-white tabular-nums">{Math.round(p.oneRm)} lb</b> <span className="text-zinc-500">({toKg(p.oneRm).toFixed(1)} kg)</span></div>
                             <div>Volume <b className="text-white tabular-nums">{Math.round(p.volume).toLocaleString()} lb</b></div>

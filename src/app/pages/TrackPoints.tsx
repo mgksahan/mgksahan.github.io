@@ -49,7 +49,7 @@ export function PtsBadge({ t, onSet, className = '' }: { t: Pointed; onSet?: (n:
         {claude && <span aria-hidden className="text-violet-300">✦</span>}{n ? `${n} pt${n === 1 ? '' : 's'}` : 'pts'}
       </button>
       {open && createPortal(
-        <span ref={pop} style={{ position: 'fixed', top: open.top, left: open.left, width: 240 }} className="z-[200] rounded-xl border border-white/[0.1] bg-[#17181b]/95 backdrop-blur p-2.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] flex flex-col gap-1.5">
+        <span ref={pop} style={{ position: 'fixed', top: open.top, left: open.left, width: 240 }} className="z-[200] rounded-xl border border-white/[0.1] bg-[var(--raise,#17181b)]/95 backdrop-blur p-2.5 shadow-[0_16px_40px_-12px_var(--shade,rgba(0,0,0,0.8))] flex flex-col gap-1.5">
           <PtsPicker size="sm" value={n} onChange={v => { set(v); setOpen(null); }} />
           {claude && t.ptsNote && <span className="text-[11px] text-zinc-400 leading-snug"><span className="text-violet-300">✦</span> {t.ptsNote}</span>}
           {n > 0 && <button type="button" onClick={() => { set(0); setOpen(null); }} className="self-start text-[11px] text-zinc-500! hover:text-red-300!">Clear points</button>}

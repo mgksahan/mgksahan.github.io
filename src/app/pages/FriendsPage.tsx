@@ -18,7 +18,7 @@ function Pick({ name, value, onPick, busy }: { name: string; value: Level | null
     <div className="flex gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] p-1" role="radiogroup" aria-label={`What ${name} can do with your food log`}>
       {LEVELS.map(([l, text]) => (
         <button key={text} type="button" role="radio" aria-checked={value === l} disabled={busy} onClick={() => value !== l && onPick(l)}
-          className={`flex-1 rounded-md px-1 py-2 text-[13px]! transition-colors ${value === l ? 'bg-amber-300/15 text-amber-200! font-semibold shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)]' : 'text-zinc-400! hover:text-white!'}`}>{text}</button>
+          className={`flex-1 rounded-md px-1 py-2 text-[13px]! transition-colors ${value === l ? 'bg-amber-300/15 text-amber-200! font-semibold shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--acc-food,#fcd34d)_25%,transparent)]' : 'text-zinc-400! hover:text-white!'}`}>{text}</button>
       ))}
     </div>
   );
