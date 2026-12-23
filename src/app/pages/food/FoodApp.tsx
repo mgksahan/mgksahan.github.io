@@ -12,7 +12,7 @@ import { TrendsView } from './FoodTrends';
 import { RecipesView } from './FoodRecipes';
 import { FriendDay } from './FriendDay';
 import { ThemeLink } from '../../components/ThemeLink';
-import { useFriends } from '../../lib/friends';
+import { useFriendFoods, useFriends } from '../../lib/friends';
 import { ChatGptSetup, FoodFromLink } from './FoodFromLink';
 
 // Food app: MyFitnessPal-style calorie tracker. Data lives in the tracker store (kinds "food", "recipe", "foodgoal" and read-only "burn"),
@@ -67,6 +67,7 @@ export function FoodApp() {
   const [recipeId, setRecipeId] = useState<string | null>(null);
   const openRecipe = (id: string) => { setRecipeId(id); setTab('recipes'); };
   const list = useMemo(() => Object.values(entries), [entries]);
+  const friendFoods = useFriendFoods(people, list);
   const targets = useMemo(() => computeTargets(list, weights, goal, todayKey(), burn), [list, weights, goal, burn]);
 
   const tabs = [['today', 'Today'], ['recipes', 'Recipes'], ['trends', 'Trends'], ['goal', 'Goal']] as const;
@@ -112,7 +113,7 @@ export function FoodApp() {
         </div>
       )}
       {tab === 'today' && friend && <FriendDay key={friend.id} friend={friend} day={day} setDay={setDay} />}
-      {tab === 'today' && !friend && <TodayView day={day} setDay={setDay} entries={list} targets={targets} burn={burn[day]} weights={weights} onOpenRecipe={openRecipe} />}
+      {tab === 'today' && !friend && <TodayView day={day} setDay={setDay} entries={list} friendFoods={friendFoods} targets={targets} burn={burn[day]} weights={weights} onOpenRecipe={openRecipe} />}
       {tab === 'recipes' && <RecipesView openId={recipeId} setOpenId={setRecipeId} day={day} />}
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
