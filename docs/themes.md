@@ -1,7 +1,7 @@
 # Themes at sahangamage.click/app/theme
 
-Each person picks their own colours for the apps (`/app`, `/gym`, `/fitness`). The public site keeps its own look, and so do the
-pages inside the Android app, which draws its own dark screens around them. The palette button in each app's header opens it.
+Each person picks their own colours for the apps (`/app`, `/gym`, `/fitness`). The public site keeps its own look. The
+Android app follows the same theme: its Food tab is `/app/food`, and its own screens use a port of `lib/theme.ts`. The palette button in each app's header opens it.
 
 - A theme is five `#rrggbb` colours: `bg`, `food`, `organizer`, `gym`, `body`. `null` is the original look.
 - `lib/theme.ts` (pure): the ready-made themes, and `themeVars()`, which turns the five colours into CSS variables. It moves a
@@ -9,6 +9,9 @@ pages inside the Android app, which draws its own dark screens around them. The 
 - `lib/themeStore.ts`: applies it (`<style id="my-theme">` plus `themed` / `light-theme` on `<html>`), keeps a copy on the device
   (`app_theme_v1`, so it shows before the first paint and offline) and saves to the account with `PUT /me/theme`. `GET /me` returns
   it. A change that couldn't be saved is sent again on the next load. Signing out removes the copy.
+
+The Android app has its own copy of the colour rules in `data/ThemeColors.kt` (track-android). When `lib/theme.ts` changes, change it too:
+its test compares with fixtures made by `tools/theme-fixtures.mjs` there.
 
 ## Writing screens that follow the theme
 
