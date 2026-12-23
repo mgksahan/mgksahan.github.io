@@ -3,7 +3,7 @@ import { RefreshCw, Utensils } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService } from '../../../apiService';
 import type { FoodEntry, Meal } from '../../lib/trackStore';
-import type { Friend } from '../../lib/friends';
+import { foodEntries, type Friend } from '../../lib/friends';
 import { MEALS, MEAL_LABEL, sum } from '../../lib/food';
 import { ACC, Empty, Label, num as tnum } from '../../components/appkit';
 import { Card } from './Card';
@@ -29,7 +29,7 @@ export function FriendDay({ friend, day, setDay }: { friend: Friend; day: string
     try {
       const items = await apiService.fetchFriendFood(friend.id);
       if (!live.current || saving.current) return;
-      setEntries(items.filter((i: any) => i.kind === 'food' && !i.deleted && i.data).map((i: any) => i.data));
+      setEntries(foodEntries(items));
       setError('');
     } catch (e: any) { if (live.current) setError(e.message); }
   }, [friend.id]);
