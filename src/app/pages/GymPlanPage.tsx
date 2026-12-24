@@ -7,13 +7,15 @@ import { useAuth } from '../context/AuthContext';
 import { mediaFor, displayName, EXERCISE_MEDIA } from '../lib/exerciseMedia';
 import { ExerciseHistory } from '../components/ExerciseHistory';
 import { WorkoutSession, SyncPill } from '../components/WorkoutSession';
+import { EditButton, RowEditing, SetEditor } from '../components/SetEditor';
 import { RestBar } from '../components/RestBar';
 import { GymOverview } from '../components/GymOverview';
 import { Glass, Label, fade, num } from '../components/appkit';
 import { ThemeLink } from '../components/ThemeLink';
-import { GYM, GLASS, INSET, ACTIVE, FROST, Glow, Pill, chipCls, ghostCls, primaryCls } from '../components/gymkit';
+import { GYM, GLASS, INSET, ACTIVE, FROST, Glow, Pill, SetMark, chipCls, ghostCls, primaryCls, setTone } from '../components/gymkit';
 import { setRest } from '../lib/restTimer';
-import { SESSION_STATE, markSession } from '../lib/offlineLog';
+import { SESSION_STATE, isQueued, markSession, queueLog, withQueued } from '../lib/offlineLog';
+import { bodyWeightOn } from '../lib/editRow';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
 import {
   FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, MAIN_LIFTS, PLAN_START,
@@ -253,12 +255,14 @@ function AccessoryRow({ options, selected, onSelect }: { options: AccessoryOptio
 }
 
 // Past weeks: show what was actually logged, not what was prescribed
-interface Logged { name: string; date: string; sets: LoggedSet[] }
+interface Logged { name: string; date: string; sets: LoggedSet[]; row: FitnessRow }
 
-function ReviewRow({ exercise, entry, selected, onSelect }: {
+function ReviewRow({ exercise, entry, selected, onSelect, editing, bodyWeightRows }: {
+  editing: RowEditing; bodyWeightRows: FitnessRow[];
   exercise: string; entry: Logged | null; selected: string | null; onSelect: (name: string) => void;
 }) {
   const name = entry?.name ?? exercise;
+  const [open, setOpen] = useState(false);
   const top = entry ? entry.sets.reduce((b, s) => (s.lb > b.lb || (s.lb === b.lb && s.reps > b.reps) ? s : b), entry.sets[0]) : null;
   const mm = mediaFor(name);
   return (
@@ -279,11 +283,13 @@ function ReviewRow({ exercise, entry, selected, onSelect }: {
           </div>
         )}
       </Clickable>
-      {entry && (
-        <div className="flex flex-wrap gap-1.5">
+      {entry && open && <SetEditor row={entry.row} bodyWeightLb={bodyWeightOn(bodyWeightRows, entry.date)} editing={editing} onClose={() => setOpen(false)} />}
+      {entry && !open && (
+        <div className="flex flex-wrap items-center gap-1.5">
           {entry.sets.map((s, i) => (
-            <Pill key={i} className="px-2.5 py-0.5 text-xs text-zinc-200">{Math.round(s.lb)}×{s.reps}</Pill>
+            <Pill key={i} tone={setTone(s.type)} className="px-2.5 py-0.5 text-xs">{Math.round(s.lb)}×{s.reps} <SetMark type={s.type} /></Pill>
           ))}
+          <span className="ml-auto"><EditButton row={entry.row} editing={editing} onClick={() => setOpen(true)} label={`Edit ${displayName(name)}`} /></span>
         </div>
       )}
     </li>
@@ -459,9 +465,9 @@ export function GymPlanPage() {
         try {
           const rows = (await apiService.fetchFitnessHistory(name)) as FitnessRow[];
           fresh[name] = rows;
-          return [name, rows] as const;
+          return [name, withQueued(name, rows) as FitnessRow[]] as const;
         } catch {
-          return [name, cache[name] ?? ([] as FitnessRow[])] as const;
+          return [name, withQueued(name, cache[name] ?? []) as FitnessRow[]] as const;
         }
       }));
       try { localStorage.setItem('peak_history_cache', JSON.stringify({ ...cache, ...fresh })); } catch { /* storage full */ }
@@ -495,6 +501,37 @@ export function GymPlanPage() {
       return Object.values(history).some(rows => rows.some(r => r.workout_date.slice(0, 10) === today && (r as any).source !== 'jefit' && r.exercise_name !== 'Body Weight' && !r.exercise_name.startsWith('__') && !!r.raw_logs));
     } catch { return false; }
   })();
+  // Editing a logged session. The workout screen re-sends today's whole rows while it is open, so today is off limits then.
+  const editing: RowEditing = {
+    lockedDay: hasActiveSession || logging ? localToday() : null,
+    save: async (before, next) => {
+      const { exercise_name: name, workout_date: date } = next;
+      let online = false;
+      // Saving replaces the whole row: check that another device hasn't changed it since this page loaded
+      if (!isQueued(name, date)) {
+        try {
+          const rows = (await apiService.fetchFitnessHistory(name)) as FitnessRow[];
+          online = true;
+          const live = rows.find(r => r.workout_date === date);
+          const same = !!live && live.raw_logs === before.raw_logs && (live.set_types ?? '') === (before.set_types ?? '') && (live.notes ?? '') === (before.notes ?? '');
+          if (!same) {
+            setHistory(h => ({ ...h, [name]: rows }));
+            toast.error('This session was changed on another device. Close the editor, check the sets and edit again.');
+            return false;
+          }
+        } catch { /* offline: goes through the queue like a logged set */ }
+      }
+      queueLog(next);
+      setHistory(h => ({ ...h, [name]: (h[name] || []).map(r => (r.workout_date === date ? next : r)) }));
+      // A Jefit row from today becomes an app row here; without a marker that would look like an unfinished workout
+      if (date === localToday() && !(history[SESSION_STATE] || []).some(r => r.workout_date === date)) {
+        markSession(date, 'finished');
+        setHistory(h => ({ ...h, [SESSION_STATE]: [...(h[SESSION_STATE] || []), { exercise_name: SESSION_STATE, workout_date: date, raw_logs: 'finished' }] }));
+      }
+      toast.success(online ? 'Session updated.' : "Saved on this device. It'll sync when you're online.");
+      return true;
+    },
+  };
   // Ticked sets are saved to the cloud straight away, so today would look like a finished session and the page
   // would jump to the next day (and re-plan from today's partial sets). While a workout is unfinished, plan as if
   // today has not happened yet; the session itself still gets the full history.
@@ -560,7 +597,7 @@ export function GymPlanPage() {
         const d = r.workout_date.slice(0, 10);
         if (d >= range.start && d <= range.end) {
           const sets = workingSets(r);
-          if (sets.length) found.push({ name: n, date: d, sets });
+          if (sets.length) found.push({ name: n, date: d, sets, row: r });
         }
       });
     });
@@ -641,7 +678,7 @@ export function GymPlanPage() {
       </header>
 
       {desktop ? (
-        <GymOverview history={history} planHistory={planHistory} bodyWeightLb={bodyWeightLb} routine={routine} nextDay={nextDay} loading={loading} />
+        <GymOverview history={history} planHistory={planHistory} bodyWeightLb={bodyWeightLb} routine={routine} nextDay={nextDay} loading={loading} editing={editing} />
       ) : (<>
       <div className={`px-5 lg:px-10 py-6 lg:py-10 w-full mx-auto flex flex-col lg:grid lg:grid-cols-[19rem_1fr] gap-6 lg:gap-12 lg:items-start transition-[max-width] duration-300 ${
         selected ? 'max-w-6xl xl:max-w-[96rem] xl:grid-cols-[17rem_minmax(0,1fr)_27rem] xl:gap-8' : 'max-w-6xl'
@@ -684,6 +721,7 @@ export function GymPlanPage() {
             <WorkoutSession
               key={day.id}
               dayId={day.id}
+              dayIndex={day.day_index}
               dayName={shortDayName(day.name)}
               plans={plans}
               extraNames={extraNames}
@@ -697,7 +735,7 @@ export function GymPlanPage() {
           ) : reviewing ? (
             <ol className="space-y-3">
               {day.exercises.map((ex, i) => (
-                <ReviewRow key={`${day.id}-${range.start}-${i}`} exercise={ex.name} entry={logged[i]} selected={selected} onSelect={toggleSelected} />
+                <ReviewRow key={`${day.id}-${range.start}-${i}`} exercise={ex.name} entry={logged[i]} selected={selected} onSelect={toggleSelected} editing={editing} bodyWeightRows={history['Body Weight'] || []} />
               ))}
             </ol>
           ) : (
@@ -725,6 +763,7 @@ export function GymPlanPage() {
             rows={history[selected] || []}
             bodyWeightRows={history['Body Weight'] || []}
             onClose={() => setSelected(null)}
+            editing={editing}
           />
         )}
       </div>

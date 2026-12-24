@@ -36,6 +36,11 @@ export const Pill = ({ tone = 'zinc', className = '', style, children }: { tone?
   <span className={`${pillCls(tone)} ${className}`} style={{ fontVariantNumeric: 'tabular-nums', ...style }}>{children}</span>
 );
 
+// How a logged set looks as a pill: warm-ups amber, drop sets violet (D), sets to failure rose (F)
+export const setTone = (type: string): Tone => (type === 'warm-up' ? 'amber' : type === 'failure' ? 'rose' : type === 'drop' ? 'violet' : 'zinc');
+export const SetMark = ({ type }: { type: string }) =>
+  type === 'failure' ? <b title="To failure">F</b> : type === 'drop' ? <b title="Drop set">D</b> : null;
+
 // Small round toggle chip (swap options, ranges). Text colours carry `!` because global CSS colours every <button>.
 export const chipCls = (active: boolean) =>
   `rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${active ? 'border-emerald-300/50 bg-emerald-300/10 text-emerald-200!' : 'border-white/10 bg-white/[0.03] text-zinc-400! hover:text-zinc-100! hover:bg-white/[0.06]'}`;

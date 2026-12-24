@@ -6,7 +6,8 @@ import { EffortCheck, FitnessRow, MAIN_LIFTS, PLAN_START, effortCheck, effortTre
 import { displayName } from '../lib/exerciseMedia';
 import { STANDARDS, TIERS, TIER_BAR, TIER_TEXT, rankOf } from '../lib/strengthStandards';
 import { Label, num } from './appkit';
-import { GYM, INSET, SHEET, chipCls, pillCls } from './gymkit';
+import { GYM, INSET, SHEET, SetMark, chipCls, pillCls, setTone } from './gymkit';
+import { EditButton, RowEditing, SetEditor } from './SetEditor';
 
 type Metric = 'oneRm' | 'volume' | 'multiplier' | 'added' | 'addedMult';
 type Range = '1M' | '3M' | '6M' | '1Y' | 'ALL' | 'CUSTOM';
@@ -44,8 +45,9 @@ const sessionDate = (d: string) => {
 };
 
 // Every logged session for this exercise, newest first: sets, est. 1RM, volume and any note
-function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; rows: FitnessRow[]; pullUpBw?: (date: string) => number; bodyWeightLb: number }) {
+function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing: RowEditing; name: string; rows: FitnessRow[]; pullUpBw?: (date: string) => number; bodyWeightLb: number }) {
   const [shown, setShown] = useState(8);
+  const [open, setOpen] = useState<string | null>(null);   // date of the session being edited
   const sessions = useMemo(() => rows.filter(r => isDate(r.workout_date) && r.raw_logs)
     .sort((a, b) => b.workout_date.localeCompare(a.workout_date)), [rows]);
   // Main lifts: what the plan prescribed before each session (replayed from the history before it) vs what was done
@@ -78,14 +80,13 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
       )}
       <ul className="space-y-2">
         {sessions.slice(0, shown).map(r => {
-          const types = r.set_types ? r.set_types.split(',') : [];
           // Weighted pull-ups are stored as total load (body + added): show the added weight, with the total beside it.
           // Older rows logged added weight only (well under body weight): those show as added, no total.
           const bw = pullUpBw ? pullUpBw(r.workout_date) : 0;
-          const sets = parseSets(r).map((s, i) => {
+          const sets = parseSets(r).map(s => {
             const total = s.lb;
             const hasTotal = bw > 0 && total >= bw * 0.6;
-            return { ...s, warm: types[i] === 'warm-up', added: pullUpBw ? (hasTotal ? Math.max(0, total - bw) : total) : null, total: hasTotal ? total : null };
+            return { ...s, added: pullUpBw ? (hasTotal ? Math.max(0, total - bw) : total) : null, total: hasTotal ? total : null };
           });
           const vol = Number(r.total_volume_lbs) || sets.reduce((n, s) => n + s.lb * s.reps, 0);
           return (
@@ -110,15 +111,21 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
                   )}
                 </>);
               })()}
-              <div className="flex flex-wrap gap-1.5 mt-2">
+              {open === r.workout_date ? (
+                <div className="mt-2"><SetEditor row={r} bodyWeightLb={bw} editing={editing} onClose={() => setOpen(null)} /></div>
+              ) : (<>
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
                 {sets.map((s, i) => (
-                  <span key={i} className={`${pillCls(s.warm ? 'amber' : 'zinc')} text-xs ${s.warm ? '' : 'text-zinc-100'}`} style={num}>
+                  <span key={i} className={`${pillCls(setTone(s.type))} text-xs ${s.type === 'default' ? 'text-zinc-100' : ''}`} style={num}>
                     {s.added === null ? `${Math.round(s.lb * 10) / 10}×${s.reps}` : `+${Math.round(s.added * 10) / 10}×${s.reps}`}
                     {s.total !== null && <span className="text-zinc-500"> ({Math.round(s.total)})</span>}
+                    <SetMark type={s.type} />
                   </span>
                 ))}
+                <span className="ml-auto"><EditButton row={r} editing={editing} onClick={() => setOpen(r.workout_date)} label={`Edit ${sessionDate(r.workout_date)}`} /></span>
               </div>
               {r.notes && r.notes.trim() && <p className="mt-2 text-[12px] text-zinc-400 whitespace-pre-wrap break-words">{r.notes.trim()}</p>}
+              </>)}
             </li>
           );
         })}
@@ -128,7 +135,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
           Show older sessions ({sessions.length - shown} more)
         </button>
       )}
-      <p className="text-[11px] text-zinc-600">Amber sets are warm-ups.{pullUpBw ? ' Pull-ups show added weight, with total load (body + added) in brackets.' : ''}</p>
+      <p className="text-[11px] text-zinc-600">Amber sets are warm-ups, F went to failure, D is a drop set.{pullUpBw ? ' Pull-ups show added weight, with total load (body + added) in brackets.' : ''}</p>
     </div>
   );
 }
@@ -136,7 +143,8 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb }: { name: string; row
 // Desktop overview (GymOverview): a right-hand drawer, fixed to the viewport, instead of the phone's bottom sheet
 export const DRAWER = `panel-in fixed inset-y-0 right-0 z-50 w-[27rem] max-w-full overflow-y-auto border-l ${SHEET} p-5`;
 
-export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = false }: {
+export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, editing, drawer = false }: {
+  editing: RowEditing;
   drawer?: boolean;
   name: string;
   rows: FitnessRow[];
@@ -344,7 +352,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, drawer = 
               <p className="text-[11px] text-zinc-500">{visible.length} session{visible.length === 1 ? '' : 's'} shown</p>
             </div>
 
-            <SessionList name={name} rows={rows} pullUpBw={name === 'Weighted Pull-Up' ? bwAt : undefined} bodyWeightLb={bwNow || 160} />
+            <SessionList name={name} rows={rows} pullUpBw={name === 'Weighted Pull-Up' ? bwAt : undefined} bodyWeightLb={bwNow || 160} editing={editing} />
           </>
         )}
       </div>
