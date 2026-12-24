@@ -139,6 +139,22 @@ export function ActivityPage() {
         </Glass>
       </div>
 
+      {!synced && <Glass className="p-4">
+        <div className="flex flex-col gap-3 text-[13.5px] leading-relaxed text-zinc-400">
+          <h2 className="font-semibold text-white" style={{ ...h2Style, fontSize: 15 }}>First, check that Health has your calories</h2>
+          <span>Open the <B>Health</B> app, tap <B>Browse</B>, then <B>Activity</B>, then <B>Active Energy</B>. If you see numbers for today or yesterday, go on to step 1.</span>
+          <details>
+            <summary className="cursor-pointer font-medium text-zinc-100">No numbers there?</summary>
+            <ul className="mt-2.5 flex flex-col gap-2.5 pl-5 list-disc marker:text-zinc-500" style={{ marginBottom: 0 }}>
+              <li>In Health, tap your picture, then <B>Devices</B>, then your Apple Watch, then <B>Privacy Settings</B>. Turn on <B>Fitness Tracking</B>.</li>
+              <li>In the <B>Watch</B> app, under <B>My Watch</B>: check that <B>Passcode</B> has <B>Wrist Detection</B> on, and that <B>Health</B>, <B>Health Details</B> has your height, weight and age.</li>
+              <li>Wear the watch, walk for a few minutes, and look again.</li>
+            </ul>
+          </details>
+          <span>Until there are numbers in Health, there is nothing for the Shortcut to send.</span>
+        </div>
+      </Glass>}
+
       <Step n={1} title="Get your address" done={connected}>
         {address ? <>
           <CopyField value={address} name="address" />
@@ -161,7 +177,7 @@ export function ActivityPage() {
           <Taps>
             <li>Tap the name at the top, choose <B>Rename</B>, and call it exactly <B>{SHORTCUT_NAME}</B>.</li>
             <li>Search for <B>Find Health Samples</B> and add it.</li>
-            <li>Set <B>Type</B> to <B>Active Energy</B> (it may be called Active Calories).</li>
+            <li>It starts out looking for <B>Steps</B>. Tap the word <B>Steps</B> itself: it's a button that opens the list of everything in Health. Search that list for <B>Active</B> and choose <B>Active Energy</B> (it may be called Active Calories). Don't choose Resting Energy.</li>
             <li>Set <B>Start Date</B> to <B>is in the last</B> <B>2 days</B>. If there is no Start Date line, tap <B>Add Filter</B>.</li>
             <li>Tap the arrow to show more. Set <B>Group By</B> to <B>Day</B> and <B>Unit</B> to <B>kcal</B>. Leave <B>Limit</B> off.</li>
           </Taps>
