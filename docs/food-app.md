@@ -38,7 +38,10 @@ edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.
 
 `/app/activity` (`ActivityPage.tsx`, linked from the Goal tab) sets up a Shortcut that sends active calories from Apple Health.
 
-- A Shortcut can't sign in, so each person makes a key there. It only works for `POST /activity`; Disconnect cancels it, a new key replaces it.
+- A Shortcut can't sign in, so each person makes an address there with a key in it. The key only works for `POST /activity`; Disconnect
+  cancels it, a new one replaces it. The address stays in localStorage (`activity_address_v1`) until the first sync.
+- A web page can't build a Shortcut or an automation. It can open the editor and run the Shortcut by name (`shortcuts://` links).
+- Shortcuts doesn't show what the API answers, so the API remembers what was wrong with the last try and the page shows it. During setup the page checks every 4 s.
 - It runs when an app is opened, not at a set time: Health data can't be read while the phone is locked.
 - It sends one line per Health sample in `dates` (ISO 8601 with offset) and `kcal`. The API keeps today and yesterday and adds up samples of the same day.
 - Once someone has built the Shortcut on an iPhone, put its iCloud link in `SHORTCUT_LINK` and the page shows a button instead of the build steps.
