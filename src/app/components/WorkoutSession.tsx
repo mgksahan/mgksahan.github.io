@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LineChart, StickyNote, Check, Plus, Trash2, X, Cloud, CloudOff, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { LineChart, StickyNote, Gauge, Check, Plus, Trash2, X, Cloud, CloudOff, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { mediaFor, displayName } from '../lib/exerciseMedia';
-import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, parseSets, localToday, effortCheck } from '../lib/gymPlan';
+import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, parseSets, localToday, effortCheck, effortNote } from '../lib/gymPlan';
 import { RestBar } from './RestBar';
 import { setRest, startRest } from '../lib/restTimer';
 import { NoteHistory, pastNotes } from './ExerciseNotes';
@@ -67,8 +67,9 @@ function SyncPill() {
 }
 export { SyncPill };
 
-export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bodyWeightLb, onExit, onFinished, historyOpen, onHistory }: {
+export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, history, bodyWeightLb, onExit, onFinished, historyOpen, onHistory }: {
   dayId: string;
+  dayIndex: string;
   dayName: string;
   plans: PlanItem[];
   extraNames: string[]; // exercises you can add on top of the plan
@@ -383,6 +384,12 @@ export function WorkoutSession({ dayId, dayName, plans, extraNames, history, bod
                   <LineChart size={18} />
                 </button>
               </div>
+
+              {effortNote(dayIndex, d.name) && (
+                <div className="flex items-start gap-2 rounded-xl border border-gold-300/25 bg-gold-300/[0.06] px-3 py-2 text-[12.5px] leading-snug text-gold-100">
+                  <Gauge size={15} className="shrink-0 mt-px text-gold-300" aria-hidden /> <span>{effortNote(dayIndex, d.name)}</span>
+                </div>
+              )}
 
               {b.options && b.options.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">

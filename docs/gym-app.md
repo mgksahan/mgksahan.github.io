@@ -9,10 +9,10 @@ A personal training app (for each person with the Gym section on; the plan itsel
 It shows the next session from a rule-based powerbuilding plan, lets you log the workout in the app
 (Jefit-style, works offline), and charts history. It is an installed web app (PWA) on the owner's phone.
 
-**Two layouts.** Phones (< 1024px) get the plan + logging view below. Desktop (>= 1024px) gets a **read-only
-overview** (`GymOverview`): hero stats, strength per ranked lift with sparklines, weekly volume, an 18-week
+**Two layouts.** Phones (< 1024px) get the plan + logging view below. Desktop (>= 1024px) gets an
+**overview** (`GymOverview`): hero stats, strength per ranked lift with sparklines, weekly volume, an 18-week
 consistency grid, muscle split, recent sessions and the 5-day plan. Clicking a lift, session, muscle or plan day
-opens a right-hand drawer (lift = `ExerciseHistory` in drawer mode). Desktop never starts or logs a workout.
+opens a right-hand drawer (lift = `ExerciseHistory` in drawer mode). Desktop never starts or logs a workout, but sets already logged can be edited there too.
 
 ## Data flow
 
@@ -20,7 +20,7 @@ opens a right-hand drawer (lift = `ExerciseHistory` in drawer mode). Desktop nev
 flowchart LR
   subgraph Phone["Browser / installed PWA"]
     plan["/gym  GymPlanPage<br/>phone: timeline · plan · rank"]
-    overview["GymOverview (desktop ≥1024px)<br/>read-only stats · drill-down drawer"]
+    overview["GymOverview (desktop ≥1024px)<br/>stats · drill-down drawer"]
     session["WorkoutSession<br/>sets · rest timer · notes"]
     hist["ExerciseHistory<br/>graph · session list"]
     queue["offlineLog.ts<br/>pending queue (localStorage)"]
@@ -58,10 +58,11 @@ flowchart LR
 | File | Job |
 |---|---|
 | `src/app/pages/GymPlanPage.tsx` | The page: session timeline, the plan for the selected session, rank card, Start workout bar. |
-| `src/app/components/GymOverview.tsx` | Desktop overview (>= 1024px): stats, charts, drill-down drawers. Read-only; gets `history` from `GymPlanPage`. |
+| `src/app/components/GymOverview.tsx` | Desktop overview (>= 1024px): stats, charts, drill-down drawers. Gets `history` from `GymPlanPage`. |
 | `src/app/lib/gymPlan.ts` | All plan logic and the routine itself (`getPowerbuildingRoutine`). Read its header comment for the progression rules. |
 | `src/app/components/WorkoutSession.tsx` | Logging screen: swipe pager, set rows, rest timer, session clock, plates, notes. |
 | `src/app/lib/offlineLog.ts` | Queue + sync + `buildPayload` (turns entered sets into a cloud row). |
+| `src/app/lib/editRow.ts`, `src/app/components/SetEditor.tsx` | Editing a logged session (see below): the rules, and the editor used by the history list, the desktop session drawer and the phone's finished-day view. |
 | `src/app/components/ExerciseHistory.tsx` | Graph (1RM, volume, x bodyweight), ranges, tier ladder, every past session. For the three main lifts each session shows the plan's target (replayed from the history before it) vs what was done, Hit / Missed. |
 | `src/app/components/ExerciseNotes.tsx` | Past notes list. |
 | `src/app/components/gymkit.tsx` | Gym look on top of the hub's `appkit.tsx` (glass cards, emerald `ACC.gym` accent, pills, chips). Button text colours carry `!` because global CSS colours every `<button>`/`<a>`. |
@@ -84,6 +85,11 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - Pull-ups are stored as **total load** (body + added). The logging screen shows added weight.
 - Rows are read from `GET /me/fitness` and are private to each person. `POST /fitness` needs the Gym section and replaces the whole row, so retrying is safe. Notes need the `notes` field
   (backend change applied 2026-11).
+- **Editing a logged session** (`editRow.ts`; Android port in `GymLog.kt`, change them together) rebuilds the whole row: weight, reps, set type,
+  note, sets added or removed. Weights left alone keep their exact kg, and changing only tags or the note keeps the stored 1RM and volume. The row
+  becomes `source = peak`, so the Jefit sync won't undo it. Weight and rep changes re-plan the lift, since the plan replays history. The website
+  refuses to save when the row changed on another device since the page loaded. Today can't be edited while its workout is open, because the
+  workout screen re-sends today's whole rows.
 - No delete route: unticking every set does not remove a row already saved.
 
 ## How the plan decides things
@@ -102,6 +108,8 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - **The timeline** (`SessionStrip`) is: logged sessions since the plan started (skipped days between them, from `missedDays()`, show as red "Missed" cards and use up their slot in the week), then the next sessions. Sessions
   still due this calendar week use this week's numbers; later ones use the +1 week projection (the plan can
   only project one week ahead).
+- **Effort notes** (`effortNote` in `gymPlan.ts`, ported to Android): on Day 3 the workout screen tells you to hold back on triceps (2 reps in
+  reserve, 3 sets) and not to grind the last side delt set, because bench is next. Advice only; planned sets don't change.
 - Swaps: either/or exercises are defined in `ALTERNATIVE_PAIRS` (`gymPlan.ts`); the page opens on the one done
   most recently.
 

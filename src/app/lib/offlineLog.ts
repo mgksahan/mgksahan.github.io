@@ -41,6 +41,15 @@ const emit = () => listeners.forEach(l => l());
 export const getSyncStatus = (): SyncStatus => ({ pending: Object.keys(queue).length, syncing, error });
 export const subscribeSync = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 
+// Rows still waiting to be sent, laid over the server's copy, so an edit doesn't seem to vanish on a reload
+export const isQueued = (exercise: string, date: string) => `${exercise}|${date}` in queue;
+export function withQueued<T extends { workout_date: string }>(exercise: string, rows: T[]): (T | LogPayload)[] {
+  const mine = Object.values(queue).map(e => e.payload).filter(p => p.exercise_name === exercise);
+  if (!mine.length) return rows;
+  return [...rows.filter(r => !mine.some(p => p.workout_date === r.workout_date)), ...mine]
+    .sort((a, b) => a.workout_date.localeCompare(b.workout_date));
+}
+
 export async function flushLogs(): Promise<void> {
   if (syncing || !Object.keys(queue).length) return;
   syncing = true; error = null; emit();

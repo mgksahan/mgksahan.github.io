@@ -39,9 +39,11 @@ export interface FitnessRow {
   workout_date: string;
   raw_logs?: string;
   set_types?: string;
+  one_rep_max_kg?: number;
   one_rep_max_lbs?: number;
   total_volume_lbs?: number;
   notes?: string;
+  source?: string;
 }
 
 export interface LoggedSet {
@@ -140,6 +142,21 @@ const ACCESSORY_SETS: Record<string, Record<string, number>> = {
 };
 
 export const accessorySets = (dayIndex: string, name: string, fallback: number) => ACCESSORY_SETS[dayIndex]?.[name] ?? fallback;
+
+// Shown on the workout screen. Day 3 has no heavy lift to tire him first, so it is easy to overdo the muscles the bench
+// day after it needs. Advice only: the planned sets stay as they are.
+const HOLD_BACK_TRICEPS = 'Hold back: bench is your next session. Leave about 2 reps in every set and stop after 3 sets.';
+const HOLD_BACK_DELTS = "Train these as normal, but don't grind the last set: bench is your next session.";
+const EFFORT_NOTES: Record<string, Record<string, string>> = {
+  '3': {
+    'unilateral tricep machine extension blue machine': HOLD_BACK_TRICEPS,
+    'Dumbbell Seated One-Arm Tricep Extension': HOLD_BACK_TRICEPS,
+    'Machine Deltoid Raise': HOLD_BACK_DELTS,
+    'Dumbbell Seated Side Lateral Raise': HOLD_BACK_DELTS,
+  },
+};
+
+export const effortNote = (dayIndex: string, name: string): string | null => EFFORT_NOTES[dayIndex]?.[name.trim()] ?? null;
 
 // --- Constants ---
 

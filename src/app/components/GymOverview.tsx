@@ -1,13 +1,15 @@
-// Desktop (>= 1024px) view of /gym: a read-only overview of training that you drill into.
+// Desktop (>= 1024px) view of /gym: an overview of training that you drill into.
 // Hero stats, strength per main lift, volume and consistency, muscle split, the plan, recent sessions.
 // Clicking a lift, session, muscle or plan day opens a detail panel on the right.
-// No logging here: workouts are started and logged on the phone layout.
+// No logging here: workouts are started and logged on the phone layout. Sets already logged can be edited.
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { X, Smartphone, ChevronRight, Flame, CalendarDays, Activity, Scale, Dumbbell } from 'lucide-react';
 import { ExerciseHistory, DRAWER } from './ExerciseHistory';
 import { Label, fade, num } from './appkit';
-import { GYM, GLASS, INSET, ACTIVE, Glow, Pill, pillCls } from './gymkit';
+import { GYM, GLASS, INSET, ACTIVE, Glow, Pill, SetMark, pillCls, setTone } from './gymkit';
+import { EditButton, RowEditing, SetEditor } from './SetEditor';
+import { bodyWeightOn } from '../lib/editRow';
 import { displayName, mediaFor } from '../lib/exerciseMedia';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
 import {
@@ -143,12 +145,11 @@ function PanelShell({ title, kicker, onClose, children }: { title: string; kicke
 }
 
 function SetChips({ row }: { row: FitnessRow }) {
-  const types = row.set_types ? row.set_types.split(',') : [];
   return (
     <div className="flex flex-wrap gap-1.5">
       {parseSets(row).map((s, i) => (
-        <span key={i} className={`${pillCls(types[i] === 'warm-up' ? 'amber' : 'zinc')} text-xs ${types[i] === 'warm-up' ? '' : 'text-zinc-100'}`} style={num}>
-          {Math.round(s.lb)}×{s.reps}
+        <span key={i} className={`${pillCls(setTone(s.type))} text-xs ${s.type === 'default' ? 'text-zinc-100' : ''}`} style={num}>
+          {Math.round(s.lb)}×{s.reps} <SetMark type={s.type} />
         </span>
       ))}
     </div>
@@ -173,7 +174,8 @@ function RowButton({ onClick, active, className, children, title }: { onClick: (
 
 // --- The overview ---
 
-export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextDay, loading }: {
+export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextDay, loading, editing }: {
+  editing: RowEditing;
   history: Record<string, FitnessRow[]>;
   planHistory: Record<string, FitnessRow[]>;
   bodyWeightLb: number;
@@ -493,10 +495,10 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
       </div>
 
       {detail?.kind === 'lift' && (
-        <ExerciseHistory drawer name={detail.name} rows={history[detail.name] || []} bodyWeightRows={history['Body Weight'] || []} onClose={() => setDetail(null)} />
+        <ExerciseHistory drawer name={detail.name} rows={history[detail.name] || []} bodyWeightRows={history['Body Weight'] || []} onClose={() => setDetail(null)} editing={editing} />
       )}
       {detail?.kind === 'session' && byDate.get(detail.date) && (
-        <SessionDetail session={byDate.get(detail.date)!} routine={routine} onClose={() => setDetail(null)} onLift={name => setDetail({ kind: 'lift', name })} />
+        <SessionDetail key={detail.date} editing={editing} bodyWeightRows={history['Body Weight'] || []} session={byDate.get(detail.date)!} routine={routine} onClose={() => setDetail(null)} onLift={name => setDetail({ kind: 'lift', name })} />
       )}
       {detail?.kind === 'muscle' && (
         <MuscleDetail muscle={detail.muscle} sessions={sessions} thisMonday={thisMonday} onClose={() => setDetail(null)} onLift={name => setDetail({ kind: 'lift', name })} />
@@ -511,8 +513,9 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
 
 // --- Detail panels ---
 
-function SessionDetail({ session, routine, onClose, onLift }: { session: Session; routine: Routine; onClose: () => void; onLift: (name: string) => void }) {
+function SessionDetail({ session, routine, editing, bodyWeightRows, onClose, onLift }: { editing: RowEditing; bodyWeightRows: FitnessRow[]; session: Session; routine: Routine; onClose: () => void; onLift: (name: string) => void }) {
   const day = session.day ? routine.days.find(d => Number(d.day_index) === session.day) : null;
+  const [open, setOpen] = useState<string | null>(null);   // exercise being edited
   const order = day ? day.exercises.map(e => e.name.trim()) : [];
   const rows = [...session.rows].sort((a, b) => {
     const ia = order.indexOf(a.exercise_name.trim()), ib = order.indexOf(b.exercise_name.trim());
@@ -530,7 +533,7 @@ function SessionDetail({ session, routine, onClose, onLift }: { session: Session
       </div>
       <ul className="space-y-2">
         {rows.map(r => (
-          <li key={r.exercise_name}>
+          <li key={r.exercise_name} className="space-y-1.5">
             <RowButton onClick={() => onLift(r.exercise_name)} className="px-3 py-2.5 space-y-2">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[13px] font-medium text-zinc-100">{displayName(r.exercise_name)}</span>
@@ -541,10 +544,13 @@ function SessionDetail({ session, routine, onClose, onLift }: { session: Session
               <SetChips row={r} />
               {r.notes && <p className="text-[12px] text-zinc-400 italic border-l-2 border-emerald-300/30 pl-2">“{r.notes}”</p>}
             </RowButton>
+            {open === r.exercise_name
+              ? <SetEditor row={r} bodyWeightLb={bodyWeightOn(bodyWeightRows, r.workout_date)} editing={editing} onClose={() => setOpen(null)} />
+              : <div className="flex justify-end"><EditButton row={r} editing={editing} onClick={() => setOpen(r.exercise_name)} label={`Edit ${displayName(r.exercise_name)}`} /></div>}
           </li>
         ))}
       </ul>
-      <p className="text-[11px] text-zinc-500">Warm-ups in amber. Click an exercise for its full history.</p>
+      <p className="text-[11px] text-zinc-500">Warm-ups in amber, F went to failure, D is a drop set. Click an exercise for its full history.</p>
     </PanelShell>
   );
 }
