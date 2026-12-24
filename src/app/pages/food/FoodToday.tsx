@@ -115,7 +115,7 @@ function MiniTrend({ day, entries, weights, targets }: { day: string; entries: F
 
 export const blank = (date: string, meal: Meal): FoodEntry => ({ id: uid(), date, meal, name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manual', updatedAt: 0 });
 
-const EXERCISE_INFO = "Your tracker's active calories arrive via Health Connect. Only 60% are added, because trackers usually overestimate burn by 20–50%. Your base target excludes exercise, so it isn't counted twice; the adaptive estimate also corrects for any tracker bias over time.";
+const EXERCISE_INFO = "These are the active calories your phone sends from Health Connect or Apple Health. Only 60% are added, because trackers usually overestimate burn by 20–50%. Your base target excludes exercise, so it isn't counted twice; the adaptive estimate also corrects for any tracker bias over time.";
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 interface SummaryProps { tot: ReturnType<typeof sum>; targets: Targets; burn?: Burn; day: string; today: string }

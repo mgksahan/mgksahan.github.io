@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HeartHandshake, Utensils, CloudOff, RefreshCw, ChevronLeft } from 'lucide-react';
+import { HeartHandshake, Utensils, CloudOff, RefreshCw, ChevronLeft, ChevronRight, HeartPulse } from 'lucide-react';
 import { Link, useInRouterContext } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../../apiService';
@@ -11,6 +11,7 @@ import { GoalView } from './FoodGoal';
 import { TrendsView } from './FoodTrends';
 import { RecipesView } from './FoodRecipes';
 import { FriendDay } from './FriendDay';
+import { isNativeShell } from '../../lib/shell';
 import { ThemeLink } from '../../components/ThemeLink';
 import { useFriendFoods, useFriends } from '../../lib/friends';
 import { ChatGptSetup, FoodFromLink } from './FoodFromLink';
@@ -118,6 +119,13 @@ export function FoodApp() {
       {tab === 'trends' && <TrendsView entries={list} weights={weights} targets={targets} />}
       {tab === 'goal' && <GoalView goal={goal} targets={targets} weights={weights} />}
       {tab === 'goal' && <ChatGptSetup />}
+      {tab === 'goal' && inRouter && !isNativeShell() && (
+        <Link to="/app/activity" className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-white! no-underline hover:bg-white/[0.06]">
+          <HeartPulse size={17} className="shrink-0 text-zinc-400" aria-hidden />
+          <span className="min-w-0"><span className="block text-sm font-semibold">Connect iPhone</span><span className="block text-[12.5px] text-zinc-500">Count the active calories from Apple Health</span></span>
+          <ChevronRight size={16} className="ml-auto shrink-0 text-zinc-600" aria-hidden />
+        </Link>
+      )}
       {inRouter && <FoodFromLink entries={list} onSaved={d => { setWhose(null); setTab('today'); setDay(d); }} />}
       {tab === 'goal' && account?.user && (
         <div className="flex items-center gap-3 text-[12.5px] text-zinc-500"><span className="truncate">Signed in as {account.user.email}</span>

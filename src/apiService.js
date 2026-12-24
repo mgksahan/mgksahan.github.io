@@ -167,6 +167,12 @@ export const apiService = {
   // MY THEME: { bg, food, organizer, gym, body } as #rrggbb, or null for the original look. GET /me returns it.
   saveTheme: (theme) => sendMine('PUT', '/me/theme', { theme }),
 
+  // ACTIVITY KEY: lets an iPhone Shortcut send this person's active calories. { createdAt, syncedAt, saved, problem };
+  // the key itself only comes back when it is made.
+  fetchActivityKey: () => getMine('/me/activity-key', 'Failed to load your connection.'),
+  createActivityKey: () => sendMine('POST', '/me/activity-key'),
+  removeActivityKey: () => sendMine('DELETE', '/me/activity-key'),
+
   // PEOPLE (owner only): every account and the sections switched on for it
   fetchPeople: () => getMine('/admin/people', 'Failed to load people.'),
   setPersonSections: async (sub, sections) => {
