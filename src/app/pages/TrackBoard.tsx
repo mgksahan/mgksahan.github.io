@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'motion/react';
 import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2 } from 'lucide-react';
 import {
-  Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
+  Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, settleOpenTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
   isPastRepeatDay,
 } from '../lib/trackStore';
 import { PtsBadge } from './TrackPoints';
@@ -43,7 +43,7 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
 
   // Put every task on the board (once), and keep new tasks coming in
   const laneKey = laneIds.join(',');
-  useEffect(() => { migrateSubs(); adoptTasks(laneIds); settleDoneTasks(laneIds); completeDoneNotes(laneIds); }, [s.tasks, s.cards, laneKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { migrateSubs(); adoptTasks(laneIds); settleDoneTasks(laneIds); settleOpenTasks(laneIds); completeDoneNotes(laneIds); }, [s.tasks, s.cards, laneKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The epic card under the pointer while dragging a plain card (dropping on it makes the card a subtask)
   const [hoverEpic, setHoverEpic] = useState<string | null>(null);
@@ -54,15 +54,27 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
     }
     return null;
   };
-  // Deleting a card can be undone for a while (the tombstone is replaced by saving the card again)
-  const [undo, setUndo] = useState<Card | null>(null);
+  // Deleting a card can be undone for a while (the tombstone is replaced by saving the card again). An open task is always on
+  // the Board, so deleting its card deletes the task too, and undo brings both back. A finished task stays under Completed.
+  const [undo, setUndo] = useState<{ card: Card; task?: Task } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
   const deleteCard = (c: Card) => {
-    removeCard(c.id);
-    setUndo(c);
+    const t = c.taskId ? s.tasks[c.taskId] : undefined;
+    const task = t && !t.done ? t : undefined;
+    if (task) removeTask(task.id);
+    if (!task || c.id !== 'c_' + task.id) removeCard(c.id);
+    setUndo({ card: c, task });
     if (undoTimer.current) clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setUndo(null), 12000);
+  };
+  const undoDelete = () => {
+    if (!undo) return;
+    if (undo.task) saveTask(undo.task);
+    saveCard(undo.card);
+    // Subtasks got cards of their own while their epic was gone: they live inside it again
+    epicTasksOf(undo.card.id).forEach(t => { if (s.cards['c_' + t.id]) removeCard('c_' + t.id); });
+    setUndo(null);
   };
   const doneLane = laneIds.includes('done') ? 'done' : laneIds[laneIds.length - 1];
   const laneEls = useRef<Record<string, HTMLElement | null>>({});
@@ -165,8 +177,8 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
         {undo && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.18 }}
             role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-[var(--raise,#17181b)]/95 backdrop-blur px-4 py-2.5 text-sm text-zinc-200 shadow-2xl">
-            <span className="max-w-[260px] truncate">Deleted “{undo.text.split('\n')[0]}”</span>
-            <button onClick={() => { saveCard(undo); setUndo(null); }} className="font-semibold text-cyan-300!">Undo</button>
+            <span className="max-w-[260px] truncate">Deleted “{undo.card.text.split('\n')[0]}”</span>
+            <button onClick={undoDelete} className="font-semibold text-cyan-300!">Undo</button>
             <button onClick={() => setUndo(null)} aria-label="Dismiss" className="text-zinc-500! hover:text-white!"><X size={14} /></button>
           </motion.div>
         )}
@@ -289,7 +301,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
             {tracking && running ? <Pause size={12} /> : <Play size={12} />}{logged > 0 ? fmtDur(logged) : 'Track'}
           </button>
           {task && <PtsBadge t={task} className="ml-auto" />}
-          <button onClick={onDelete} aria-label="Delete card" className={`${task ? '' : 'ml-auto '}text-zinc-500! hover:text-red-400! p-0.5`}><X size={13} /></button>
+          <button onClick={onDelete} aria-label="Delete card" title={task && !task.done ? 'Delete the card and its task' : 'Delete the card'} className={`${task ? '' : 'ml-auto '}text-zinc-500! hover:text-red-400! p-0.5`}><X size={13} /></button>
         </div>
         <AnimatePresence initial={false}>
           {open && epic && (

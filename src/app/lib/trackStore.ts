@@ -375,7 +375,7 @@ export function removeCard(id: string) {
   state = { ...state, cards: rest };
   dead[sk('card', id)] = at;
   enqueue({ kind: 'card', id, op: 'delete', updatedAt: at });
-  // Deleting a card must not make adoptTasks() recreate it for the task it was linked to
+  // Deleting a finished task's card must not make adoptTasks() recreate it (an open task always gets its card back)
   if (gone?.taskId && id !== 'c_' + gone.taskId) {
     dead[sk('card', 'c_' + gone.taskId)] = at;
     enqueue({ kind: 'card', id: 'c_' + gone.taskId, op: 'delete', updatedAt: at });
@@ -392,6 +392,19 @@ export function settleDoneTasks(laneIds: string[]) {
     if (!t?.done || !t.doneAt || c.lane === doneLane || t.doneAt <= c.updatedAt) continue;
     const top = Math.min(1, ...Object.values(state.cards).filter(x => x.lane === doneLane).map(x => x.pos));
     saveCard({ ...c, lane: doneLane, pos: top - 1 });
+  }
+}
+
+// The other way round: a task reopened somewhere that cannot move cards (Claude) goes back to Next up, so open work is not
+// left among the finished cards. A card changed in the last minute is left alone unless the task is newer: its task's own
+// "done" may still be on the way from another device.
+export function settleOpenTasks(laneIds: string[]) {
+  if (!laneIds.includes('done')) return;
+  for (const c of Object.values(state.cards)) {
+    const t = c.taskId ? state.tasks[c.taskId] : undefined;
+    if (!t || t.done || c.lane !== 'done' || (t.updatedAt <= c.updatedAt && now() - c.updatedAt < 60000)) continue;
+    const lane = todoLaneId(laneIds);
+    saveCard({ ...c, lane, pos: laneBottom(lane) });
   }
 }
 
@@ -412,7 +425,9 @@ export function completeDoneNotes(laneIds: string[]) {
 }
 
 // Every task gets a board card (id "c_<taskId>", so two devices make the same one). Open tasks go to
-// "Next up", done ones to "Done". Tasks that are a card's subtask, or already have a card, are skipped.
+// "Next up", done ones to "Done". Tasks that are a card's subtask, or already have a card, are skipped. A card deleted
+// earlier stays deleted only for a finished task: an open task is always on the Board (its card may have gone when the
+// task was dropped into an epic that was deleted later).
 // ---- epics and tasks ----
 // An epic is a board card with epic = true and NO task of its own: it lives on the Board and its subtasks (tasks with
 // epicId = the card) show it as their parent. Its own time and done state live on the card. Converting between the two
@@ -540,7 +555,7 @@ export function adoptTasks(laneIds: string[]) {
   cards.forEach(c => { tail[c.lane] = Math.max(tail[c.lane] ?? 0, c.pos); });
   const todo = laneIds.includes('next') ? 'next' : laneIds[0];
   const done = laneIds.includes('done') ? 'done' : laneIds[laneIds.length - 1];
-  const fresh = Object.values(state.tasks).filter(t => !t.missed && !taken.has(t.id) && !(t.epicId && state.cards[t.epicId]) && !state.cards['c_' + t.id] && !dead[sk('card', 'c_' + t.id)]);   // subtasks live inside their epic
+  const fresh = Object.values(state.tasks).filter(t => !t.missed && !taken.has(t.id) && !(t.epicId && state.cards[t.epicId]) && !state.cards['c_' + t.id] && !(t.done && dead[sk('card', 'c_' + t.id)]));   // subtasks live inside their epic
   fresh.sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : a.done ? (b.doneAt || 0) - (a.doneAt || 0) : (a.due || '9').localeCompare(b.due || '9')));
   for (const t of fresh) {
     const lane = t.done ? done : todo;
