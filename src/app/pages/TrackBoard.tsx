@@ -17,7 +17,7 @@ const CATS: Record<Cat, { label: string; note: string; dot: string; edge: string
   life:  { label: 'Personal', note: 'bg-mint-400/15 border-mint-400/40', dot: 'bg-mint-400', edge: 'border-l-mint-400' },
 };
 const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60';
-const stageChip = 'inline-flex items-center gap-1 rounded-full border px-1.5 text-[11px]';
+const stageChip = 'inline-flex items-center gap-1 rounded-full border px-1.5 text-[11px] whitespace-nowrap';
 const spring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 } as const;
 
 const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
@@ -357,7 +357,7 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
             ? <span title="Claude opened a pull request. The link is in the notes." className={`${stageChip} border-cyan-300/25 bg-cyan-300/10 text-cyan-200`}><Sparkles size={10} />PR open</span>
             : <button onClick={() => saveTask({ ...x, claude: x.claude === 'ready' ? undefined : 'ready' })} aria-pressed={x.claude === 'ready'}
                 title={x.claude === 'ready' ? 'Claude may build this in its nightly run. Click to take it back.' : x.claude === 'needs_answer' ? 'Claude left questions in the notes. Answer there, then click to let it build this.' : 'Let Claude build this in its nightly run'}
-                className={`${stageChip} ${x.claude === 'ready' ? 'border-violet-300/40 bg-violet-300/15 text-violet-200!' : x.claude === 'needs_answer' ? 'border-gold-400/40 bg-gold-400/15 text-gold-400!' : 'border-white/[0.1] text-zinc-400! hover:text-white!'}`}><Sparkles size={10} />{x.claude === 'ready' ? 'Ready for Claude' : x.claude === 'needs_answer' ? 'Needs your answer' : 'Ready?'}</button>
+                className={`${stageChip} ${x.claude === 'ready' ? 'border-violet-300/40 bg-violet-300/15 text-violet-200!' : x.claude === 'needs_answer' ? 'border-gold-400/40 bg-gold-400/15 text-gold-400!' : 'border-white/[0.1] text-zinc-400! hover:text-white!'}`}><Sparkles size={10} />{x.claude === 'ready' ? 'Ready' : x.claude === 'needs_answer' ? 'Needs answer' : 'Ready?'}</button>
           )}
           <PtsBadge t={x} />
         </div>
