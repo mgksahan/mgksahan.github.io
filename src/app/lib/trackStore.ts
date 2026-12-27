@@ -13,7 +13,12 @@ export type Cat = 'work' | 'learn' | 'life';
 // An open one from an earlier day is closed as "not done" (done + missed), so nothing piles up. See ensureRecurring().
 export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export const REPEATS: Record<Repeat, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', monthly: 'Every month' };
-export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; ptsBy?: PtsBy; ptsNote?: string; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)
+export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; ptsBy?: PtsBy; ptsNote?: string; notes?: string; claude?: ClaudeStage; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)
+// Notes and Claude's state exist only on tasks in this one epic, the backlog for Claude's nightly run (docs/track-app.md). It is found by
+// id, so it can be renamed; every other epic is a plain one. notes: what is wrong or wanted. claude: where the task is, absent = new.
+// Only the owner sets 'ready', which is the go-ahead to build it.
+export const CLAUDE_EPIC = 'kta0lvmqc0';
+export type ClaudeStage = 'needs_answer' | 'ready' | 'pr_open';
 // Story points (the Organizer's reward). pts is Fibonacci 1 2 3 5 8 13; 0/absent = unpointed. ptsBy says who set it ("manual" in the
 // UI, "claude" from the MCP agent, which also leaves a one-line ptsNote). Older tasks carry pts: 10 from when it was unused, so a
 // task only counts as pointed when ptsBy is set (taskPts). Points are earned when the task is completed (done && !missed), on doneAt's day.
@@ -161,7 +166,7 @@ function enqueue(p: Pending) {
 // --- writes ---
 export function saveTask(t: Omit<Task, 'updatedAt'>) {
   const task: Task = { ...t, updatedAt: now() };
-  for (const k of ['ptsBy', 'ptsNote'] as const) if (task[k] === undefined) delete task[k];
+  for (const k of ['ptsBy', 'ptsNote', 'notes', 'claude'] as const) if (!task[k]) delete task[k];
   state = { ...state, tasks: { ...state.tasks, [t.id]: task } };
   delete dead[sk('task', t.id)];
   enqueue({ kind: 'task', id: t.id, op: 'put', data: task, updatedAt: task.updatedAt });
@@ -171,6 +176,7 @@ export function setTaskPts(t: Task, pts: number) {
   const { ptsNote: _n, ptsBy: _b, ...rest } = t;
   saveTask(pts > 0 ? { ...rest, pts, ptsBy: 'manual' } : { ...rest, pts: 0 });
 }
+export const MAX_NOTES = 4000;   // same limit as the MCP server; an item may be 20 KB
 // Names: a task, its board card (and epic subtasks that are tasks) share one title, so it is changed in one place and
 // the others follow. A card's text may have extra lines; only the first line is the title.
 const firstLine = (t: string) => (t.split('\n')[0] || 'Untitled').slice(0, 120);

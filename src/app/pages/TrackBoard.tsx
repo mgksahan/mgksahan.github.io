@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'motion/react';
-import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2 } from 'lucide-react';
+import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2, StickyNote, Sparkles } from 'lucide-react';
 import {
   Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, settleOpenTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
-  isPastRepeatDay,
+  isPastRepeatDay, MAX_NOTES, CLAUDE_EPIC,
 } from '../lib/trackStore';
 import { PtsBadge } from './TrackPoints';
 
@@ -17,6 +17,7 @@ const CATS: Record<Cat, { label: string; note: string; dot: string; edge: string
   life:  { label: 'Personal', note: 'bg-mint-400/15 border-mint-400/40', dot: 'bg-mint-400', edge: 'border-l-mint-400' },
 };
 const field = 'w-full min-w-0 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-300/60';
+const stageChip = 'inline-flex items-center gap-1 rounded-full border px-1.5 text-[11px] whitespace-nowrap';
 const spring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 } as const;
 
 const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
@@ -322,10 +323,15 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
 }
 
 // A subtask is a normal task shown inside its epic: tick, rename, category, due date, track, delete.
+// In the Claude backlog epic it also has notes and a state: the nightly run only builds tasks marked ready.
 function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: number; tracking: boolean; onToggle: () => void; onTrack: () => void }) {
   const [editName, setEditName] = useState(false);
   const [val, setVal] = useState(x.title);
   const [editDue, setEditDue] = useState(false);
+  const backlog = x.epicId === CLAUDE_EPIC;
+  const [notes, setNotes] = useState<string | null>(null);   // the text being edited; null while the notes are closed
+  // Only a real edit is written, and only when leaving the box, so notes Claude adds meanwhile are not overwritten by opening it
+  const saveNotes = () => { if (notes !== null && notes.trim() !== (x.notes ?? '')) saveTask({ ...x, notes: notes.trim() }); };
   const overdue = !!x.due && !x.done && x.due < new Date().toLocaleDateString('en-CA');
   return (
     <div className="flex items-start gap-1.5 text-[13px]">
@@ -346,8 +352,16 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
             </button>
           )}
           {x.done && logged > 0 && <span>{fmtDur(logged)}</span>}
+          {backlog && <button onClick={() => { if (notes === null) setNotes(x.notes ?? ''); else { saveNotes(); setNotes(null); } }} aria-expanded={notes !== null} title={x.notes || 'Add notes'} className={`inline-flex items-center gap-1 text-[11px] hover:text-white! ${x.notes ? 'text-cyan-300!' : 'text-zinc-400!'}`}><StickyNote size={11} />Notes</button>}
+          {backlog && !x.done && !x.repeat && (x.claude === 'pr_open'
+            ? <span title="Claude opened a pull request. The link is in the notes." className={`${stageChip} border-cyan-300/25 bg-cyan-300/10 text-cyan-200`}><Sparkles size={10} />PR open</span>
+            : <button onClick={() => saveTask({ ...x, claude: x.claude === 'ready' ? undefined : 'ready' })} aria-pressed={x.claude === 'ready'}
+                title={x.claude === 'ready' ? 'Claude may build this in its nightly run. Click to take it back.' : x.claude === 'needs_answer' ? 'Claude left questions in the notes. Answer there, then click to let it build this.' : 'Let Claude build this in its nightly run'}
+                className={`${stageChip} ${x.claude === 'ready' ? 'border-violet-300/40 bg-violet-300/15 text-violet-200!' : x.claude === 'needs_answer' ? 'border-gold-400/40 bg-gold-400/15 text-gold-400!' : 'border-white/[0.1] text-zinc-400! hover:text-white!'}`}><Sparkles size={10} />{x.claude === 'ready' ? 'Ready' : x.claude === 'needs_answer' ? 'Needs answer' : 'Ready?'}</button>
+          )}
           <PtsBadge t={x} />
         </div>
+        {backlog && notes !== null && <textarea autoFocus rows={4} maxLength={MAX_NOTES} aria-label="Notes" placeholder="What is wrong or wanted, and what does done look like?" className={`${field} !py-1.5 !text-[13px] mt-1 resize-y`} value={notes} onChange={e => setNotes(e.target.value)} onBlur={saveNotes} />}
       </div>
       <button onClick={() => detachSubtask(x.id)} aria-label="Make a free task" title="Take out of the epic (becomes a free task)" className="text-zinc-600! hover:text-cyan-300! shrink-0 mt-0.5"><Unlink size={12} /></button>
       <button onClick={() => { if (logged >= 60000 && !confirm(`Delete “${x.title}”? Its ${fmtDur(logged)} of tracked time stays in Stats but will no longer be listed under it.`)) return; removeTask(x.id); }} aria-label="Delete subtask" title="Delete (it is also a task)" className="text-zinc-600! hover:text-red-400! shrink-0 mt-0.5"><X size={12} /></button>
