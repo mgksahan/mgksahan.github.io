@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'motion/react';
-import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2, StickyNote, Sparkles, Undo2 } from 'lucide-react';
+import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Square, Layers, CalendarDays, Unlink, Repeat2, StickyNote, Sparkles, Undo2 } from 'lucide-react';
 import {
   Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, settleOpenTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, restoreEpic, canRestoreEpic, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
   isPastRepeatDay, isReallyDone, ensureRecurring, MAX_NOTES, CLAUDE_EPIC,
@@ -25,7 +25,7 @@ const fmtDur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60
 // What a card's time is logged against: its linked task, or the card itself when it has none (an epic can be tracked on its own)
 const trackIdOf = (c: Card, tasks: Record<string, Task>) => (c.taskId && tasks[c.taskId] ? c.taskId : c.id);
 
-export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTrack: (cat: Cat, id: string, title: string) => void; onToggleTask: (t: Task) => void; trackingId: string | null; running: boolean }) {
+export function BoardTab({ onTrack, onStop, onToggleTask, trackingId, running }: { onTrack: (cat: Cat, id: string, title: string) => void; onStop: () => void; onToggleTask: (t: Task) => void; trackingId: string | null; running: boolean }) {
   const s = useTrack();
   const lanes: Lane[] = s.settings.lanes?.length ? s.settings.lanes : DEFAULT_LANES;
   const laneIds = lanes.map(l => l.id);
@@ -169,7 +169,7 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
               {inLane(l.id).map(c => (
                 <CardNote
                   key={c.id} card={c} lane={l.id}
-                  tasks={s.tasks} task={c.taskId ? s.tasks[c.taskId] : undefined} epicTasks={epicTasksOf(c.id).filter(x => !isPastRepeatDay(x))} loggedBy={loggedBy} trackingId={trackingId} onTrackTask={t => onTrack(t.cat, t.id, t.title)} onToggleTask={onToggleTask} logged={loggedOf(c)} tracking={trackingId === trackIdOf(c, s.tasks)} running={running} onTrack={() => onTrack(c.cat, trackIdOf(c, s.tasks), c.text.split('\n')[0].slice(0, 120))} onPut={() => putOnTasks(c)} onTake={() => takeOffTasks(c)}
+                  tasks={s.tasks} task={c.taskId ? s.tasks[c.taskId] : undefined} epicTasks={epicTasksOf(c.id).filter(x => !isPastRepeatDay(x))} loggedBy={loggedBy} trackingId={trackingId} onTrackTask={t => onTrack(t.cat, t.id, t.title)} onToggleTask={onToggleTask} logged={loggedOf(c)} tracking={trackingId === trackIdOf(c, s.tasks)} running={running} onStop={onStop} onTrack={() => onTrack(c.cat, trackIdOf(c, s.tasks), c.text.split('\n')[0].slice(0, 120))} onPut={() => putOnTasks(c)} onTake={() => takeOffTasks(c)}
                   onStart={() => setDragging(c.id)}
                   onMove={(x, y) => { const t = laneAt(x); setOver(p => (p === t ? p : t)); const isEpic = c.epic ?? epicTasksOf(c.id).length > 0; const h = isEpic ? null : epicAt(x, y, c.id); setHoverEpic(p => (p === h ? p : h)); }}
                   dropTarget={hoverEpic === c.id} onDelete={() => deleteCard(c)} onSplit={() => setSplitting(c)}
@@ -247,8 +247,15 @@ function Jot({ onAdd }: { onAdd: (text: string, cat: Cat) => void }) {
   );
 }
 
-function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, loggedBy, trackingId, onTrackTask, onToggleTask, logged, tracking, running, onTrack, onPut, onTake, onStart, onMove, onEnd }: {
-  card: Card; lane: string; task?: Task; tasks: Record<string, Task>; epicTasks: Task[]; loggedBy: Record<string, number>; trackingId: string | null; onTrackTask: (t: Task) => void; onToggleTask: (t: Task) => void; logged: number; tracking: boolean; running: boolean; onTrack: () => void; onPut: () => void; onTake: () => void;
+// Shown next to Play/Pause on whatever the timer is on (running or paused): saves the time and clears the timer
+const StopSave = ({ onStop, size }: { onStop: () => void; size: number }) => (
+  <button onClick={onStop} title="Stop the timer and save the time" aria-label="Stop and save" className="inline-flex items-center gap-1 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-1.5 py-px text-[11px] whitespace-nowrap text-cyan-200! hover:text-white!">
+    <Square size={size} fill="currentColor" />Stop &amp; save
+  </button>
+);
+
+function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, loggedBy, trackingId, onTrackTask, onToggleTask, logged, tracking, running, onTrack, onStop, onPut, onTake, onStart, onMove, onEnd }: {
+  card: Card; lane: string; task?: Task; tasks: Record<string, Task>; epicTasks: Task[]; loggedBy: Record<string, number>; trackingId: string | null; onTrackTask: (t: Task) => void; onToggleTask: (t: Task) => void; logged: number; tracking: boolean; running: boolean; onTrack: () => void; onStop: () => void; onPut: () => void; onTake: () => void;
   dropTarget: boolean; onDelete: () => void; onSplit: () => void; onStart: () => void; onMove: (clientX: number, clientY: number) => void; onEnd: (clientX: number, clientY: number) => void;
 }) {
   const controls = useDragControls();
@@ -315,7 +322,7 @@ function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, 
           <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><motion.div className="h-full bg-cyan-300 rounded-full" initial={false} animate={{ width: `${doneCount / epicTasks.length * 100}%` }} transition={{ duration: 0.3 }} /></div>
         )}
         {restorable && <button onClick={() => restoreEpic(card.id)} title="This was an epic. Put it back together with the subtasks it had (offered for 24 hours)" className="self-start inline-flex items-center gap-1 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2 py-0.5 text-[11px] text-cyan-200! hover:text-white!"><Undo2 size={11} />Restore epic</button>}
-        <div className={`flex items-center gap-x-2 gap-y-1 flex-wrap ${epic ? '' : 'opacity-50 group-hover:opacity-100 focus-within:opacity-100 transition-opacity'}`}>
+        <div className={`flex items-center gap-x-2 gap-y-1 flex-wrap ${epic || tracking ? '' : 'opacity-50 group-hover:opacity-100 focus-within:opacity-100 transition-opacity'}`}>
           <button onClick={() => setActivityCat({ taskId: task ? card.taskId : card.id }, NEXT_CAT[card.cat])} title={`${CATS[card.cat].label} (click to change; also changes its time entries)`} aria-label={`Category: ${CATS[card.cat].label}`} className="p-0.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[card.cat].dot}`} /></button>
           {epic ? null : linked
             ? <button onClick={() => onTake()} title="Remove from task list (deletes the task)" className="inline-flex items-center gap-1 text-[11px] text-cyan-300!"><ListChecks size={13} />{task?.done ? 'Task done' : 'On task list'}</button>
@@ -333,6 +340,7 @@ function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, 
             className={`inline-flex items-center gap-1 text-[11px] ${tracking && running ? 'text-cyan-300!' : 'text-zinc-400! hover:text-cyan-300!'}`}>
             {tracking && running ? <Pause size={12} /> : <Play size={12} />}{logged > 0 ? fmtDur(logged) : 'Track'}
           </button>
+          {tracking && <StopSave onStop={onStop} size={9} />}
           {task && <PtsBadge t={task} className="ml-auto" />}
           <button onClick={onDelete} aria-label="Delete card" title={task && !task.done ? 'Delete the card and its task' : 'Delete the card'} className={`${task ? '' : 'ml-auto '}text-zinc-500! hover:text-red-400! p-0.5`}><X size={13} /></button>
         </div>
@@ -341,8 +349,8 @@ function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, 
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
               <div className="flex flex-col gap-1 pt-1.5 border-t border-white/[0.07]">
                 {epicTasks.map(x => (
-                  <SubRow key={x.id} x={x} logged={loggedBy[x.id] || 0} tracking={trackingId === x.id && running}
-                    onToggle={() => onToggleTask(x)} onTrack={() => onTrackTask(x)} />
+                  <SubRow key={x.id} x={x} logged={loggedBy[x.id] || 0} active={trackingId === x.id} running={running}
+                    onToggle={() => onToggleTask(x)} onTrack={() => onTrackTask(x)} onStop={onStop} />
                 ))}
                 <form onSubmit={addSub}><input className={`${field} !py-1 !text-[13px]`} placeholder="Add subtask…" autoComplete="off" value={subText} onChange={e => setSubText(e.target.value)} /></form>
               </div>
@@ -356,7 +364,8 @@ function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, 
 
 // A subtask is a normal task shown inside its epic: tick, rename, category, due date, track, delete.
 // In the Claude backlog epic it also has notes and a state: the nightly run only builds tasks marked ready.
-function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: number; tracking: boolean; onToggle: () => void; onTrack: () => void }) {
+function SubRow({ x, logged, active, running, onToggle, onTrack, onStop }: { x: Task; logged: number; active: boolean; running: boolean; onToggle: () => void; onTrack: () => void; onStop: () => void }) {
+  const tracking = active && running;   // `active` alone means the timer is on this subtask but paused
   const [editName, setEditName] = useState(false);
   const [val, setVal] = useState(x.title);
   const [editDue, setEditDue] = useState(false);
@@ -383,6 +392,7 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
               {tracking ? <Pause size={11} /> : <Play size={11} />}{logged > 0 ? fmtDur(logged) : 'Track'}
             </button>
           )}
+          {active && <StopSave onStop={onStop} size={8} />}
           {x.missed && <span className="text-red-300/80">Not done</span>}
           {x.done && logged > 0 && <span>{fmtDur(logged)}</span>}
           {backlog && <button onClick={() => { if (notes === null) setNotes(x.notes ?? ''); else { saveNotes(); setNotes(null); } }} aria-expanded={notes !== null} title={x.notes || 'Add notes'} className={`inline-flex items-center gap-1 text-[11px] hover:text-white! ${x.notes ? 'text-cyan-300!' : 'text-zinc-400!'}`}><StickyNote size={11} />Notes</button>}
