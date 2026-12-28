@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Play, Dumbbell, RefreshCw, ChevronDown, Check, TrendingUp, History, LineChart } from 'lucide-react';
+import { Play, Dumbbell, RefreshCw, ChevronDown, Check, TrendingUp, History, LineChart, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService } from '../../apiService';
 import { useAuth } from '../context/AuthContext';
@@ -14,11 +14,12 @@ import { Glass, Label, fade, num } from '../components/appkit';
 import { ThemeLink } from '../components/ThemeLink';
 import { GYM, GLASS, INSET, ACTIVE, FROST, Glow, Pill, SetMark, chipCls, ghostCls, primaryCls, setTone } from '../components/gymkit';
 import { setRest } from '../lib/restTimer';
+import { canReopen, closeSession, finishedDay, reopenSession } from '../lib/resumeWorkout';
 import { SESSION_STATE, isQueued, markSession, queueLog, withQueued } from '../lib/offlineLog';
 import { bodyWeightOn } from '../lib/editRow';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
 import {
-  FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, MAIN_LIFTS, PLAN_START,
+  FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, RoutineDay, MAIN_LIFTS, PLAN_START,
   getPowerbuildingRoutine, planMainLift, planAccessoryOptions, accessorySets, alternativesFor, restLabel,
   nextDayIndex, lastAssignedDay, assignedSessions, missedDays, SESSIONS_PER_WEEK, roundTo, toKg, localToday, workingSets,
 } from '../lib/gymPlan';
@@ -571,6 +572,30 @@ export function GymPlanPage() {
     return items;
   }, [sessions, nextDay, thisWeek.start, thisWeek.end]);
 
+  // Finish pressed by accident: today's workout can be opened again until midnight
+  const finishedToday = !loading && !desktop && !logging && !hasActiveSession && canReopen(history, localToday())
+    ? finishedDay(history, localToday(), routine.days, nextDay) : null;
+  const setMarker = (state: 'open' | 'finished') => {
+    const today = localToday();
+    markSession(today, state);
+    setHistory(h => ({ ...h, [SESSION_STATE]: [...(h[SESSION_STATE] || []).filter(r => r.workout_date.slice(0, 10) !== today), { exercise_name: SESSION_STATE, workout_date: today, raw_logs: state }] }));
+  };
+  const [reopening, setReopening] = useState<number | null>(null);
+  const resumeFinished = (d: RoutineDay) => {
+    reopenSession(history, localToday(), d);
+    setMarker('open');
+    setSelected(null);
+    setReopening(Number(d.day_index));
+  };
+  // Once the page has re-planned without today's rows, that day is an upcoming card again: open it
+  useEffect(() => {
+    if (reopening === null || !hasActiveSession) return;
+    setSelectedKey(strip.find(x => x.kind === 'upcoming' && x.day === reopening && x.offset === 0)?.key ?? 'f:0');
+    setReopening(null);
+    setLogging(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reopening, hasActiveSession, strip]);
+
   const cur = strip.find(x => x.key === selectedKey) ?? strip.find(x => x.key === 'f:0')!;
   const dayIndex = cur.day;
   const weekOffset = cur.kind === 'upcoming' ? cur.offset : 0;
@@ -644,9 +669,10 @@ export function GymPlanPage() {
   };
 
   const ghost = ghostCls;
+  const resumeHere = finishedToday && cur.kind === 'done' && cur.date === localToday();
 
   return (
-    <div className={`flex-1 flex flex-col text-white animate-fade-in bg-background ${canLog && !logging ? 'pb-32' : 'pb-10'}`}>
+    <div className={`flex-1 flex flex-col text-white animate-fade-in bg-background ${(canLog && !logging) || resumeHere ? 'pb-32' : 'pb-10'}`}>
       <style>{`
         @keyframes exflip { 0%, 35% { opacity: 0 } 50%, 85% { opacity: 1 } 100% { opacity: 0 } }
         .ex-flip { animation: exflip 2s ease-in-out infinite }
@@ -780,13 +806,29 @@ export function GymPlanPage() {
             </button>
             {hasActiveSession && (
               <button
-                onClick={() => { if (window.confirm('Discard the unfinished workout? Sets you already ticked stay saved.')) { markSession(localToday(), 'finished'); setHistory(h => ({ ...h, [SESSION_STATE]: [{ exercise_name: SESSION_STATE, workout_date: localToday(), raw_logs: 'finished' }] })); try { localStorage.removeItem('peak_active_session'); localStorage.setItem('peak_finished_date', localToday()); } catch { /* ignore */ } setRest(null); bumpSession(n => n + 1); } }}
+                onClick={() => { if (window.confirm('Discard the unfinished workout? Sets you already ticked stay saved.')) { setMarker('finished'); closeSession(localToday()); setRest(null); bumpSession(n => n + 1); } }}
                 className="text-xs text-zinc-500! hover:text-zinc-300! cursor-pointer py-1"
               >
                 Discard unfinished workout
               </button>
             )}
+            {finishedToday && (
+              <button onClick={() => resumeFinished(finishedToday)} className="flex items-center justify-center gap-1.5 text-[13px] font-medium text-emerald-300! hover:text-emerald-200! cursor-pointer py-1.5">
+                <RotateCcw size={13} /> Resume today's workout · {shortDayName(finishedToday.name)}
+              </button>
+            )}
           </div>
+        </div>
+      )}
+      {resumeHere && (
+        <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.06] ${FROST} px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]`}>
+          <button
+            onClick={() => resumeFinished(finishedToday)}
+            style={{ color: 'var(--on-accent,#09090b)' }}
+            className={`mx-auto max-w-md w-full flex items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-semibold ${primaryCls}`}
+          >
+            <RotateCcw size={17} /> Resume workout · {shortDayName(finishedToday.name)}
+          </button>
         </div>
       )}
       </>)}

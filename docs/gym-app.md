@@ -63,6 +63,7 @@ flowchart LR
 | `src/app/components/WorkoutSession.tsx` | Logging screen: swipe pager, set rows, rest timer, session clock, plates, notes. |
 | `src/app/lib/offlineLog.ts` | Queue + sync + `buildPayload` (turns entered sets into a cloud row). |
 | `src/app/lib/editRow.ts`, `src/app/components/SetEditor.tsx` | Editing a logged session (see below): the rules, and the editor used by the history list, the desktop session drawer and the phone's finished-day view. |
+| `src/app/lib/resumeWorkout.ts` | Resuming a workout finished by accident (see below). |
 | `src/app/components/ExerciseHistory.tsx` | Graph (1RM, volume, x bodyweight), ranges, tier ladder, every past session. For the three main lifts each session shows the plan's target (replayed from the history before it) vs what was done, Hit / Missed. |
 | `src/app/components/ExerciseNotes.tsx` | Past notes list. |
 | `src/app/components/gymkit.tsx` | Gym look on top of the hub's `appkit.tsx` (glass cards, emerald `ACC.gym` accent, pills, chips). Button text colours carry `!` because global CSS colours every `<button>`/`<a>`. |
@@ -133,6 +134,10 @@ a Kotlin port. Change the progression rules in all three places (Android: new AP
   each lift up / flat / down from the least-squares slope over its last 5 sessions (±1% = flat). With no marker (older days) the device's own `peak_active_session` draft
   (version 2, today only, needs a ticked set) is used, then the fallback "today has app-logged sets and this
   device's `peak_finished_date` is not today".
+- **Resume a finished workout** (`resumeWorkout.ts`; Android port in `GymLog.kt` / `GymRepository.kt`, change them together): after Finish or
+  Discard, "Resume today's workout" shows under Start and on the Today card until midnight. Finish keeps a copy of the draft in
+  `peak_finished_session`; resuming moves it back to `peak_active_session` and writes the marker `open`. Each kept draft is used only if it still
+  matches the saved row, so sets edited after Finish win. With no copy (another device) the workout is rebuilt from today's rows.
 - Last good history per exercise is kept in `peak_history_cache`, and `sw.js` caches the app shell and pictures,
   so `/gym` opens with no signal (after one online visit).
 
