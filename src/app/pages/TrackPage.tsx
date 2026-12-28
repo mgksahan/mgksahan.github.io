@@ -11,7 +11,7 @@ import { ACC, Big, fade, num } from '../components/appkit';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
   saveTask, earnedPts, REPEATS, Repeat, setTaskRepeat, markNotDone, addSeries, saveOuting, linkOuting, Outing, Card, isEpic, setEpicDone, renameTask, toggleTaskDone, migrateSubs, convertTaskToEpic, removeTask, saveEntry, removeEntry, saveTimer, saveSettings, uid,
-  isPastRepeatDay,
+  isPastRepeatDay, isReallyDone,
 } from '../lib/trackStore';
 
 // Organizer at /app/time (alias /app/organizer; for people with the organizer section, see components/Gate.tsx; /track redirects here). Tasks with story points, a calendar, and a running
@@ -940,7 +940,7 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
 
 // An epic due on a calendar day: tick to finish it (and its subtasks), same as on the Board
 function EpicDueRow({ c, subs, onToggle }: { c: Card; subs: Task[]; onToggle: (t: Task) => void }) {
-  const done = subs.filter(t => t.done).length;
+  const done = subs.filter(isReallyDone).length;
   return (
     <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.05]">
       <button onClick={() => setEpicDone(c.id, true, onToggle)} aria-label="Complete the epic and all its subtasks" title="Complete the epic and all its subtasks"

@@ -136,7 +136,7 @@ function SeriesRow({ sr, days, onToggle, cards }: { sr: Series; days: Record<str
             <button onClick={() => markNotDone(now)} className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-xs text-zinc-400! hover:text-red-300! hover:border-red-400/50">Not done</button>
           </>}
           {now?.done && <button onClick={() => onToggle(now)} title="Reopen today" className={`text-xs ${now.missed ? 'text-red-300/80!' : 'text-zinc-400!'} hover:text-white!`}>{now.missed ? 'Not done today' : 'Done today'} · undo</button>}
-          {!now && <span className="inline-flex items-center gap-1 text-xs text-zinc-600"><Repeat2 size={11} />{sr.paused ? 'Paused' : dueToday ? 'Due today' : 'Not due today'}</span>}
+          {!now && <span className="inline-flex items-center gap-1 text-xs text-zinc-600"><Repeat2 size={11} />{sr.paused ? (sr.epicPaused ? 'Stopped: its epic is done' : 'Paused') : dueToday ? 'Due today' : 'Not due today'}</span>}
         </div>
       </div>
     </div>

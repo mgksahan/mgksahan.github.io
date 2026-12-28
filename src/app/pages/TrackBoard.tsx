@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useDragControls } from 'motion/react';
 import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2, StickyNote, Sparkles } from 'lucide-react';
 import {
   Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, settleOpenTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
-  isPastRepeatDay, MAX_NOTES, CLAUDE_EPIC,
+  isPastRepeatDay, isReallyDone, ensureRecurring, MAX_NOTES, CLAUDE_EPIC,
 } from '../lib/trackStore';
 import { PtsBadge } from './TrackPoints';
 
@@ -114,6 +114,7 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
     // Moving into Done completes the card (a task, or an epic and all its subtasks); moving out of Done reopens it
     saveCard({ ...card, lane: target, pos, ...(epic && toDone ? { done: true } : epic && fromDone ? { done: false } : {}) });
     if (epic && toDone) epicTasksOf(card.id).filter(x => !x.done).forEach(onToggleTask);
+    if (epic && (toDone || fromDone)) ensureRecurring();   // its recurring tasks stop with it (or start again)
     const t = card.taskId ? s.tasks[card.taskId] : undefined;
     if (t && ((toDone && !t.done) || (fromDone && t.done))) onToggleTask(t);
   };
@@ -234,7 +235,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
   const overdue = !!due && due < new Date().toLocaleDateString('en-CA');
   const epic = card.epic ?? epicTasks.length > 0;
   const canDue = task ? !task.done : !(epic && card.done);
-  const doneCount = epicTasks.filter(x => x.done).length;
+  const doneCount = epicTasks.filter(isReallyDone).length;
   const addSub = (e: React.FormEvent) => { e.preventDefault(); addSubtask(card, subText); setSubText(''); };
   const commit = () => {
     setEdit(false);
@@ -335,12 +336,12 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
   const overdue = !!x.due && !x.done && x.due < new Date().toLocaleDateString('en-CA');
   return (
     <div className="flex items-start gap-1.5 text-[13px]">
-      <button onClick={onToggle} aria-label={x.done ? 'Mark open' : 'Mark done'} className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-[1.5px] border-zinc-500 grid place-items-center ${x.done ? 'bg-cyan-300 border-cyan-300 text-[var(--on-accent,#000)]!' : 'hover:border-cyan-300 hover:bg-cyan-300/15'}`}>{x.done && <Check size={11} strokeWidth={3} />}</button>
+      <button onClick={onToggle} aria-label={x.done ? 'Mark open' : 'Mark done'} title={x.missed ? 'Not done. Click to reopen' : undefined} className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-[1.5px] grid place-items-center ${x.missed ? 'border-red-400/60 text-red-300!' : x.done ? 'bg-cyan-300 border-cyan-300 text-[var(--on-accent,#000)]!' : 'border-zinc-500 hover:border-cyan-300 hover:bg-cyan-300/15'}`}>{x.missed ? <X size={10} strokeWidth={3} /> : x.done && <Check size={11} strokeWidth={3} />}</button>
       <div className="min-w-0 flex-1 flex flex-col gap-0.5">
         {editName
           ? <input autoFocus aria-label="Subtask name" className={`${field} !py-0.5 !text-[13px]`} value={val} onChange={e => setVal(e.target.value)}
               onBlur={() => { setEditName(false); renameTask(x.id, val); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setVal(x.title); setEditName(false); } }} />
-          : <span onClick={() => { setVal(x.title); setEditName(true); }} title="Click to rename" className={`break-words cursor-text ${x.done ? 'line-through text-zinc-500' : 'text-zinc-100'}`}>{x.title}</span>}
+          : <span onClick={() => { setVal(x.title); setEditName(true); }} title="Click to rename" className={`break-words cursor-text ${x.missed ? 'text-zinc-400' : x.done ? 'line-through text-zinc-500' : 'text-zinc-100'}`}>{x.title}</span>}
         <div className="flex items-center gap-2.5 text-[11px] text-zinc-400 flex-wrap">
           <button onClick={() => setActivityCat({ taskId: x.id }, NEXT_CAT[x.cat])} title={`${CATS[x.cat].label} (click to change)`} aria-label={`Category: ${CATS[x.cat].label}`} className="p-0.5"><span className={`block h-2 w-2 rounded-full ${CATS[x.cat].dot}`} /></button>
           {editDue
@@ -351,6 +352,7 @@ function SubRow({ x, logged, tracking, onToggle, onTrack }: { x: Task; logged: n
               {tracking ? <Pause size={11} /> : <Play size={11} />}{logged > 0 ? fmtDur(logged) : 'Track'}
             </button>
           )}
+          {x.missed && <span className="text-red-300/80">Not done</span>}
           {x.done && logged > 0 && <span>{fmtDur(logged)}</span>}
           {backlog && <button onClick={() => { if (notes === null) setNotes(x.notes ?? ''); else { saveNotes(); setNotes(null); } }} aria-expanded={notes !== null} title={x.notes || 'Add notes'} className={`inline-flex items-center gap-1 text-[11px] hover:text-white! ${x.notes ? 'text-cyan-300!' : 'text-zinc-400!'}`}><StickyNote size={11} />Notes</button>}
           {backlog && !x.done && !x.repeat && (x.claude === 'pr_open'

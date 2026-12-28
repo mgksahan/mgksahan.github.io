@@ -43,7 +43,7 @@ export interface TimerDoc {
   pausedBy?: string;                               // set by the phone app when it pauses the timer
   updatedAt: number;
 }
-export interface Series { id: string; title: string; cat: Cat; repeat: Repeat; start: string; paused?: boolean; epicId?: string; pts?: number; ptsBy?: PtsBy; ptsNote?: string }   // story points each day's task gets (same rules as Task)
+export interface Series { id: string; title: string; cat: Cat; repeat: Repeat; start: string; paused?: boolean; epicPaused?: boolean; epicId?: string; pts?: number; ptsBy?: PtsBy; ptsNote?: string }   // story points each day's task gets (same rules as Task)
 export interface SettingsDoc { focus: number; brk: number; days: Record<string, number>; lanes?: Lane[]; series?: Series[]; seriesInit?: boolean; updatedAt: number }
 // An outing: a stretch of time away from home, reported by the phone app (geofence or Timeline import).
 // 'new' waits in the Tasks tab inbox; 'used' became time on a task (entryId is that time entry); 'dismissed' was ignored.
@@ -253,13 +253,29 @@ function setTaskDone(t: Task, done: boolean, missed = false) {
 const parseDay = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 export const seriesIdOf = (t: Task) => (t.repeat ? t.id.replace(/^r_\d{4}-\d{2}-\d{2}_/, '') : undefined);
 export const seriesList = () => state.settings.series ?? [];
-// A recurring day before today (done or not done). Epics list only today's day of a series, not its whole history.
-export const isPastRepeatDay = (t: Task, today = dayKey()) => !!seriesIdOf(t) && /^r_\d{4}-\d{2}-\d{2}_/.test(t.id) && !!t.due && t.due < today;
+// A recurring day before today (done or not done). Epics list only today's day of a series, not its whole history. The first
+// day of a series made from an existing task keeps that task's own id, so the id is not checked here.
+export const isPastRepeatDay = (t: Task, today = dayKey()) => !!seriesIdOf(t) && !!t.due && t.due < today;
+// Done, and not just closed as not done: what an epic's progress counts.
+export const isReallyDone = (t: Task) => t.done && !t.missed;
 // Keep a series' epic in step when one of its days is moved into or out of an epic on the Board (future days follow).
 function syncSeriesEpic(t: Task, epicId: string | undefined) {
   const sid = seriesIdOf(t);
   if (!sid || !seriesList().some(z => z.id === sid && z.epicId !== epicId)) return;
   putSeries(seriesList().map(z => (z.id === sid ? { ...z, epicId } : z)));
+}
+// Completing an epic pauses its series, reopening it resumes them. epicPaused marks that the epic's completion was applied, so a
+// series you paused yourself stays paused on reopening, and one you resume by hand is not paused again. It is stored as a normal
+// pause, so every device (older phone apps too) stops making days. A deleted epic changes nothing: a finished series stays stopped.
+function syncEpicPauses() {
+  let changed = false;
+  const list = seriesList().map(sr => {
+    const epic = sr.epicId ? state.cards[sr.epicId] : undefined;
+    if (epic?.done && !sr.epicPaused && !sr.paused) { changed = true; return { ...sr, paused: true, epicPaused: true }; }
+    if (sr.epicPaused && (epic ? !epic.done : !sr.epicId)) { changed = true; const { epicPaused: _e, paused: _p, ...rest } = sr; return rest; }
+    return sr;
+  });
+  if (changed) putSeries(list);
 }
 // Is the series due on this day? Weekly keeps the start's weekday, monthly its day of the month (clamped to short months).
 export function onRhythm(sr: Series, day: string): boolean {
@@ -287,6 +303,8 @@ export function setSeriesPts(id: string, pts: number) {
 export function updateSeries(id: string, patch: Partial<Omit<Series, 'id'>>) {
   const sr = seriesList().find(z => z.id === id); if (!sr) return;
   const next = { ...sr, ...patch };
+  if (patch.paused === false && next.epicId && state.cards[next.epicId]?.done) next.epicPaused = true;   // resumed by hand under a finished epic: keep it running
+  if (patch.paused) next.epicPaused = undefined;   // paused by hand: reopening the epic does not resume it
   putSeries(seriesList().map(z => (z.id === id ? next : z)));
   for (const t of Object.values(state.tasks)) {
     if (t.done || seriesIdOf(t) !== id) continue;
@@ -336,6 +354,7 @@ function initSeries() {
 export function ensureRecurring() {
   if (!pruned) return;
   initSeries();
+  syncEpicPauses();
   const day = dayKey();
   for (const t of Object.values(state.tasks)) if (t.repeat && !t.done && t.due && t.due < day && seriesIdOf(t)) markNotDone(t);
   for (const sr of seriesList()) {
@@ -527,6 +546,7 @@ export function setEpicDone(cardId: string, done: boolean, tick: (t: Task) => vo
   const ids = currentLaneIds(), dl = doneLaneId(ids);
   const lane = done ? dl : c.lane === dl ? todoLaneId(ids) : c.lane;
   saveCard({ ...c, done, lane, pos: lane === c.lane ? c.pos : done ? laneTop(lane) : laneBottom(lane) });
+  ensureRecurring();   // its recurring tasks stop with it (or start again)
 }
 
 export function addSubtask(epic: Card, title: string) {
