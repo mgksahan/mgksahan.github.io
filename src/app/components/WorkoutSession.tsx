@@ -8,6 +8,7 @@ import { setRest, startRest } from '../lib/restTimer';
 import { NoteHistory, pastNotes } from './ExerciseNotes';
 import { num as tnum } from './appkit';
 import { GLASS, FROST, Glow, chipCls, primaryCls } from './gymkit';
+import { type SavedDraft, SESSION_KEY, closeSession, draftMatchesRow, readSession } from '../lib/resumeWorkout';
 import { DraftSet, SetType, buildPayload, flushLogs, getSyncStatus, markSession, queueLog, subscribeSync } from '../lib/offlineLog';
 
 // Jefit-style logging: every set (warm-ups, top set, back-offs, accessories) is a row you can edit.
@@ -27,12 +28,11 @@ interface Block {
   hint: string;
 }
 // base = sets for this exercise already logged today by another session (kept, never shown as ticked)
-interface Draft { name: string; sets: DraftSet[]; base: DraftSet[]; baseRaw?: string; baseTypes?: string; note: string; baseNote?: string }
+type Draft = SavedDraft;
 type Drafts = Record<string, Draft>;
 
 // Notes are saved by the backend (POST /fitness `notes`, applied in my-aws-environment#21).
 const NOTES_ENABLED = true;
-const SESSION_KEY = 'peak_active_session';
 const TYPE_ORDER: SetType[] = ['warm-up', 'default', 'drop', 'failure'];
 const PLATES = [45, 35, 25, 10, 5, 2.5];
 
@@ -83,10 +83,8 @@ export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, hi
   const today = localToday();
 
   const saved = useMemo(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-      return s && s.v === 2 && s.date === today && s.dayId === dayId ? s : null;
-    } catch { return null; }
+    const s = readSession(today);
+    return s && s.dayId === dayId ? s : null;
   }, [today, dayId]);
 
   const [startedAt] = useState<number>(saved?.startedAt ?? Date.now());
@@ -173,17 +171,24 @@ export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, hi
 
   const defaultName = (b: Block) => {
     if (!b.options) return b.names[0];
+    // the option already logged today, when the workout is picked up from its saved sets
+    const logged = b.names.find(n => (history[n] || []).some(r => r.workout_date.slice(0, 10) === today));
+    if (logged) return logged;
     // opens on the option done most recently, like the plan page
     const start = b.options.reduce((best, o, i) => ((o.lastDate ?? '') > (b.options![best].lastDate ?? '') ? i : best), 0);
     return b.options[start].plan.name;
   };
 
+  const payloadOf = (b: Block, d: Draft) =>
+    buildPayload(d.name, today, d.sets, { isPullUp: b.isPullUp, bodyWeightLb, base: d.base, baseRaw: d.baseRaw, baseTypes: d.baseTypes, notes: NOTES_ENABLED ? [d.baseNote, d.note].filter(x => x && x.trim()).join('\n') : undefined });
+
   const [drafts, setDrafts] = useState<Drafts>(() => {
     const d: Drafts = {};
     blocks.forEach(b => {
       const sv: Draft | undefined = saved?.drafts?.[b.key];
-      const name = sv && b.names.includes(sv.name) ? sv.name : defaultName(b);
-      d[b.key] = sv && b.names.includes(sv.name) ? { ...sv, base: sv.base ?? [], note: sv.note ?? '' } : makeDraft(b, name);
+      const kept = sv && b.names.includes(sv.name) ? { ...sv, base: sv.base ?? [], note: sv.note ?? '' } : null;
+      const usable = kept && (!saved?.reopened || draftMatchesRow(b.names, kept.name, payloadOf(b, kept), history, today));
+      d[b.key] = usable ? kept : makeDraft(b, defaultName(b));
     });
     return d;
   });
@@ -220,7 +225,7 @@ export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, hi
       blocks.forEach(b => {
         const d = drafts[b.key];
         if (!d || !d.sets.some(x => x.done)) return; // nothing ticked in THIS session: leave earlier rows alone
-        const payload = buildPayload(d.name, today, d.sets, { isPullUp: b.isPullUp, bodyWeightLb, base: d.base, baseRaw: d.baseRaw, baseTypes: d.baseTypes, notes: NOTES_ENABLED ? [d.baseNote, d.note].filter(x => x && x.trim()).join('\n') : undefined });
+        const payload = payloadOf(b, d);
         if (!payload) return;
         const sig = JSON.stringify(payload);
         if (lastSent.current[b.key + d.name] === sig) return;
@@ -302,7 +307,7 @@ export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, hi
     markSession(today, 'finished');
     await flushLogs();
     const left = getSyncStatus().pending;
-    try { localStorage.removeItem(SESSION_KEY); localStorage.setItem('peak_finished_date', today); } catch { /* ignore */ }
+    closeSession(today);
     setRest(null);
     toast.success(left ? `${totalDone} sets saved on this phone. They'll sync when you're online.` : `${totalDone} sets saved.`);
     onFinished();
