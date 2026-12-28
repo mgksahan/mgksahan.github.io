@@ -541,6 +541,7 @@ export function Tracker() {
                 <span className="truncate max-w-[260px]">{hasActivity ? labelOf(cur.taskId, seg ? cur.note : noteText) : 'Nothing tracking'}</span>
                 <span className={`text-[17px] font-semibold tracking-tight ${running ? 'text-cyan-300' : 'text-white'}`} style={num}>{fmtHMS(ms)}</span>
                 <button onClick={startPause} className="rounded-lg bg-cyan-300 p-1.5 text-[var(--on-accent,#000)]!" aria-label={running ? 'Pause' : seg ? 'Resume' : 'Start'}>{running ? <Pause size={14} /> : <Play size={14} />}</button>
+                {seg && <button onClick={stop} className={iconBtn} title="Stop the timer and save the time" aria-label="Stop and save"><Square size={14} fill="currentColor" /></button>}
                 <button onClick={toggleMini} className={iconBtn} title="Corner mode" aria-label="Corner mode"><Minimize2 size={14} /></button>
               </div>
             )}
@@ -549,7 +550,7 @@ export function Tracker() {
             transition={{ duration: leaving ? 0.14 : shifting ? 0.2 : 0.14, delay: leaving ? 0 : shifting ? 0.2 : 0, ease: 'easeOut' }}>
             {view === 'tasks' && <TasksTab tasks={tasks} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} />}
             {view === 'rep' && <RecurringTab tasks={tasks} onToggle={toggleDone} />}
-            {view === 'board' && <BoardTab onTrack={trackBoard} onToggleTask={toggleDone} trackingId={seg?.taskId ?? null} running={running} />}
+            {view === 'board' && <BoardTab onTrack={trackBoard} onStop={stop} onToggleTask={toggleDone} trackingId={seg?.taskId ?? null} running={running} />}
             {view === 'cal' && <CalendarTab tasks={tasks} cards={s.cards} entries={entries} activityTotals={activityTotals} onToggle={toggleDone} onTrack={trackTask} epicOf={epicOf} labelOf={labelOf} />}
             {view === 'stats' && <StatsTab s={s} tasks={tasks} entries={entries} labelOf={labelOf} />}
           </motion.div>
