@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'motion/react';
-import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2, StickyNote, Sparkles } from 'lucide-react';
+import { GripVertical, X, ListPlus, ListChecks, Plus, ChevronDown, Check, Play, Pause, Layers, CalendarDays, Unlink, Repeat2, StickyNote, Sparkles, Undo2 } from 'lucide-react';
 import {
-  Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, settleOpenTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
+  Cat, Card, Lane, Task, DEFAULT_LANES, NEXT_CAT, setActivityCat, useTrack, adoptTasks, settleDoneTasks, settleOpenTasks, completeDoneNotes, migrateSubs, addSubtask, convertToEpic, convertToTask, restoreEpic, canRestoreEpic, setEpicDone, moveIntoEpic, detachSubtask, renameCard, renameTask, saveCard, removeCard, saveTask, removeTask, saveSettings, uid, REPEATS, Repeat, setTaskRepeat,
   isPastRepeatDay, isReallyDone, ensureRecurring, MAX_NOTES, CLAUDE_EPIC,
 } from '../lib/trackStore';
 import { PtsBadge } from './TrackPoints';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 
 // Board tab: sticky-note cards in swim lanes (a small kanban). Drag a card by its grip to reorder or move
 // it to another lane; neighbours glide out of the way. A card can be put on the task list, which creates a
@@ -57,20 +58,28 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
   };
   // Deleting a card can be undone for a while (the tombstone is replaced by saving the card again). An open task is always on
   // the Board, so deleting its card deletes the task too, and undo brings both back. A finished task stays under Completed.
-  const [undo, setUndo] = useState<{ card: Card; task?: Task } | null>(null);
+  const [undo, setUndo] = useState<{ card: Card; task?: Task; split?: boolean } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
+  const offerUndo = (u: NonNullable<typeof undo>) => {
+    setUndo(u);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), 12000);
+  };
   const deleteCard = (c: Card) => {
     const t = c.taskId ? s.tasks[c.taskId] : undefined;
     const task = t && !t.done ? t : undefined;
     if (task) removeTask(task.id);
     if (!task || c.id !== 'c_' + task.id) removeCard(c.id);
-    setUndo({ card: c, task });
-    if (undoTimer.current) clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => setUndo(null), 12000);
+    offerUndo({ card: c, task });
   };
-  const undoDelete = () => {
+  // Turning an epic into a task scatters its subtasks, so it asks first. The Undo bar shows for a moment; the card itself
+  // keeps a "Restore epic" button for a day (canRestoreEpic).
+  const [splitting, setSplitting] = useState<Card | null>(null);
+  const splitEpic = (c: Card) => { convertToTask(c.id); offerUndo({ card: c, split: true }); };
+  const undoLast = () => {
     if (!undo) return;
+    if (undo.split) { restoreEpic(undo.card.id); setUndo(null); return; }
     if (undo.task) saveTask(undo.task);
     saveCard(undo.card);
     // Subtasks got cards of their own while their epic was gone: they live inside it again
@@ -163,7 +172,7 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
                   tasks={s.tasks} task={c.taskId ? s.tasks[c.taskId] : undefined} epicTasks={epicTasksOf(c.id).filter(x => !isPastRepeatDay(x))} loggedBy={loggedBy} trackingId={trackingId} onTrackTask={t => onTrack(t.cat, t.id, t.title)} onToggleTask={onToggleTask} logged={loggedOf(c)} tracking={trackingId === trackIdOf(c, s.tasks)} running={running} onTrack={() => onTrack(c.cat, trackIdOf(c, s.tasks), c.text.split('\n')[0].slice(0, 120))} onPut={() => putOnTasks(c)} onTake={() => takeOffTasks(c)}
                   onStart={() => setDragging(c.id)}
                   onMove={(x, y) => { const t = laneAt(x); setOver(p => (p === t ? p : t)); const isEpic = c.epic ?? epicTasksOf(c.id).length > 0; const h = isEpic ? null : epicAt(x, y, c.id); setHoverEpic(p => (p === h ? p : h)); }}
-                  dropTarget={hoverEpic === c.id} onDelete={() => deleteCard(c)}
+                  dropTarget={hoverEpic === c.id} onDelete={() => deleteCard(c)} onSplit={() => setSplitting(c)}
                   onEnd={(x, y) => { setDragging(null); setOver(null); setHoverEpic(null); drop(c, x, y); }}
                 />
               ))}
@@ -179,15 +188,35 @@ export function BoardTab({ onTrack, onToggleTask, trackingId, running }: { onTra
         {undo && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.18 }}
             role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-[var(--raise,#17181b)]/95 backdrop-blur px-4 py-2.5 text-sm text-zinc-200 shadow-2xl">
-            <span className="max-w-[260px] truncate">Deleted “{undo.card.text.split('\n')[0]}”</span>
-            <button onClick={undoDelete} className="font-semibold text-cyan-300!">Undo</button>
+            <span className="max-w-[260px] truncate">{undo.split ? 'Split up' : 'Deleted'} “{undo.card.text.split('\n')[0]}”</span>
+            <button onClick={undoLast} className="font-semibold text-cyan-300!">Undo</button>
             <button onClick={() => setUndo(null)} aria-label="Dismiss" className="text-zinc-500! hover:text-white!"><X size={14} /></button>
           </motion.div>
         )}
       </AnimatePresence>
+      <SplitDialog card={splitting} subtasks={splitting ? epicTasksOf(splitting.id).filter(x => !isPastRepeatDay(x)).length : 0} onClose={() => setSplitting(null)} onConfirm={splitEpic} />
       <button onClick={addLane} className="shrink-0 self-start rounded-2xl border border-dashed border-white/[0.12] px-3 py-3 text-sm text-zinc-400! hover:text-white! hover:border-white/30 inline-flex items-center gap-1.5"><Plus size={14} />Lane</button>
     </div>
     </motion.div>
+  );
+}
+
+function SplitDialog({ card, subtasks, onClose, onConfirm }: { card: Card | null; subtasks: number; onClose: () => void; onConfirm: (c: Card) => void }) {
+  return (
+    <AlertDialog open={!!card} onOpenChange={o => { if (!o) onClose(); }}>
+      <AlertDialogContent className="border-white/[0.1] bg-[var(--raise,#17181b)] text-zinc-200 sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="m-0! text-white break-words">Turn “{card?.text.split('\n')[0]}” into a task?</AlertDialogTitle>
+          <AlertDialogDescription className="m-0! text-zinc-400">
+            {subtasks ? `It stops being an epic, and its ${subtasks === 1 ? 'subtask becomes a separate task' : `${subtasks} subtasks become separate tasks`}.` : 'It stops being an epic.'} You can restore it from its card for 24 hours.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="border-white/[0.1] bg-transparent text-zinc-200! hover:bg-white/[0.06]">Keep the epic</AlertDialogCancel>
+          <AlertDialogAction onClick={() => { if (card) onConfirm(card); }} className="bg-cyan-300 text-[var(--on-accent,#000)]! hover:bg-cyan-200">Turn into a task</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -218,9 +247,9 @@ function Jot({ onAdd }: { onAdd: (text: string, cat: Cat) => void }) {
   );
 }
 
-function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy, trackingId, onTrackTask, onToggleTask, logged, tracking, running, onTrack, onPut, onTake, onStart, onMove, onEnd }: {
+function CardNote({ card, lane, task, onDelete, onSplit, dropTarget, epicTasks, loggedBy, trackingId, onTrackTask, onToggleTask, logged, tracking, running, onTrack, onPut, onTake, onStart, onMove, onEnd }: {
   card: Card; lane: string; task?: Task; tasks: Record<string, Task>; epicTasks: Task[]; loggedBy: Record<string, number>; trackingId: string | null; onTrackTask: (t: Task) => void; onToggleTask: (t: Task) => void; logged: number; tracking: boolean; running: boolean; onTrack: () => void; onPut: () => void; onTake: () => void;
-  dropTarget: boolean; onDelete: () => void; onStart: () => void; onMove: (clientX: number, clientY: number) => void; onEnd: (clientX: number, clientY: number) => void;
+  dropTarget: boolean; onDelete: () => void; onSplit: () => void; onStart: () => void; onMove: (clientX: number, clientY: number) => void; onEnd: (clientX: number, clientY: number) => void;
 }) {
   const controls = useDragControls();
   const [edit, setEdit] = useState(false);
@@ -234,6 +263,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
   const setDue = (v: string) => { if (task) saveTask({ ...task, due: v }); else saveCard({ ...card, due: v }); };
   const overdue = !!due && due < new Date().toLocaleDateString('en-CA');
   const epic = card.epic ?? epicTasks.length > 0;
+  const restorable = canRestoreEpic(card);   // turned into a task less than a day ago
   const canDue = task ? !task.done : !(epic && card.done);
   const doneCount = epicTasks.filter(isReallyDone).length;
   const addSub = (e: React.FormEvent) => { e.preventDefault(); addSubtask(card, subText); setSubText(''); };
@@ -284,6 +314,7 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
         {epic && epicTasks.length > 0 && (
           <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden"><motion.div className="h-full bg-cyan-300 rounded-full" initial={false} animate={{ width: `${doneCount / epicTasks.length * 100}%` }} transition={{ duration: 0.3 }} /></div>
         )}
+        {restorable && <button onClick={() => restoreEpic(card.id)} title="This was an epic. Put it back together with the subtasks it had (offered for 24 hours)" className="self-start inline-flex items-center gap-1 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2 py-0.5 text-[11px] text-cyan-200! hover:text-white!"><Undo2 size={11} />Restore epic</button>}
         <div className={`flex items-center gap-x-2 gap-y-1 flex-wrap ${epic ? '' : 'opacity-50 group-hover:opacity-100 focus-within:opacity-100 transition-opacity'}`}>
           <button onClick={() => setActivityCat({ taskId: task ? card.taskId : card.id }, NEXT_CAT[card.cat])} title={`${CATS[card.cat].label} (click to change; also changes its time entries)`} aria-label={`Category: ${CATS[card.cat].label}`} className="p-0.5"><span className={`block h-2.5 w-2.5 rounded-full ${CATS[card.cat].dot}`} /></button>
           {epic ? null : linked
@@ -291,8 +322,8 @@ function CardNote({ card, lane, task, onDelete, dropTarget, epicTasks, loggedBy,
             : <button onClick={() => onPut()} title="Add to the task list" className="inline-flex items-center gap-1 text-[11px] text-zinc-400! hover:text-cyan-300!"><ListPlus size={13} />To tasks</button>}
           {canDue && !due && !editDue && <button onClick={() => setEditDue(true)} title="Set a due date" aria-label="Set due date" className="inline-flex items-center gap-1 text-[11px] text-zinc-400! hover:text-white!"><CalendarDays size={12} />Due</button>}
           {task && !task.done && !task.epicId && <button onClick={() => { const k = Object.keys(REPEATS) as Repeat[]; const i = task.repeat ? k.indexOf(task.repeat) : -1; setTaskRepeat(task, i + 1 < k.length ? k[i + 1] : undefined); }} title="Repeat: click to cycle (manage them in the Recurring tab). A new one is made each day it is due." className={`inline-flex items-center gap-1 text-[11px] hover:text-white! ${task.repeat ? 'text-cyan-300!' : 'text-zinc-400!'}`}><Repeat2 size={12} />{task.repeat ? REPEATS[task.repeat] : 'Repeat'}</button>}
-          <button onClick={() => { if (epic) { setOpen(false); convertToTask(card.id); } else convertToEpic(card.id); }} title={epic ? 'Turn into a task (its subtasks become separate tasks)' : 'Turn into an epic (it leaves the Tasks page; its subtasks stay there under it)'}
-            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] ${epic ? 'border-cyan-300/25 bg-cyan-300/10 text-cyan-200!' : 'border-white/[0.1] text-zinc-400! hover:text-white!'}`}><Layers size={11} />{epic ? 'Epic' : '→ Epic'}</button>
+          {!restorable && <button onClick={() => { if (epic) onSplit(); else convertToEpic(card.id); }} title={epic ? 'Turn into a task (its subtasks become separate tasks)' : 'Turn into an epic (it leaves the Tasks page; its subtasks stay there under it)'}
+            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] ${epic ? 'border-cyan-300/25 bg-cyan-300/10 text-cyan-200!' : 'border-white/[0.1] text-zinc-400! hover:text-white!'}`}><Layers size={11} />{epic ? 'Epic' : '→ Epic'}</button>}
           {epic && (
             <button onClick={() => setOpen(o => !o)} aria-expanded={open} title="Subtasks" className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400! hover:text-white!">
               {epicTasks.length ? `${doneCount}/${epicTasks.length}` : 'Subtasks'}<ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />

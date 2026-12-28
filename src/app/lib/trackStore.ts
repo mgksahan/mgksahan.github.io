@@ -13,7 +13,7 @@ export type Cat = 'work' | 'learn' | 'life';
 // An open one from an earlier day is closed as "not done" (done + missed), so nothing piles up. See ensureRecurring().
 export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export const REPEATS: Record<Repeat, string> = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', monthly: 'Every month' };
-export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; ptsBy?: PtsBy; ptsNote?: string; notes?: string; claude?: ClaudeStage; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)
+export interface Task { id: string; title: string; cat: Cat; pts: number; due: string; done: boolean; doneAt?: number | null; epicId?: string; ord?: number; repeat?: Repeat; missed?: boolean; ptsBy?: PtsBy; ptsNote?: string; notes?: string; claude?: ClaudeStage; split?: { epic: string; at: number; ord?: number }; updatedAt: number }   // missed: closed as not done (done is true too, so it leaves every open list)
 // Notes and Claude's state exist only on tasks in this one epic, the backlog for Claude's nightly run (docs/track-app.md). It is found by
 // id, so it can be renamed; every other epic is a plain one. notes: what is wrong or wanted. claude: where the task is, absent = new.
 // Only the owner sets 'ready', which is the go-ahead to build it.
@@ -31,7 +31,7 @@ export const earnedPts = (t: Task) => (t.done && !t.missed && t.doneAt ? taskPts
 // Board: sticky-note cards in swim lanes. A card can be linked to a task so it shows on the task list.
 // Legacy: subtasks used to live inside the card. migrateSubs() turns them into tasks and clears this.
 export interface Sub { id: string; text: string; done: boolean; taskId?: string | null }
-export interface Card { id: string; text: string; lane: string; pos: number; cat: Cat; taskId?: string | null; subs?: Sub[]; epic?: boolean; due?: string; done?: boolean; updatedAt: number }   // done: only for epics (a task keeps its own done)   // due: only used while the card has no linked task (a task keeps its own due date)
+export interface Card { id: string; text: string; lane: string; pos: number; cat: Cat; taskId?: string | null; subs?: Sub[]; epic?: boolean; due?: string; done?: boolean; split?: { at: number; series: string[] }; updatedAt: number }   // split (card and task): the epic was turned into a task, see convertToTask   // done: only for epics (a task keeps its own done)   // due: only used while the card has no linked task (a task keeps its own due date)
 export interface Lane { id: string; name: string }
 export const DEFAULT_LANES: Lane[] = [{ id: 'ideas', name: 'Ideas' }, { id: 'next', name: 'Next up' }, { id: 'doing', name: 'Doing' }, { id: 'done', name: 'Done' }];
 export interface Entry { id: string; start: number; end: number; cat: Cat; taskId?: string | null; note: string; updatedAt: number }
@@ -133,7 +133,7 @@ const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listen
 // Repeat tasks: ticking one creates the next (id r_<due>_<series>) straight away, but it should not show up until its day.
 // The data stays in the store and in the cloud (so sync, the phone widget and the other device are unaffected); only the view the
 // pages read hides a not-yet-due spawned task and its board card. Day changes are noticed by a timer in startSync.
-const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const isFutureRepeat = (t: Task, today = dayKey()) => !!t.repeat && !t.done && /^r_\d{4}-\d{2}-\d{2}_/.test(t.id) && t.due > today;
 let viewFor: { state: TrackState; day: string; view: TrackState } | null = null;
 function currentView(): TrackState {
@@ -483,23 +483,54 @@ export function convertToEpic(cardId: string) {
   if (!c) return;
   const t = c.taskId ? state.tasks[c.taskId] : undefined;
   if (t) { moveTime(t.id, c.id); dropTask(t.id); }
-  saveCard({ ...c, epic: true, taskId: null, cat: t?.cat ?? c.cat, due: t ? t.due : c.due, done: t ? t.done : c.done });
+  saveCard({ ...c, epic: true, taskId: null, split: undefined, cat: t?.cat ?? c.cat, due: t ? t.due : c.due, done: t ? t.done : c.done });
 }
 
-/** Epic -> task card: the card gets a task of its own again, and every subtask becomes a free (epicless) task with its own card. */
+/** How long an epic that was turned into a task can be put back together. */
+export const SPLIT_GRACE_MS = 24 * 3600 * 1000;
+export const canRestoreEpic = (c: Card) => !c.epic && !!c.split && now() - c.split.at < SPLIT_GRACE_MS;
+
+/**
+ * Epic -> task card: the card gets a task of its own again, and every subtask becomes a free (epicless) task with its own card.
+ * Its series leave it too, or their next days would be made inside an epic that is gone. The card and each task remember the
+ * split, so restoreEpic() can reverse it on any device.
+ */
 export function convertToTask(cardId: string) {
   const c = state.cards[cardId];
   if (!c) return;
-  const done = !!c.done;
+  const done = !!c.done, at = now();
   const ids = currentLaneIds();
   Object.values(state.tasks).filter(t => t.epicId === c.id).sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0)).forEach((k, i) => {
-    saveTask({ ...k, epicId: undefined, ord: undefined });
+    saveTask({ ...k, epicId: undefined, ord: undefined, split: { epic: c.id, at, ord: k.ord } });
     if (!state.cards['c_' + k.id]) saveCard({ id: 'c_' + k.id, text: k.title, lane: k.done ? doneLaneId(ids) : c.lane, pos: c.pos + (i + 1) / 1000, cat: k.cat, taskId: k.id });
   });
+  const series = seriesList().filter(z => z.epicId === c.id).map(z => z.id);
+  if (series.length) putSeries(seriesList().map(z => (z.epicId === c.id ? { ...z, epicId: undefined } : z)));
   const id = uid();
-  saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 0, due: c.due ?? '', done, doneAt: done ? now() : null });
+  saveTask({ id, title: firstLine(c.text), cat: c.cat, pts: 0, due: c.due ?? '', done, doneAt: done ? at : null });
   moveTime(c.id, id);
-  saveCard({ ...c, epic: false, taskId: id, due: undefined, done: undefined });
+  saveCard({ ...c, epic: false, taskId: id, due: undefined, done: undefined, split: { at, series } });
+}
+
+/**
+ * Undo convertToTask: the card is an epic again with the subtasks it had, in their old order. Anything changed since (a tick, a
+ * name, a due date) is kept. A task deleted or moved into another epic meanwhile stays that way; days its series made since join it.
+ */
+export function restoreEpic(cardId: string) {
+  const c = state.cards[cardId], split = c?.split;
+  if (!c || !split || c.epic) return;
+  convertToEpic(cardId);
+  const since = dayKey(new Date(split.at));
+  for (const t of Object.values(state.tasks)) {
+    if (t.epicId) continue;
+    const mine = t.split?.epic === cardId && t.split.at === split.at;
+    const newDay = !mine && split.series.includes(seriesIdOf(t) ?? '') && t.due >= since;
+    if (!mine && !newDay) continue;
+    saveTask({ ...t, epicId: cardId, ord: mine ? t.split!.ord : now(), split: undefined });
+    for (const x of Object.values(state.cards)) if (x.taskId === t.id) removeCard(x.id);
+  }
+  if (split.series.length) putSeries(seriesList().map(z => (split.series.includes(z.id) && !z.epicId ? { ...z, epicId: cardId } : z)));
+  ensureRecurring();
 }
 
 /** Turn a task into an epic from anywhere (the Tasks page too): finds or makes its card first. */
