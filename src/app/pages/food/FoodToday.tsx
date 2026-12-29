@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Camera, Info, BookOpen, Utensi
 import { Burn, FoodEntry, Meal, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Targets, portionText, qtyNumber, scaleEntry, Weigh, addDays, dailyTotals, sum, todayKey, activeFor, dayFraction, EXERCISE_FACTOR, macroSplit } from '../../lib/food';
 import { RecipePicker } from './FoodRecipes';
-import { QuickAdd, copyEntry, copyFriendFood } from './FoodQuick';
+import { copyEntry, copyFriendFood } from './FoodQuick';
 import type { FriendFood } from '../../lib/friends';
 import { useFoodLog } from './foodLog';
 import { Chart, BalanceChart } from './FoodTrends';
@@ -36,7 +36,6 @@ export function TodayView({ day, setDay, entries, friendFoods, targets, burn, we
   const tot = sum(mine);
   const [editing, setEditing] = useState<string | null>(null);   // "new:<meal>", "recipe:<meal>" or "copy:<meal>" (inline)
   const [openId, setOpenId] = useState<string | null>(null);     // existing entry being edited in the dialog
-  const [draft, setDraft] = useState('');                        // name typed in the quick-add box, for the "new:<meal>" form
   const openEntry = openId ? entries.find(e => e.id === openId) : undefined;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
@@ -49,7 +48,6 @@ export function TodayView({ day, setDay, entries, friendFoods, targets, burn, we
       </aside>
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
-      <QuickAdd entries={entries} friendFoods={friendFoods} day={day} onDetails={(meal, name) => { setDraft(name); setEditing('new:' + meal); }} />
       <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_72px_72px_72px_88px] px-5 -mb-1 text-[11px] uppercase tracking-[0.08em] font-medium text-zinc-500">
         <span>Food</span><span className="text-right">Protein</span><span className="text-right">Carbs</span><span className="text-right">Fat</span><span className="text-right">kcal</span>
       </div>
@@ -67,13 +65,13 @@ export function TodayView({ day, setDay, entries, friendFoods, targets, burn, we
             </div>
             {list.map(e => <EntryRow key={e.id} e={e} onOpen={() => setOpenId(e.id)} onOpenRecipe={onOpenRecipe} />)}
             {editing === 'new:' + meal
-              ? <EntryForm key={draft} init={{ ...blank(day, meal), name: draft }} isNew onDone={() => setEditing(null)} />
+              ? <EntryForm init={blank(day, meal)} isNew onDone={() => setEditing(null)} />
               : editing === 'recipe:' + meal
               ? <RecipePicker date={day} meal={meal} onDone={() => setEditing(null)} />
               : editing === 'copy:' + meal
               ? <CopyPicker entries={entries} friendFoods={friendFoods} day={day} meal={meal} onDone={() => setEditing(null)} />
               : <div className="flex">
-                  <button onClick={() => { setDraft(''); setEditing('new:' + meal); }} className="flex-1 flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-amber-300! hover:text-amber-200! hover:bg-white/[0.03] transition-colors"><Plus size={14} />Add</button>
+                  <button onClick={() => setEditing('new:' + meal)} className="flex-1 flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-amber-300! hover:text-amber-200! hover:bg-white/[0.03] transition-colors"><Plus size={14} />Add</button>
                   <button onClick={() => setEditing('recipe:' + meal)} className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><BookOpen size={13} />From recipe</button>
                   <button onClick={() => setEditing('copy:' + meal)} title="Copy food you logged before" className="flex items-center gap-1.5 px-4 lg:px-5 py-2.5 text-[13px] text-zinc-500! hover:text-amber-300! hover:bg-white/[0.03] transition-colors"><Copy size={13} />Copy</button>
                 </div>}
