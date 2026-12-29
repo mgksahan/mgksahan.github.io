@@ -6,7 +6,7 @@ import { apiService } from '../../apiService';
 import { Glass, ACC } from '../components/appkit';
 import { btnPrimary, btnGhost, field, h2Style } from './food/ui';
 
-// /app/activity: connect an iPhone, so Apple Health's active calories reach the Food app. A website can't read Apple Health
+// /app/activity: connect an iPhone, so Apple Health's active calories (and weight, if they add it) reach the Food app. A website can't read Apple Health
 // or build a Shortcut, so the person builds one that sends them to their own address (POST /activity in my-aws-environment).
 // The page does what it can: one thing to paste, buttons that open Shortcuts and run it, and what went wrong with the last try.
 
@@ -15,9 +15,10 @@ import { btnPrimary, btnGhost, field, h2Style } from './food/ui';
 const SHORTCUT_LINK = '';
 const SHORTCUT_NAME = 'Sync activity';   // the run button finds it by this name
 const RUN_LINK = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
+const OPEN_LINK = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 const CHECK_MS = 4000;
 
-interface Status { createdAt: number | null; syncedAt: number | null; saved: { date: string; activeKcal: number }[]; problem: { at: number; text: string } | null }
+interface Status { createdAt: number | null; syncedAt: number | null; saved: { date: string; activeKcal: number }[]; problem: { at: number; text: string } | null; weight?: { date: string; kg: number; at: number } }
 
 // The server keeps only a hash of the key. The address stays on this device until the first sync, because an iPhone may reload
 // the page while they are in Shortcuts. (Signing in as someone else clears it: lib/deviceData.ts.)
@@ -83,7 +84,8 @@ export function ActivityPage() {
   const show = (next: Status) => { if (next.syncedAt) dropAddress(); setStatus(next); setError(''); };
   const load = () => { apiService.fetchActivityKey().then(show).catch((e: Error) => setError(e.message)); };
   // While they set it up, look for the first sync by itself; also whenever they come back from Shortcuts
-  const waiting = connected && (!synced || !!status?.problem);
+  const weight = status?.weight;
+  const waiting = connected && (!synced || !weight || !!status?.problem);
   useEffect(() => {
     const look = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', look);
@@ -110,8 +112,13 @@ export function ActivityPage() {
   };
 
   const days = [...(status?.saved ?? [])].sort((a, b) => b.date.localeCompare(a.date)).map(d => `${dayName(d.date)} ${d.activeKcal.toLocaleString()} kcal`).join(', ');
-  const headline = error || (!status ? 'Loading...' : status.problem ? 'The last try didn\'t work' : synced ? `Last synced ${when(status.syncedAt!)}` : connected ? 'Waiting for the first sync' : 'Not connected yet');
-  const detail = error ? '' : status?.problem ? `${status.problem.text} (${when(status.problem.at)})` : days;
+  // Both units, because a phone set to pounds would otherwise pass for a heavy person in kg
+  const weighed = weight ? `Weight ${weight.kg.toFixed(1)} kg (${(weight.kg * 2.2046226).toFixed(1)} lb) on ${new Date(`${weight.date}T12:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : '';
+  // The calories and the weight are saved separately, so one can arrive while the other has a problem
+  const problemAt = status?.problem?.at;
+  const failed = problemAt && weight?.at === problemAt ? 'Your weight arrived, but not your calories' : problemAt && status?.syncedAt === problemAt ? 'Your calories arrived, but not your weight' : 'The last try didn\'t work';
+  const headline = error || (!status ? 'Loading...' : status.problem ? failed : synced ? `Last synced ${when(status.syncedAt!)}` : connected ? 'Waiting for the first sync' : 'Not connected yet');
+  const detail = error ? '' : status?.problem ? `${status.problem.text} (${when(status.problem.at)})` : [days, weighed].filter(Boolean).join('. ');
 
   return (
     <div className="w-full max-w-xl mx-auto px-4 py-6 sm:py-10 flex flex-col gap-4 text-zinc-200" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
@@ -142,7 +149,7 @@ export function ActivityPage() {
       <Step n={1} title="Get your address" done={connected}>
         {address ? <>
           <CopyField value={address} name="address" />
-          <span>You'll paste this in step 2. It's only for you, and it can only add your activity, not read anything.</span>
+          <span>You'll paste this in step 2. It's only for you, and it can only add your activity and weight, not read anything.</span>
         </> : <>
           <span>{connected ? 'Your address is already in your Shortcut. Make a new one only if you need to set it up again.' : 'Your phone sends your activity to this address. It can\'t be used for anything else.'}</span>
           <button type="button" className={`${connected ? btnGhost : btnPrimary} self-start`} disabled={busy || !status} onClick={make}>{connected ? 'Make a new address' : 'Make my address'}</button>
@@ -193,6 +200,24 @@ export function ActivityPage() {
           <li>Choose <B>{SHORTCUT_NAME}</B>.</li>
         </Taps>
         <span>Don't pick a time of day instead. Health data is locked while the iPhone is locked, so it would often fail.</span>
+      </Step>
+
+      <Step n={5} title="Add your weight (optional)" done={!!weight}>
+        <span>For a scale that saves to Apple Health, such as Renpho. Your weigh-ins then set your targets by themselves. It uses the same Shortcut, so there is no second address or automation.</span>
+        <Taps>
+          <li>In the <B>Renpho Health</B> app, open the <B>Me</B> tab, tap <B>Third party access</B>, then <B>Apple Health</B>, and allow <B>Weight</B>. Then open the <B>Health</B> app, search for <B>Weight</B>, and check that your weigh-ins are there.</li>
+        </Taps>
+        <a href={OPEN_LINK} className={linkBtn}>Open {SHORTCUT_NAME}</a>
+        <Taps start={2}>
+          <li>Search for <B>Find Health Samples</B> and add a second one. Leave the first one as it is.</li>
+          <li>In the new one, set <B>Type</B> to <B>Weight</B>, <B>Start Date</B> to <B>is in the last</B> <B>30 days</B>, and <B>Unit</B> to <B>kg</B>. Leave <B>Group By</B> and <B>Limit</B> off.</li>
+          <li>Hold it and drag it up, so it sits above <B>Get Contents of URL</B>.</li>
+          <li>In <B>Get Contents of URL</B>, add a <B>Text</B> field. Type <B>weightdates</B> on the left. On the right, tap <B>Select Variable</B> above the keyboard, then the blue <B>Health Samples</B> under the <B>Weight</B> action. Tap it and pick <B>Start Date</B>, with <B>Date Format</B> on <B>ISO 8601</B> and <B>Include ISO 8601 Time</B> on.</li>
+          <li>Add another <B>Text</B> field. Type <B>weight</B> on the left, choose the same <B>Health Samples</B> on the right, and pick <B>Value</B>.</li>
+        </Taps>
+        <Action name="It should now read, from top to bottom">Find Health Samples: <V>Active Energy</V><br />Find Health Samples: <V>Weight</V>, last <V>30 days</V>, unit <V>kg</V><br />Get contents of <V>your address</V><br />dates: <V>Start Date</V>, kcal: <V>Value</V><br />weightdates: <V>Start Date</V>, weight: <V>Value</V></Action>
+        <a href={RUN_LINK} className={linkBtn}>Run it now</a>
+        <span>Allow <B>Weight</B> when it asks, then come back here. The top of the page shows the newest weigh-in. If it doesn't match your scale, check that <B>Unit</B> is <B>kg</B>.</span>
       </Step>
 
       <p className="text-[12.5px] text-zinc-500" style={{ margin: 0 }}>Each time, it sends today and yesterday, so the end of a day is filled in the next day. On Android, use the Android app instead: More, then Connect Health Connect.</p>

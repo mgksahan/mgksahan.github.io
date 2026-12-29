@@ -44,6 +44,9 @@ edit, and saves only when Save is tapped. Parser and link format: `lib/foodLink.
 - Shortcuts doesn't show what the API answers, so the API remembers what was wrong with the last try and the page shows it. During setup the page checks every 4 s.
 - It runs when an app is opened, not at a set time: Health data can't be read while the phone is locked.
 - It sends one line per Health sample in `dates` (ISO 8601 with offset) and `kcal`. The API keeps today and yesterday and adds up samples of the same day.
+- Weight is optional (step 5): the same request also carries `weightdates` and `weight` (kg), one line per weigh-in of the last 30 days. The API saves the last one
+  of each day as a `Body Weight` row, like the Renpho sync, so targets and charts use it with no change here. Calories and weight are checked separately:
+  a mistake in one doesn't stop the other. The page shows the newest weigh-in in kg and lb, to catch a wrong unit.
 - Once someone has built the Shortcut on an iPhone, put its iCloud link in `SHORTCUT_LINK` and the page shows a button instead of the build steps.
 - `POST /activity` must be deployed (my-aws-environment) before this page is useful.
 
