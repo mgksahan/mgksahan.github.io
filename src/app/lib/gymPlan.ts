@@ -9,8 +9,8 @@
 //   - miss it: E resets to the Epley of what you did, never below 95% of your
 //     best E in the last 60 days (97.5% when one rep short at the target weight)
 //   - two misses in a row, or every 4th completed cycle: next week is a deload
-// Accessories use double progression: 8-12 reps, add weight once every set
-// hits 12, drop 10% only after missing 8 reps two sessions in a row.
+// Accessories use double progression in 8-12 reps, from the weight he has recently shown he can do in that range
+// (see planAccessory): never from a heavy low-rep set or a drop set.
 //
 // Pull-ups: every session counts with that day's body weight (rows from onDayWeight), and targets are that day's body
 // weight plus added weight in 5 lb steps.
@@ -450,6 +450,7 @@ export interface AccessoryPlan {
   sets: number;
   repLow: number;
   repHigh: number;
+  reps: number[];   // target per set, always within repLow..repHigh
   note: string;
   restSec: number;
   last?: { date: string; sets: LoggedSet[] };
@@ -457,34 +458,87 @@ export interface AccessoryPlan {
 
 const REP_LOW = 8;
 const REP_HIGH = 12;
+const RECENT_SESSIONS = 3;    // sessions the working weight is read from
+const TREND_SESSIONS = 5;     // sessions the strength trend is read from
+const TREND_UP_PCT = 1;       // fitted change over those sessions that counts as getting stronger
+const SAME_LB = 2;            // 120 and a kg-rounded 121.3 are the same pin
 
+const clampReps = (reps: number) => Math.min(REP_HIGH, Math.max(REP_LOW, reps));
+// Reps a set should turn into at another weight (Epley, rounded down)
+const repsAt = (s: LoggedSet, lb: number) => Math.floor((epley(s.lb, s.reps) / lb - 1) * 30 + 1e-6);
+
+// Fitted change (%) in the best 8-12 rep set across the last few sessions. Reps past 12 count as 12.
+function accessoryTrend(sessions: LoggedSet[][]): number {
+  const best = sessions.map(sets => Math.max(0, ...sets.filter(s => s.reps >= REP_LOW).map(s => epley(s.lb, Math.min(s.reps, REP_HIGH)))))
+    .filter(v => v > 0).slice(-TREND_SESSIONS);
+  const n = best.length;
+  if (n < 3) return 0;
+  const mx = (n - 1) / 2, my = best.reduce((x, v) => x + v, 0) / n;
+  let sxy = 0, sxx = 0;
+  best.forEach((v, i) => { sxy += (i - mx) * (v - my); sxx += (i - mx) ** 2; });
+  return (sxy / sxx) * (n - 1) / my * 100;
+}
+
+// Warm-ups and drop sets never count. The working weight is the heaviest one done for 8+ reps in at least two sets
+// (that weight or heavier) over the last 3 sessions, so one heavy set doesn't set it and a real jump does right away.
+//   - every set at it hit 12: add a step
+//   - strength trending up, a set at 12, and the rest strong enough to stay at 8+ on the next step: add it early
+//   - most sets at it under 8 in two sessions running: down 10%
+//   - otherwise keep it and aim for one rep more than last time
 export function planAccessory(name: string, rows: FitnessRow[], setcount: number, restSec = 90): AccessoryPlan {
-  const sessions = datedRows(rows).map(r => ({ date: r.workout_date, sets: workingSets(r) })).filter(s => s.sets.length > 0);
+  const logged = datedRows(rows).map(r => ({ date: r.workout_date, sets: workingSets(r) })).filter(s => s.sets.length > 0);
+  const last = logged[logged.length - 1];
+  const sessions = logged.map(s => s.sets.filter(x => x.type !== 'drop' && x.lb > 0)).filter(s => s.length > 0);
   const base = { kind: 'accessory' as const, name, sets: setcount, repLow: REP_LOW, repHigh: REP_HIGH, restSec };
+  const targets = (from: number[]) => Array.from({ length: setcount }, (_, i) => clampReps(from[i] ?? REP_LOW));
   if (sessions.length === 0) {
-    return { ...base, lb: null, note: `No history yet: pick a weight you can do for ${REP_LOW}–${REP_HIGH}.` };
+    return { ...base, lb: null, reps: targets([]), note: `No history yet: pick a weight you can do for ${REP_LOW}–${REP_HIGH}.`, last };
   }
-  const last = sessions[sessions.length - 1];
-  const W = Math.max(...last.sets.map(s => s.lb));
-  const atW = last.sets.filter(s => s.lb >= W - 0.5);
-  const step = W < 30 ? 2.5 : 5;
   // Barbell loads snap to what the plates can make (5 lb steps); a logged 51.75 kg / 114.1 lb shows as 115
   const barbell = /barbell/i.test(name);
   const shown = (lb: number) => (barbell ? roundTo(lb, 5) : roundTo(lb, 0.5));
+  const stepOf = (lb: number) => (lb < 30 ? 2.5 : 5);
 
-  if (atW.every(s => s.reps >= REP_HIGH)) {
-    return { ...base, lb: shown(W + step), note: `Hit ${REP_HIGH}+ on every set last time: +${step} lb.`, last };
+  const recent = sessions.slice(-RECENT_SESSIONS);
+  const inRange = recent.flat().filter(s => s.reps >= REP_LOW);
+  if (inRange.length === 0) {
+    // Everything lately was heavy and short: go by the best set of the last session
+    const latest = recent[recent.length - 1];
+    const best = latest.reduce((x, s) => (epley(s.lb, s.reps) > epley(x.lb, x.reps) ? s : x));
+    const raw = epley(best.lb, best.reps) / (1 + (REP_LOW + 2) / 30);
+    const lb = shown(roundTo(raw, stepOf(raw)));
+    return { ...base, lb, reps: targets([]), note: `Recent sets were under ${REP_LOW} reps: lighter, to get you ${REP_LOW}–${REP_HIGH}.`, last };
   }
-  if (atW.some(s => s.reps < REP_LOW)) {
-    const prev = sessions[sessions.length - 2];
-    const prevW = prev ? Math.max(...prev.sets.map(s => s.lb)) : 0;
-    const missedBefore = !!prev && Math.abs(prevW - W) < 0.5 && prev.sets.filter(s => s.lb >= W - 0.5).some(s => s.reps < REP_LOW);
-    if (missedBefore) {
-      return { ...base, lb: shown(roundTo(W * 0.9, step)), note: `Under ${REP_LOW} reps two sessions running: down 10%.`, last };
+  const proven = inRange.filter(s => inRange.filter(x => x.lb >= s.lb - SAME_LB).length >= 2);
+  const heaviest = Math.max(...(proven.length ? proven : inRange).map(s => s.lb));
+  const same = (s: LoggedSet) => Math.abs(s.lb - heaviest) < SAME_LB;
+  const atWeight = recent.map(s => s.filter(same)).filter(s => s.length > 0);
+  const sets = atWeight[atWeight.length - 1];
+  const W = Math.max(...sets.map(s => s.lb));
+  const step = stepOf(W);
+
+  const up = shown(W + step);
+  const upReps = targets(sets.map(s => repsAt(s, up)));
+  if (sets.length >= Math.min(2, setcount)) {
+    if (sets.every(s => s.reps >= REP_HIGH)) {
+      return { ...base, lb: up, reps: upReps, note: `Hit ${REP_HIGH}+ on every set last time: +${step} lb.`, last };
     }
-    return { ...base, lb: shown(W), note: `Same weight; get every set to ${REP_LOW}+.`, last };
+    if (sets.some(s => s.reps >= REP_HIGH) && sets.every(s => repsAt(s, up) >= REP_LOW) && accessoryTrend(sessions) > TREND_UP_PCT) {
+      return { ...base, lb: up, reps: upReps, note: `Getting stronger over your last sessions: +${step} lb.`, last };
+    }
   }
-  return { ...base, lb: shown(W), note: `Same weight; add reps until every set hits ${REP_HIGH}.`, last };
+  const short = (s: LoggedSet[]) => s.filter(x => x.reps < REP_LOW).length * 2 > s.length;
+  if (atWeight.length >= 2 && atWeight.slice(-2).every(short)) {
+    const lb = shown(roundTo(W * 0.9, step));
+    return { ...base, lb, reps: targets(sets.map(s => repsAt(s, lb))), note: `Under ${REP_LOW} reps two sessions running: down 10%.`, last };
+  }
+  const reps = targets(sets.map(s => s.reps));
+  if (sets.some(s => s.reps < REP_LOW)) {
+    return { ...base, lb: shown(W), reps, note: `Same weight; get every set to ${REP_LOW}+.`, last };
+  }
+  const next = reps.findIndex(r => r < REP_HIGH);
+  if (next >= 0) reps[next] += 1;
+  return { ...base, lb: shown(W), reps, note: `Same weight; add reps until every set hits ${REP_HIGH}.`, last };
 }
 
 // --- Either/or accessories ---

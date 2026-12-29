@@ -151,7 +151,7 @@ export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, hi
     if (b.options) {
       const o = b.options.find(x => x.plan.name === name) ?? b.options[0];
       const pl = o.plan;
-      return Array.from({ length: pl.sets }, (_, i) => mk(pl.lb ?? 0, pl.last?.sets[i]?.reps ?? pl.repLow, 'default'));
+      return Array.from({ length: pl.sets }, (_, i) => mk(pl.lb ?? 0, pl.reps[i] ?? pl.repLow, 'default'));
     }
     const last = lastRows(name);
     const ls = last ? parseSets(last).filter(s => s.lb > 0) : [];
