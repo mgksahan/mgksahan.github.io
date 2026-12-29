@@ -16,12 +16,12 @@ import { GYM, GLASS, INSET, ACTIVE, FROST, Glow, Pill, SetMark, chipCls, ghostCl
 import { setRest } from '../lib/restTimer';
 import { canReopen, closeSession, finishedDay, reopenSession } from '../lib/resumeWorkout';
 import { SESSION_STATE, isQueued, markSession, queueLog, withQueued } from '../lib/offlineLog';
-import { bodyWeightOn } from '../lib/editRow';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
 import {
-  FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, RoutineDay, MAIN_LIFTS, PLAN_START,
+  FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, RoutineDay, MAIN_LIFTS, PLAN_START, PULL_UP,
   getPowerbuildingRoutine, planMainLift, planAccessoryOptions, accessorySets, alternativesFor, restLabel,
   nextDayIndex, lastAssignedDay, assignedSessions, missedDays, SESSIONS_PER_WEEK, roundTo, toKg, localToday, workingSets,
+  bodyWeightOn, onDayWeight, setWeight,
 } from '../lib/gymPlan';
 
 // Layout rule: left column = where you are (day, week, rank); right column = the session, in order.
@@ -258,8 +258,8 @@ function AccessoryRow({ options, selected, onSelect }: { options: AccessoryOptio
 // Past weeks: show what was actually logged, not what was prescribed
 interface Logged { name: string; date: string; sets: LoggedSet[]; row: FitnessRow }
 
-function ReviewRow({ exercise, entry, selected, onSelect, editing, bodyWeightRows }: {
-  editing: RowEditing; bodyWeightRows: FitnessRow[];
+function ReviewRow({ exercise, entry, selected, onSelect, editing }: {
+  editing: RowEditing;
   exercise: string; entry: Logged | null; selected: string | null; onSelect: (name: string) => void;
 }) {
   const name = entry?.name ?? exercise;
@@ -278,17 +278,17 @@ function ReviewRow({ exercise, entry, selected, onSelect, editing, bodyWeightRow
         {top && (
           <div className="shrink-0 text-right">
             <div className="text-[22px] font-semibold tracking-tight text-white leading-none" style={num}>
-              {Math.round(top.lb)}<span className="text-xs font-normal text-zinc-500"> lb</span>
+              {setWeight(entry!.row, top.lb)}<span className="text-xs font-normal text-zinc-500"> lb</span>
             </div>
             <Pill tone="gym" className="mt-1.5">×{top.reps} top</Pill>
           </div>
         )}
       </Clickable>
-      {entry && open && <SetEditor row={entry.row} bodyWeightLb={bodyWeightOn(bodyWeightRows, entry.date)} editing={editing} onClose={() => setOpen(false)} />}
+      {entry && open && <SetEditor row={entry.row.stored ?? entry.row} bodyWeightLb={entry.row.body_lb ?? 0} editing={editing} onClose={() => setOpen(false)} />}
       {entry && !open && (
         <div className="flex flex-wrap items-center gap-1.5">
           {entry.sets.map((s, i) => (
-            <Pill key={i} tone={setTone(s.type)} className="px-2.5 py-0.5 text-xs">{Math.round(s.lb)}×{s.reps} <SetMark type={s.type} /></Pill>
+            <Pill key={i} tone={setTone(s.type)} className="px-2.5 py-0.5 text-xs">{setWeight(entry.row, s.lb)}×{s.reps} <SetMark type={s.type} /></Pill>
           ))}
           <span className="ml-auto"><EditButton row={entry.row} editing={editing} onClick={() => setOpen(true)} label={`Edit ${displayName(name)}`} /></span>
         </div>
@@ -297,6 +297,7 @@ function ReviewRow({ exercise, entry, selected, onSelect, editing, bodyWeightRow
   );
 }
 
+const WEIGHT_SYNC_KEY = 'peak_weight_sync_at';
 const RANK_LIFTS = Object.keys(STANDARDS);
 
 function RankCard({ ranks, bodyWeightLb }: { ranks: { name: string; est: number | null }[]; bodyWeightLb: number }) {
@@ -436,8 +437,11 @@ function useIsDesktop() {
 export function GymPlanPage() {
   const { isAdmin } = useAuth();   // Jefit sync is the owner's; logging is for everyone with the gym section
   const desktop = useIsDesktop();
-  const [history, setHistory] = useState<Record<string, FitnessRow[]>>({});
-  const [bodyWeightLb, setBodyWeightLb] = useState(160);
+  const [history, setHistory] = useState<Record<string, FitnessRow[]>>({});   // rows as stored
+  // The same, with every pull-up session on that day's body weight: what the plan, charts and lists use
+  const dayHistory = useMemo<Record<string, FitnessRow[]>>(() => ({ ...history, [PULL_UP]: onDayWeight(history[PULL_UP] || [], history['Body Weight'] || []) }), [history]);
+  // Today's weigh-in, or the last one before it until today's has synced
+  const bodyWeightLb = useMemo(() => bodyWeightOn(history['Body Weight'] || [], localToday()) || 160, [history]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -452,6 +456,23 @@ export function GymPlanPage() {
     else if (logging) navigate(-1);
   };
   const toggleSelected = (name: string) => setSelected(cur => (cur === name ? null : name));
+
+  // The scale syncs by itself only in the evening. Without a weigh-in for today, fetch it now, so today's pull-up targets
+  // use it (at most every 30 minutes; the plan works from the last weigh-in meanwhile, or when this fails).
+  const syncTodaysWeight = async (rows: FitnessRow[]) => {
+    const today = localToday();
+    if (rows.some(r => r.workout_date.slice(0, 10) === today)) return;
+    try {
+      if (Date.now() - Number(localStorage.getItem(WEIGHT_SYNC_KEY) || 0) < 30 * 60000) return;
+      localStorage.setItem(WEIGHT_SYNC_KEY, String(Date.now()));
+      await apiService.syncRenphoWeight();
+      const fresh = (await apiService.fetchFitnessHistory('Body Weight')) as FitnessRow[];
+      if (!fresh.length) return;
+      setHistory(h => ({ ...h, 'Body Weight': fresh }));
+      const cache = JSON.parse(localStorage.getItem('peak_history_cache') || '{}');
+      localStorage.setItem('peak_history_cache', JSON.stringify({ ...cache, 'Body Weight': fresh }));
+    } catch { /* offline, or Renpho is down */ }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -473,10 +494,6 @@ export function GymPlanPage() {
       }));
       try { localStorage.setItem('peak_history_cache', JSON.stringify({ ...cache, ...fresh })); } catch { /* storage full */ }
       const map = Object.fromEntries(entries);
-      const weights = (map['Body Weight'] || []).filter(r => /^\d{4}-/.test(r.workout_date))
-        .sort((a, b) => a.workout_date.localeCompare(b.workout_date));
-      const lastWeight = Number(weights[weights.length - 1]?.one_rep_max_lbs);
-      if (lastWeight > 0) setBodyWeightLb(lastWeight);
       setHistory(map);
     } finally {
       setLoading(false);
@@ -484,6 +501,10 @@ export function GymPlanPage() {
   };
 
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (isAdmin && !loading) void syncTodaysWeight(history['Body Weight'] || []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, loading]);
 
   // "Resume" only when today's session has at least one ticked set; an opened-but-empty one is just a fresh start
   const [, bumpSession] = useState(0);
@@ -537,10 +558,10 @@ export function GymPlanPage() {
   // would jump to the next day (and re-plan from today's partial sets). While a workout is unfinished, plan as if
   // today has not happened yet; the session itself still gets the full history.
   const planHistory = useMemo(() => {
-    if (!hasActiveSession) return history;
+    if (!hasActiveSession) return dayHistory;
     const today = localToday();
-    return Object.fromEntries(Object.entries(history).map(([n, rows]) => [n, rows.filter(r => r.workout_date.slice(0, 10) !== today)]));
-  }, [history, hasActiveSession]);
+    return Object.fromEntries(Object.entries(dayHistory).map(([n, rows]) => [n, rows.filter(r => r.workout_date.slice(0, 10) !== today)]));
+  }, [dayHistory, hasActiveSession]);
 
   const nextDay = useMemo(() => nextDayIndex(planHistory), [planHistory]);
   const lastDay = useMemo(() => lastAssignedDay(planHistory), [planHistory]);
@@ -618,7 +639,7 @@ export function GymPlanPage() {
   const logged = useMemo<(Logged | null)[]>(() => !reviewing ? [] : day.exercises.map(ex => {
     const found: Logged[] = [];
     [ex.name, ...alternativesFor(ex.name)].forEach(n => {
-      (history[n] || []).forEach(r => {
+      (dayHistory[n] || []).forEach(r => {
         const d = r.workout_date.slice(0, 10);
         if (d >= range.start && d <= range.end) {
           const sets = workingSets(r);
@@ -627,10 +648,10 @@ export function GymPlanPage() {
       });
     });
     return found.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
-  }), [day, history, range.start, range.end, reviewing]);
+  }), [day, dayHistory, range.start, range.end, reviewing]);
 
   const rankInputs = useMemo(() => RANK_LIFTS.map(name => {
-    const rows = history[name] || [];
+    const rows = dayHistory[name] || [];
     let est: number | null = null;
     if (MAIN_LIFTS.includes(name)) {
       est = planMainLift(name, rows, bodyWeightLb)?.estMaxLb ?? null;
@@ -640,7 +661,7 @@ export function GymPlanPage() {
       est = latest ? Number(latest.one_rep_max_lbs) : null;
     }
     return { name, est };
-  }), [history, bodyWeightLb]);
+  }), [dayHistory, bodyWeightLb]);
 
   const totalSets = reviewing
     ? logged.reduce((s, l) => s + (l?.sets.length ?? 0), 0)
@@ -704,7 +725,7 @@ export function GymPlanPage() {
       </header>
 
       {desktop ? (
-        <GymOverview history={history} planHistory={planHistory} bodyWeightLb={bodyWeightLb} routine={routine} nextDay={nextDay} loading={loading} editing={editing} />
+        <GymOverview history={dayHistory} planHistory={planHistory} bodyWeightLb={bodyWeightLb} routine={routine} nextDay={nextDay} loading={loading} editing={editing} />
       ) : (<>
       <div className={`px-5 lg:px-10 py-6 lg:py-10 w-full mx-auto flex flex-col lg:grid lg:grid-cols-[19rem_1fr] gap-6 lg:gap-12 lg:items-start transition-[max-width] duration-300 ${
         selected ? 'max-w-6xl xl:max-w-[96rem] xl:grid-cols-[17rem_minmax(0,1fr)_27rem] xl:gap-8' : 'max-w-6xl'
@@ -761,7 +782,7 @@ export function GymPlanPage() {
           ) : reviewing ? (
             <ol className="space-y-3">
               {day.exercises.map((ex, i) => (
-                <ReviewRow key={`${day.id}-${range.start}-${i}`} exercise={ex.name} entry={logged[i]} selected={selected} onSelect={toggleSelected} editing={editing} bodyWeightRows={history['Body Weight'] || []} />
+                <ReviewRow key={`${day.id}-${range.start}-${i}`} exercise={ex.name} entry={logged[i]} selected={selected} onSelect={toggleSelected} editing={editing} />
               ))}
             </ol>
           ) : (
@@ -786,7 +807,7 @@ export function GymPlanPage() {
         {selected && (
           <ExerciseHistory
             name={selected}
-            rows={history[selected] || []}
+            rows={dayHistory[selected] || []}
             bodyWeightRows={history['Body Weight'] || []}
             onClose={() => setSelected(null)}
             editing={editing}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { localToday } from '../lib/gymPlan';
 import { X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { EffortCheck, FitnessRow, MAIN_LIFTS, PLAN_START, effortCheck, effortTrend, epley, parseSets, planMainLift, toKg, workingSets } from '../lib/gymPlan';
+import { EffortCheck, FitnessRow, MAIN_LIFTS, PLAN_START, PULL_UP, effortCheck, effortTrend, epley, parseSets, planMainLift, setWeight, toKg, workingSets } from '../lib/gymPlan';
 import { displayName } from '../lib/exerciseMedia';
 import { STANDARDS, TIERS, TIER_BAR, TIER_TEXT, rankOf } from '../lib/strengthStandards';
 import { Label, num } from './appkit';
@@ -44,8 +44,10 @@ const sessionDate = (d: string) => {
   return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: dt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 };
 
-// Every logged session for this exercise, newest first: sets, est. 1RM, volume and any note
-function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing: RowEditing; name: string; rows: FitnessRow[]; pullUpBw?: (date: string) => number; bodyWeightLb: number }) {
+// Every logged session for this exercise, newest first: sets, est. 1RM, volume and any note.
+// Pull-up rows come from onDayWeight: that day's body weight (body_lb) + the added weight.
+function SessionList({ name, rows, bodyWeightLb, editing }: { editing: RowEditing; name: string; rows: FitnessRow[]; bodyWeightLb: number }) {
+  const pullUp = name === PULL_UP;
   const [shown, setShown] = useState(8);
   const [open, setOpen] = useState<string | null>(null);   // date of the session being edited
   const sessions = useMemo(() => rows.filter(r => isDate(r.workout_date) && r.raw_logs)
@@ -56,16 +58,15 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing:
     if (!MAIN_LIFTS.includes(name)) return out;
     for (const r of sessions) {
       if (r.workout_date < PLAN_START) continue;
-      const bw = pullUpBw ? pullUpBw(r.workout_date) || bodyWeightLb : bodyWeightLb;
-      const plan = planMainLift(name, rows.filter(x => x.workout_date < r.workout_date), bw);
-      const sets = workingSets(r).map(x => ({ ...x, lb: pullUpBw && x.lb < bw * 0.6 ? x.lb + bw : x.lb }));
+      const plan = planMainLift(name, rows.filter(x => x.workout_date < r.workout_date), r.body_lb ?? bodyWeightLb, false, r.shown_lb);
+      const sets = workingSets(r);
       const top = sets.reduce<{ lb: number; reps: number } | null>((b, x) => (!b || x.lb > b.lb || (x.lb === b.lb && x.reps > b.reps) ? x : b), null);
       if (!plan || !top) continue;
       out.set(r.workout_date, { ...plan.top, wave: plan.phase === 'deload' ? 'Deload' : `Wave ${plan.phase}`, did: top, hit: epley(top.lb, top.reps) >= epley(plan.top.lb, plan.top.reps) * 0.995,
         effort: effortCheck(plan.backoff, sets) });
     }
     return out;
-  }, [sessions, rows, name, pullUpBw, bodyWeightLb]);
+  }, [sessions, rows, name, bodyWeightLb]);
   // Last 6 judged sessions (newest first): of those with the top set tagged F (last rep), how often did the back-offs fall short?
   const trend = useMemo(() => effortTrend(sessions.filter(r => targets.has(r.workout_date)).slice(0, 6).map(r => targets.get(r.workout_date)!.effort)), [sessions, targets]);
   if (!sessions.length) return null;
@@ -80,14 +81,9 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing:
       )}
       <ul className="space-y-2">
         {sessions.slice(0, shown).map(r => {
-          // Weighted pull-ups are stored as total load (body + added): show the added weight, with the total beside it.
-          // Older rows logged added weight only (well under body weight): those show as added, no total.
-          const bw = pullUpBw ? pullUpBw(r.workout_date) : 0;
-          const sets = parseSets(r).map(s => {
-            const total = s.lb;
-            const hasTotal = bw > 0 && total >= bw * 0.6;
-            return { ...s, added: pullUpBw ? (hasTotal ? Math.max(0, total - bw) : total) : null, total: hasTotal ? total : null };
-          });
+          // Weighted pull-ups: show the added weight, with the total (that day's body weight + added) beside it
+          const body = r.body_lb;
+          const sets = parseSets(r).map(s => ({ ...s, added: body ? s.lb - body : null, total: body ? s.lb : null }));
           const vol = Number(r.total_volume_lbs) || sets.reduce((n, s) => n + s.lb * s.reps, 0);
           return (
             <li key={r.workout_date} className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
@@ -102,7 +98,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing:
                 return (<>
                   <div className="mt-1.5 flex items-center gap-2 text-[11.5px]" style={num}>
                     <span className={pillCls(t.hit ? 'gym' : 'rose')}>{t.hit ? 'Hit' : 'Missed'}</span>
-                    <span className="text-zinc-400">Target {Math.round(t.lb)}×{t.reps} · did {Math.round(t.did.lb)}×{t.did.reps} · {t.wave}</span>
+                    <span className="text-zinc-400">Target {setWeight(r, t.lb)}×{t.reps} · did {setWeight(r, t.did.lb)}×{t.did.reps} · {t.wave}</span>
                   </div>
                   {t.effort && (
                     <div className={`mt-1 text-[11.5px] ${t.effort.verdict === 'cost' ? 'text-gold-300' : 'text-emerald-300/90'}`} style={num}>
@@ -112,7 +108,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing:
                 </>);
               })()}
               {open === r.workout_date ? (
-                <div className="mt-2"><SetEditor row={r} bodyWeightLb={bw} editing={editing} onClose={() => setOpen(null)} /></div>
+                <div className="mt-2"><SetEditor row={r.stored ?? r} bodyWeightLb={body ?? 0} editing={editing} onClose={() => setOpen(null)} /></div>
               ) : (<>
               <div className="flex flex-wrap items-center gap-1.5 mt-2">
                 {sets.map((s, i) => (
@@ -135,7 +131,7 @@ function SessionList({ name, rows, pullUpBw, bodyWeightLb, editing }: { editing:
           Show older sessions ({sessions.length - shown} more)
         </button>
       )}
-      <p className="text-[11px] text-zinc-600">Amber sets are warm-ups, F went to failure, D is a drop set.{pullUpBw ? ' Pull-ups show added weight, with total load (body + added) in brackets.' : ''}</p>
+      <p className="text-[11px] text-zinc-600">Amber sets are warm-ups, F went to failure, D is a drop set.{pullUp ? " Pull-ups show added weight, with that day's body weight + added in brackets." : ''}</p>
     </div>
   );
 }
@@ -179,8 +175,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, editing, 
         const oneRm = Number(r.one_rep_max_lbs);
         const volume = Number(r.total_volume_lbs) || parseSets(r).reduce((s, x) => s + x.lb * x.reps, 0);
         const w = bwAt(t);
-        // Weighted pull-ups are stored as total load; older rows logged added weight only
-        const added = name === 'Weighted Pull-Up' ? (w > 0 && oneRm >= w * 0.6 ? Math.max(0, oneRm - w) : oneRm) : 0;
+        const added = name === PULL_UP ? Math.max(0, oneRm - w) : 0;
         return { t, oneRm, volume, multiplier: w > 0 ? oneRm / w : 0, added, addedMult: w > 0 ? added / w : 0 };
       })
       .sort((a, b) => a.t - b.t);
@@ -202,8 +197,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, editing, 
   const bwLatest = [...bodyWeightRows].filter(r => isDate(r.workout_date) && Number(r.one_rep_max_lbs) > 0)
     .sort((a, b) => a.workout_date.localeCompare(b.workout_date)).pop();
   const bwNow = bwLatest ? Number(bwLatest.one_rep_max_lbs) : 0;
-  let estNow = points.length ? points[points.length - 1].oneRm : 0;
-  if (name === 'Weighted Pull-Up' && bwNow > 0 && estNow < bwNow * 0.6) estNow += bwNow; // older rows logged added weight only
+  const estNow = points.length ? points[points.length - 1].oneRm : 0;
   const rank = STANDARDS[name] && bwNow > 0 && estNow > 0 ? rankOf(name, estNow / bwNow) : null;
 
   const values = visible.map(p => p[metric]);
@@ -241,7 +235,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, editing, 
         ) : (
           <>
             <div className="flex flex-wrap gap-1.5">
-              {(name === 'Weighted Pull-Up' ? [...METRICS, ...ADDED_METRICS] : METRICS).map(m => (
+              {(name === PULL_UP ? [...METRICS, ...ADDED_METRICS] : METRICS).map(m => (
                 <button key={m.id} title={m.hint} onClick={() => setMetric(m.id)} className={pill(metric === m.id)}>{m.label}</button>
               ))}
             </div>
@@ -311,7 +305,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, editing, 
                             <div className="font-bold text-white mb-1">{fmtDay(p.t)}</div>
                             <div>1RM <b className="text-white tabular-nums">{Math.round(p.oneRm)} lb</b> <span className="text-zinc-500">({toKg(p.oneRm).toFixed(1)} kg)</span></div>
                             <div>Volume <b className="text-white tabular-nums">{Math.round(p.volume).toLocaleString()} lb</b></div>
-                            {name === 'Weighted Pull-Up' && <div>Added <b className="text-white tabular-nums">+{Math.round(p.added)} lb</b>{p.addedMult > 0 && <span className="text-zinc-500"> ({p.addedMult.toFixed(2)}× BW)</span>}</div>}
+                            {name === PULL_UP && <div>Added <b className="text-white tabular-nums">+{Math.round(p.added)} lb</b>{p.addedMult > 0 && <span className="text-zinc-500"> ({p.addedMult.toFixed(2)}× BW)</span>}</div>}
                             {p.multiplier > 0 && <div>× BW <b className="text-white tabular-nums">{p.multiplier.toFixed(2)}×</b></div>}
                           </div>
                         );
@@ -352,7 +346,7 @@ export function ExerciseHistory({ name, rows, bodyWeightRows, onClose, editing, 
               <p className="text-[11px] text-zinc-500">{visible.length} session{visible.length === 1 ? '' : 's'} shown</p>
             </div>
 
-            <SessionList name={name} rows={rows} pullUpBw={name === 'Weighted Pull-Up' ? bwAt : undefined} bodyWeightLb={bwNow || 160} editing={editing} />
+            <SessionList name={name} rows={rows} bodyWeightLb={bwNow || 160} editing={editing} />
           </>
         )}
       </div>

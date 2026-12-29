@@ -12,6 +12,9 @@
 // Accessories use double progression: 8-12 reps, add weight once every set
 // hits 12, drop 10% only after missing 8 reps two sessions in a row.
 //
+// Pull-ups: every session counts with that day's body weight (rows from onDayWeight), and targets are that day's body
+// weight plus added weight in 5 lb steps.
+//
 // All weights here are in lb; FitnessTracker stores kg in raw_logs.
 
 export interface RoutineExercise {
@@ -44,6 +47,9 @@ export interface FitnessRow {
   total_volume_lbs?: number;
   notes?: string;
   source?: string;
+  body_lb?: number;       // set by onDayWeight, never saved: the body weight this row is based on
+  shown_lb?: number;      // set by onDayWeight, never saved: the body weight it was logged with, which set the plates shown then
+  stored?: FitnessRow;    // set by onDayWeight, never saved: the row as it is in the cloud (editing needs it)
 }
 
 export interface LoggedSet {
@@ -213,6 +219,69 @@ function pullUpTotal(lb: number, bodyWeightLb: number) {
   return lb < bodyWeightLb * 0.6 ? lb + bodyWeightLb : lb;
 }
 
+// --- Pull-ups: body weight of the day ---
+//
+// A pull-up row stores body + added in one number, and the body part is whatever weigh-in the phone had at the time.
+// The scale syncs in the evening, so that is usually an earlier day's. Subtracting the day's own weigh-in from such a
+// total gives fractions that were never on the belt (+49.2 for +50). So first take out the body weight that went in,
+// then put the day's own weigh-in under the added weight. Nothing stored changes.
+
+export const PULL_UP = 'Weighted Pull-Up';
+
+// Body weight on a day: the latest weigh-in on or before it (the first one before any), 0 when there are none
+export function bodyWeightOn(rows: FitnessRow[], date: string): number {
+  const all = rows.filter(r => /^\d{4}-\d{2}-\d{2}/.test(r.workout_date) && Number(r.one_rep_max_lbs) > 0)
+    .sort((a, b) => a.workout_date.localeCompare(b.workout_date));
+  const upTo = all.filter(r => r.workout_date.slice(0, 10) <= date.slice(0, 10));
+  return Number((upTo[upTo.length - 1] ?? all[0])?.one_rep_max_lbs) || 0;
+}
+
+const near = (lb: number, step: number) => Math.abs(lb - roundTo(lb, step)) <= 0.05;   // stored kg are rounded to 0.01
+
+// The body weight inside a stored pull-up row. The first warm-up is plain body weight, so it is the lightest set, as
+// long as that is close to the day's weigh-in. Otherwise (or when plates fit the day's weigh-in exactly) the weigh-in.
+export function bodyInside(row: FitnessRow, dayLb: number): number {
+  const totals = parseSets(row).map(s => s.lb).filter(lb => lb >= dayLb * 0.6);
+  if (!(dayLb > 0) || !totals.length) return dayLb;
+  if (totals.every(lb => lb >= dayLb - 0.05 && near(lb - dayLb, 2.5))) return dayLb;
+  const lightest = Math.min(...totals);
+  return Math.abs(lightest - dayLb) <= 4 ? lightest : dayLb;
+}
+
+// Added weight in a stored total. Clean numbers stay as typed; anything else mixes two weigh-ins, so: nearest 5 lb.
+// Totals far under body weight are old rows that logged added weight only.
+export function addedLb(total: number, insideLb: number): number {
+  if (total < insideLb * 0.6) return roundTo(total, 0.1);
+  const lb = Math.max(0, total - insideLb);
+  return near(lb, 1) ? Math.round(lb) : near(lb, 2.5) ? roundTo(lb, 2.5) : roundTo(lb, 5);
+}
+
+// Pull-up rows as body weight of that day + added weight, with 1RM and volume to match
+export function onDayWeight(rows: FitnessRow[], bodyWeightRows: FitnessRow[]): FitnessRow[] {
+  return rows.map(row => {
+    const day = bodyWeightOn(bodyWeightRows, row.workout_date);
+    const inside = bodyInside(row, day);
+    const sets = parseSets(row).map(s => ({ ...s, lb: day + addedLb(s.lb, inside) }));
+    if (!(day > 0) || !sets.length) return row;
+    const best = Math.max(0, ...sets.filter(s => s.type !== 'warm-up' && s.reps <= 10).map(s => epley(s.lb, s.reps)));
+    const oneRm = best || Number(row.one_rep_max_lbs) || 0;
+    return {
+      ...row,
+      raw_logs: sets.map(s => `${toKg(s.lb)}x${s.reps}`).join(','),
+      one_rep_max_lbs: Math.round(oneRm * 100) / 100,
+      one_rep_max_kg: Math.round(toKg(oneRm) * 100) / 100,
+      total_volume_lbs: Math.round(sets.reduce((n, s) => n + s.lb * s.reps, 0) * 100) / 100,
+      body_lb: day,
+      shown_lb: inside,
+      stored: row,
+    };
+  });
+}
+
+// A set's weight for lists: pull-ups show the added weight ("+50"), everything else the load ("210")
+export const setWeight = (row: FitnessRow, lb: number): string =>
+  row.body_lb ? `+${Math.round((lb - row.body_lb) * 10) / 10}` : String(Math.round(lb));
+
 // --- Main lifts ---
 
 export type Phase = 1 | 2 | 3 | 4 | 'deload';
@@ -258,26 +327,33 @@ function warmupsFor(topLb: number, isPullUp: boolean, bodyWeightLb: number) {
   return sets.filter((s, i) => i === 0 || (s.lb > sets[i - 1].lb && s.lb < topLb));
 }
 
-function prescribe(E: number, phase: Phase, step: number) {
+// bodyLb (pull-ups, else 0): only the added weight can be loaded, so that is what gets rounded to the step. shownLb: the
+// body weight the plates were worked out with. For past sessions that can be an older weigh-in; a later one for the
+// same day must not turn "did what it said" into a miss.
+function prescribe(E: number, phase: Phase, step: number, bodyLb: number, shownLb = bodyLb) {
+  const load = (lb: number) => bodyLb + (bodyLb ? Math.max(0, roundTo(lb - shownLb, step)) : roundTo(lb, step));
   const reps = phase === 'deload' ? DELOAD.reps : WAVE_REPS[phase - 1];
   const raw = phase === 'deload' ? E * DELOAD.pct : E / (1 + (reps + 1) / 30);
-  const lb = roundTo(raw, step);
+  const lb = load(raw);
   return {
     top: { lb, reps },
-    backoff: { sets: phase === 'deload' ? DELOAD.backoffSets : BACKOFF.sets, reps: BACKOFF.reps, lb: roundTo(lb * BACKOFF.pct, step) },
+    backoff: { sets: phase === 'deload' ? DELOAD.backoffSets : BACKOFF.sets, reps: BACKOFF.reps, lb: load(lb * BACKOFF.pct) },
   };
 }
 
+// shownLb: only for a past session's target, see prescribe.
 // projectNextWeek: plan the week after the current one, assuming every remaining top set this week is hit
-export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: number, projectNextWeek = false): MainLiftPlan | null {
+export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: number, projectNextWeek = false, shownLb = bodyWeightLb): MainLiftPlan | null {
   const isPullUp = name === 'Weighted Pull-Up';
   const step = 5;
+  const bodyNow = isPullUp ? bodyWeightLb : 0;
   const sessions = datedRows(rows).map(r => {
-    const sets = workingSets(r).map(s => ({ ...s, lb: isPullUp ? pullUpTotal(s.lb, bodyWeightLb) : s.lb }));
+    const body = isPullUp ? r.body_lb ?? bodyWeightLb : 0;
+    const sets = workingSets(r).map(s => ({ ...s, lb: isPullUp ? pullUpTotal(s.lb, body) : s.lb }));
     const top = sets.reduce<LoggedSet | null>((best, s) => (!best || s.lb > best.lb || (s.lb === best.lb && s.reps > best.reps) ? s : best), null);
     const best = Math.max(0, ...sets.filter(s => s.reps <= 10).map(s => epley(s.lb, s.reps)));
-    return { date: r.workout_date, top, best };
-  }).filter((s): s is { date: string; top: LoggedSet; best: number } => !!s.top);
+    return { date: r.workout_date, body, shown: r.shown_lb ?? body, top, best };
+  }).filter((s): s is { date: string; body: number; shown: number; top: LoggedSet; best: number } => !!s.top);
   if (sessions.length === 0) return null;
 
   // Calibrate from the best set in the 30 days before the plan started (or the first session after it)
@@ -322,7 +398,7 @@ export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: num
     const block = slots.slice(i, i + SESSIONS_PER_WEEK);
     for (const s of block) {
       if (phase === 'deload' || s.date < PLAN_START) continue;
-      const { top } = prescribe(E, phase, step);
+      const { top } = prescribe(E, phase, step, s.body, s.shown);
       const did = epley(s.top.lb, s.top.reps);
       // 0.5% slack: kg-rounded logs (264.6 lb for 265) shouldn't count as misses
       if (did >= epley(top.lb, top.reps) * 0.995) {
@@ -335,7 +411,7 @@ export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: num
         const nearMiss = s.top.lb >= top.lb * 0.995 && s.top.reps === top.reps - 1;
         E = Math.max(did, best60 * (nearMiss ? 0.975 : 0.95));
         misses += 1;
-        reason = `Missed on ${s.date} (${Math.round(s.top.lb)}×${s.top.reps} vs ${top.lb}×${top.reps}): max reset.`;
+        reason = `Missed on ${s.date} (${Math.round(s.top.lb)}×${s.top.reps} vs ${Math.round(top.lb)}×${top.reps}): max reset.`;
       }
       eHistory.push({ date: s.date, E });
     }
@@ -347,7 +423,7 @@ export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: num
   if (projectNextWeek) {
     if (phase !== 'deload') {
       for (let k = slots.length % SESSIONS_PER_WEEK; k < SESSIONS_PER_WEEK; k++) {
-        const { top } = prescribe(E, phase, step);
+        const { top } = prescribe(E, phase, step, bodyNow);
         E = Math.max(E + BUMP_LB[name], epley(top.lb, top.reps));
       }
       misses = 0;
@@ -356,7 +432,7 @@ export function planMainLift(name: string, rows: FitnessRow[], bodyWeightLb: num
     reason = 'Projected: assumes every top set this week is hit.';
   }
 
-  const { top, backoff } = prescribe(E, phase, step);
+  const { top, backoff } = prescribe(E, phase, step, bodyNow, shownLb);
   const last = sessions[sessions.length - 1];
   return {
     kind: 'main', name, phase, cycle, estMaxLb: E, top, backoff, warmups: warmupsFor(top.lb, isPullUp, bodyWeightLb), rest: isPullUp ? REST.pullUp : REST.main, isPullUp, bodyWeightLb, reason,

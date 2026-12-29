@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LineChart, StickyNote, Gauge, Check, Plus, Trash2, X, Cloud, CloudOff, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { mediaFor, displayName } from '../lib/exerciseMedia';
-import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, parseSets, localToday, effortCheck, effortNote } from '../lib/gymPlan';
+import { FitnessRow, MainLiftPlan, AccessoryOption, LoggedSet, addedLb, bodyInside, bodyWeightOn, parseSets, localToday, effortCheck, effortNote } from '../lib/gymPlan';
 import { RestBar } from './RestBar';
 import { setRest, startRest } from '../lib/restTimer';
 import { NoteHistory, pastNotes } from './ExerciseNotes';
@@ -127,8 +127,10 @@ export function WorkoutSession({ dayId, dayIndex, dayName, plans, extraNames, hi
     const types = row.set_types ? row.set_types.split(',') : [];
     const sets = parseSets(row);
     const maxLb = Math.max(0, ...sets.map(s => s.lb));
+    // Pull-ups: added weight, whichever weigh-in the row was saved with (today's may have synced since)
+    const inside = isPullUp ? bodyInside(row, bodyWeightOn(history['Body Weight'] || [], row.workout_date) || bodyWeightLb) : 0;
     return sets.map((s, i) => ({
-      lb: isPullUp ? (s.lb >= bodyWeightLb * 0.6 ? Math.round(s.lb - bodyWeightLb) : Math.round(s.lb)) : Math.round(s.lb * 10) / 10,
+      lb: isPullUp ? addedLb(s.lb, inside) : Math.round(s.lb * 10) / 10,
       reps: s.reps,
       type: ((types[i] as SetType) || (row.set_types || s.lb >= maxLb * 0.75 ? 'default' : 'warm-up')) as SetType,
       done: true,

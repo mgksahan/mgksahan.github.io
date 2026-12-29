@@ -9,12 +9,11 @@ import { ExerciseHistory, DRAWER } from './ExerciseHistory';
 import { Label, fade, num } from './appkit';
 import { GYM, GLASS, INSET, ACTIVE, Glow, Pill, SetMark, pillCls, setTone } from './gymkit';
 import { EditButton, RowEditing, SetEditor } from './SetEditor';
-import { bodyWeightOn } from '../lib/editRow';
 import { displayName, mediaFor } from '../lib/exerciseMedia';
 import { SHORT_NAME, STANDARDS, TIER_BAR, TIER_TEXT, overallRank, rankOf } from '../lib/strengthStandards';
 import {
   FitnessRow, MAIN_LIFTS, PLAN_START, Routine, RoutineDay, accessorySets, assignedSessions, localToday,
-  parseSets, planAccessoryOptions, planMainLift, workingSets,
+  parseSets, planAccessoryOptions, planMainLift, setWeight, workingSets,
 } from '../lib/gymPlan';
 
 type Detail =
@@ -149,7 +148,7 @@ function SetChips({ row }: { row: FitnessRow }) {
     <div className="flex flex-wrap gap-1.5">
       {parseSets(row).map((s, i) => (
         <span key={i} className={`${pillCls(setTone(s.type))} text-xs ${s.type === 'default' ? 'text-zinc-100' : ''}`} style={num}>
-          {Math.round(s.lb)}×{s.reps} <SetMark type={s.type} />
+          {setWeight(row, s.lb)}×{s.reps} <SetMark type={s.type} />
         </span>
       ))}
     </div>
@@ -498,7 +497,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
         <ExerciseHistory drawer name={detail.name} rows={history[detail.name] || []} bodyWeightRows={history['Body Weight'] || []} onClose={() => setDetail(null)} editing={editing} />
       )}
       {detail?.kind === 'session' && byDate.get(detail.date) && (
-        <SessionDetail key={detail.date} editing={editing} bodyWeightRows={history['Body Weight'] || []} session={byDate.get(detail.date)!} routine={routine} onClose={() => setDetail(null)} onLift={name => setDetail({ kind: 'lift', name })} />
+        <SessionDetail key={detail.date} editing={editing} session={byDate.get(detail.date)!} routine={routine} onClose={() => setDetail(null)} onLift={name => setDetail({ kind: 'lift', name })} />
       )}
       {detail?.kind === 'muscle' && (
         <MuscleDetail muscle={detail.muscle} sessions={sessions} thisMonday={thisMonday} onClose={() => setDetail(null)} onLift={name => setDetail({ kind: 'lift', name })} />
@@ -513,7 +512,7 @@ export function GymOverview({ history, planHistory, bodyWeightLb, routine, nextD
 
 // --- Detail panels ---
 
-function SessionDetail({ session, routine, editing, bodyWeightRows, onClose, onLift }: { editing: RowEditing; bodyWeightRows: FitnessRow[]; session: Session; routine: Routine; onClose: () => void; onLift: (name: string) => void }) {
+function SessionDetail({ session, routine, editing, onClose, onLift }: { editing: RowEditing; session: Session; routine: Routine; onClose: () => void; onLift: (name: string) => void }) {
   const day = session.day ? routine.days.find(d => Number(d.day_index) === session.day) : null;
   const [open, setOpen] = useState<string | null>(null);   // exercise being edited
   const order = day ? day.exercises.map(e => e.name.trim()) : [];
@@ -545,7 +544,7 @@ function SessionDetail({ session, routine, editing, bodyWeightRows, onClose, onL
               {r.notes && <p className="text-[12px] text-zinc-400 italic border-l-2 border-emerald-300/30 pl-2">“{r.notes}”</p>}
             </RowButton>
             {open === r.exercise_name
-              ? <SetEditor row={r} bodyWeightLb={bodyWeightOn(bodyWeightRows, r.workout_date)} editing={editing} onClose={() => setOpen(null)} />
+              ? <SetEditor row={r.stored ?? r} bodyWeightLb={r.body_lb ?? 0} editing={editing} onClose={() => setOpen(null)} />
               : <div className="flex justify-end"><EditButton row={r} editing={editing} onClick={() => setOpen(r.exercise_name)} label={`Edit ${displayName(r.exercise_name)}`} /></div>}
           </li>
         ))}

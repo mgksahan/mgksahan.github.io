@@ -1,4 +1,4 @@
-import { FitnessRow, LB_PER_KG } from './gymPlan';
+import { FitnessRow, LB_PER_KG, PULL_UP, addedLb, bodyInside } from './gymPlan';
 import { LogPayload, SetType, lbToKg } from './offlineLog';
 
 // Fixing a session after it was logged. A day's exercise is one cloud row (see docs/gym-app.md), so an edit rebuilds the
@@ -10,22 +10,14 @@ export interface EditSet {
   lb: string;          // as typed. Pull-ups: added weight, when the row holds total load
   reps: string;
   type: SetType;
-  offsetLb: number;    // body weight inside the stored weight (pull-ups only, else 0)
+  offsetLb: number;    // body weight inside the stored weight (pull-ups only, else 0): the one it was logged with
   stored?: { kg: string; lb: string };   // what the row held; missing for a set added in the editor
 }
 
-const PULL_UP = 'Weighted Pull-Up';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-// Body weight on a day: the latest weigh-in on or before it (the first one before any), 0 when there are none
-export function bodyWeightOn(rows: FitnessRow[], date: string): number {
-  const all = rows.filter(r => /^\d{4}-\d{2}-\d{2}/.test(r.workout_date) && Number(r.one_rep_max_lbs) > 0)
-    .sort((a, b) => a.workout_date.localeCompare(b.workout_date));
-  const upTo = all.filter(r => r.workout_date.slice(0, 10) <= date.slice(0, 10));
-  return Number((upTo[upTo.length - 1] ?? all[0])?.one_rep_max_lbs) || 0;
-}
-
 export function editSets(row: FitnessRow, bodyWeightLb: number): EditSet[] {
+  const inside = row.exercise_name === PULL_UP ? bodyInside(row, bodyWeightLb) : 0;
   const types = row.set_types ? row.set_types.split(',') : [];
   const sets = (row.raw_logs || '').split(',').map((s, i) => {
     const [kg, reps] = s.split('x');
@@ -33,8 +25,8 @@ export function editSets(row: FitnessRow, bodyWeightLb: number): EditSet[] {
   }).filter(s => s.reps > 0);
   const max = Math.max(0, ...sets.map(s => s.lb));
   return sets.map(s => {
-    const offsetLb = row.exercise_name === PULL_UP && bodyWeightLb > 0 && s.lb >= bodyWeightLb * 0.6 ? bodyWeightLb : 0;
-    const lb = String(Math.round(Math.max(0, s.lb - offsetLb) * 10) / 10);
+    const offsetLb = inside > 0 && s.lb >= inside * 0.6 ? inside : 0;
+    const lb = String(offsetLb ? addedLb(s.lb, offsetLb) : Math.round(s.lb * 10) / 10);
     // Rows from before set types were stored: light sets count as warm-ups, like everywhere else
     const type = (s.type || (row.set_types || s.lb >= max * 0.75 ? 'default' : 'warm-up')) as SetType;
     return { lb, reps: String(s.reps), type, offsetLb, stored: { kg: s.kg, lb } };
