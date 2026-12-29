@@ -83,7 +83,11 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - Logging the same exercise in two sessions on one day shares one row. `WorkoutSession` keeps earlier sets
   as `base` and appends to them without altering their stored values.
 - The Jefit sync replaces rows it owns but skips `source = peak`.
-- Pull-ups are stored as **total load** (body + added). The logging screen shows added weight.
+- Pull-ups are stored as **total load** (body + added), and the body part is whatever weigh-in had synced when the set was logged. Don't
+  subtract another day's weigh-in from it. `onDayWeight` (`gymPlan.ts`) re-bases every session when reading: added weight as it was on the belt,
+  on **that day's** weigh-in (no weigh-in that day: the last one before it). The plan, charts, lists and the hub trend use those rows; stored
+  rows stay as they are, and editing works on `row.stored`. Pull-up targets round the **added** weight to 5 lb, not the total.
+- `/gym` asks for a Renpho sync on opening when today has no weigh-in yet (owner, at most every 30 minutes); the scheduled one runs at 23:00 UTC.
 - Rows are read from `GET /me/fitness` and are private to each person. `POST /fitness` needs the Gym section and replaces the whole row, so retrying is safe. Notes need the `notes` field
   (backend change applied 2026-11).
 - **Editing a logged session** (`editRow.ts`; Android port in `GymLog.kt`, change them together) rebuilds the whole row: weight, reps, set type,

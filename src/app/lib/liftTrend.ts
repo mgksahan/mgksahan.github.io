@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiService } from '../../apiService';
-import { workingSets, epley, LB_PER_KG, type FitnessRow } from './gymPlan';
+import { workingSets, epley, onDayWeight, LB_PER_KG, PULL_UP, type FitnessRow } from './gymPlan';
 import { SHORT_NAME } from './strengthStandards';
 
 // Strength trend for the /app hub: is each key lift getting stronger over its last few sessions?
 // Lifts: the ranked compound lifts (bench, squat, barbell row) plus weighted pull-ups.
-// Per session: best estimated 1RM (Epley) over working sets. Pull-ups are total load (body + added); old rows that
-// logged added weight only get the nearest body weight added (same rule as gymPlan's pullUpTotal).
+// Per session: best estimated 1RM (Epley) over working sets. Pull-ups are that day's body weight + the
+// added weight (gymPlan's onDayWeight).
 // Trend: least-squares slope across the last N sessions, as % of their mean per session, times (N-1) = the
 // fitted change over the window. Within ±1% counts as flat.
 
@@ -60,23 +60,15 @@ export function useLiftRows(): Record<string, Slim[]> {
   return rows;
 }
 
-// Body weight (kg) on or before a date, else the earliest known; weights sorted oldest first
-function bodyLbAt(weights: { date: string; kg: number }[], date: string): number {
-  if (!weights.length) return 0;
-  let w = weights[0].kg;
-  for (const x of weights) { if (x.date <= date) w = x.kg; else break; }
-  return w * LB_PER_KG;
-}
-
 export function sessionE1RMs(name: string, rows: Slim[], weights: { date: string; kg: number }[]): { date: string; e1rm: number }[] {
-  const pull = name === 'Weighted Pull-Up';
+  const weighIns = weights.map(w => ({ exercise_name: 'Body Weight', workout_date: w.date, one_rep_max_lbs: w.kg * LB_PER_KG }));
+  const based = name === PULL_UP ? onDayWeight(rows as FitnessRow[], weighIns) : rows;
   const byDate = new Map<string, number>();
-  for (const r of rows) {
-    const bw = pull ? bodyLbAt(weights, r.workout_date) : 0;
+  for (const r of based) {
     // Epley gets loose past ~12 reps; use those sets only when nothing heavier was done
     const sets = workingSets(r as FitnessRow);
     const pool = sets.some(s => s.reps <= 12) ? sets.filter(s => s.reps <= 12) : sets;
-    const best = Math.max(0, ...pool.map(s => epley(pull && bw && s.lb < bw * 0.6 ? s.lb + bw : s.lb, s.reps)));
+    const best = Math.max(0, ...pool.map(s => epley(s.lb, s.reps)));
     if (best > 0) byDate.set(r.workout_date, Math.max(best, byDate.get(r.workout_date) || 0));
   }
   return [...byDate].sort((a, b) => a[0].localeCompare(b[0])).map(([date, e1rm]) => ({ date, e1rm }));
