@@ -103,7 +103,7 @@ A row holds: `raw_logs` (`"kgxreps,kgxreps"`, always **kg**), `set_types` (same 
 - **Which day a session was** is inferred, not stored: `assignedSessions()` looks at main lifts per date
   (bench = Day 1/4, squat + pull-up = Day 2/5, accessory-day lifts = Day 3). `nextDayIndex` follows from it.
 - **Main lifts** (bench, squat, weighted pull-up): top set + back-offs on a 4-week wave; estimated max replayed
-  from history; deload every 4th cycle or after two misses. A miss floors the max at 95% of the 60-day best, or 97.5% when it was one rep short at the target weight. **Accessories**: double progression, 8-12 reps.
+  from history; deload every 4th cycle or after two misses. A miss floors the max at 95% of the 60-day best, or 97.5% when it was one rep short at the target weight. **Accessories**: double progression, 8-12 reps, from the heaviest weight done for 8+ reps in two sets over the last 3 sessions (warm-ups, drop sets and heavy low-rep sets don't set it). Rep targets aim for one more than last time; weight goes up when every set hits 12, or a step early when the 5-session trend is rising and the other sets are strong enough.
   Barbell accessories snap to 5 lb. Back-offs never drive progression; the top set does.
 - **Effort indicator** (display only, no rule change; `effortCheck` / `effortTrend` in `gymPlan.ts`): tag the top set
   F (failure: tap the set number until it shows F) to mean "that was my last rep". A tagged top set shows a line under the
