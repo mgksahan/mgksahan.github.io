@@ -34,6 +34,7 @@ export function RootLayout() {
     const isDiary = location.pathname.startsWith('/diary');
     const isTrackPage = location.pathname.startsWith('/app/time') || location.pathname.startsWith('/app/organizer') || location.pathname.startsWith('/track');
     const isFood = location.pathname.startsWith('/app/food');
+    const isShopping = location.pathname.startsWith('/app/shopping');
     let manifest = document.querySelector("link[rel='manifest']") as HTMLLinkElement | null;
 
     const setDefaultFavicons = () => {
@@ -105,6 +106,14 @@ export function RootLayout() {
         document.head.appendChild(manifest);
       }
       manifest.href = '/food_manifest.json';
+    } else if (isShopping) {
+      setSingleFavicon('/shopping_icon_192.png', '/shopping_icon_180.png');
+      if (!manifest) {
+        manifest = document.createElement('link');
+        manifest.rel = 'manifest';
+        document.head.appendChild(manifest);
+      }
+      manifest.href = '/shopping_manifest.json';
     } else if (isDiary) {
       setSingleFavicon('/favicon-black.svg', '/diary_icon.png');
       if (!manifest) {
@@ -125,7 +134,7 @@ export function RootLayout() {
     }
 
     // The name an iPhone suggests when adding the page to the Home Screen
-    const appName = isFood ? 'Food' : isTrackPage ? 'Organizer' : isDiary ? 'Diary' : 'Fitness';
+    const appName = isFood ? 'Food' : isShopping ? 'Shopping' : isTrackPage ? 'Organizer' : isDiary ? 'Diary' : 'Fitness';
     document.querySelector("meta[name='apple-mobile-web-app-title']")?.setAttribute('content', appName);
 
     // Register PWA service worker with scoped path matching
@@ -134,7 +143,7 @@ export function RootLayout() {
         navigator.serviceWorker.register('/sw.js', { scope: '/gym/' })
           .then((reg) => console.log('Fitness PWA SW registered:', reg.scope))
           .catch((err) => console.error('Fitness PWA SW registration failed:', err));
-      } else if (isTrackPage || isFood) {
+      } else if (isTrackPage || isFood || isShopping) {
         navigator.serviceWorker.register('/sw.js', { scope: '/app/' })
           .then((reg) => console.log('Track PWA SW registered:', reg.scope))
           .catch((err) => console.error('Track PWA SW registration failed:', err));

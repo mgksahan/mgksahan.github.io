@@ -14,6 +14,7 @@ const INFO: Record<Section, { name: string; what: string; color: string }> = {
   food: { name: 'Food', what: 'Calories, recipes and body weight', color: ACC.food },
   organizer: { name: 'Organizer', what: 'Tasks, board, calendar and timer', color: ACC.org },
   gym: { name: 'Gym', what: 'Workouts and progress', color: ACC.gym },
+  shopping: { name: 'Shopping', what: 'Their own shopping list', color: ACC.shop },
 };
 
 export function PeoplePage() {

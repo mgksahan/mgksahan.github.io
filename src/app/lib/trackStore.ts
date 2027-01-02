@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { apiService } from '../../apiService';
 import { linkOutingChanges } from './outings.mjs';
+import type { ShopItem } from './shopping.mjs';
 
 // Time tracker data. Everything is saved in localStorage first, so the timer responds instantly and
 // works offline. Each task, time entry, the running timer and the settings is one item in the cloud
@@ -83,6 +84,7 @@ export interface TrackState {
   recipes: Record<string, Recipe>;
   burn: Record<string, Burn>;
   foodGoal: FoodGoal | null;
+  shop: Record<string, ShopItem>;   // shopping list: one item per product, see lib/shopping.mjs
   tasks: Record<string, Task>;
   outings: Record<string, Outing>;
   cards: Record<string, Card>;
@@ -90,14 +92,14 @@ export interface TrackState {
   timer: TimerDoc;
   settings: SettingsDoc;
 }
-type Kind = 'task' | 'card' | 'entry' | 'timer' | 'settings' | 'outing' | 'food' | 'foodgoal' | 'burn' | 'recipe';
+type Kind = 'task' | 'card' | 'entry' | 'timer' | 'settings' | 'outing' | 'food' | 'foodgoal' | 'burn' | 'recipe' | 'shop';
 interface Pending { kind: Kind; id: string; op: 'put' | 'delete'; data?: unknown; updatedAt: number }
 export interface SyncStatus { pending: number; syncing: boolean; error: string | null; lastSync: number | null }
 
 const KEY = 'track_state_v1';
 
 const emptyState = (): TrackState => ({
-  tasks: {}, cards: {}, entries: {}, outings: {}, food: {}, recipes: {}, burn: {}, foodGoal: null,
+  tasks: {}, cards: {}, entries: {}, outings: {}, food: {}, recipes: {}, burn: {}, foodGoal: null, shop: {},
   timer: { timer: null, block: { acc: 0, since: null }, brk: null, updatedAt: 0 },
   settings: { focus: 25, brk: 5, days: {}, updatedAt: 0 },
 });
@@ -716,6 +718,25 @@ const currentFood = () => {
 /** Food entries (by id), the goal and exercise burn (by date); re-renders only when food data changes. */
 export const useFood = () => useSyncExternalStore(subscribe, currentFood);
 
+// --- shopping list ---
+export function saveShop(item: ShopItem) {
+  const next = { ...item, updatedAt: now() };
+  state = { ...state, shop: { ...state.shop, [item.id]: next } };
+  delete dead[sk('shop', item.id)];
+  enqueue({ kind: 'shop', id: item.id, op: 'put', data: next, updatedAt: next.updatedAt });
+}
+export function removeShop(id: string) {
+  const { [id]: _gone, ...rest } = state.shop;
+  const at = now();
+  state = { ...state, shop: rest };
+  dead[sk('shop', id)] = at;
+  enqueue({ kind: 'shop', id, op: 'delete', updatedAt: at });
+}
+export const currentShop = () => state.shop;
+/** Every product by id, on the list or bought before; re-renders only when one changes. */
+export const useShop = () => useSyncExternalStore(subscribe, currentShop);
+export const currentTasks = () => state.tasks;
+
 // --- sync ---
 interface Remote { kind: Kind; id: string; data?: any; deleted?: boolean; updatedAt: number }
 
@@ -728,6 +749,7 @@ function localStamp(kind: Kind, id: string): number | undefined {
   if (kind === 'recipe') return state.recipes[id]?.updatedAt;
   if (kind === 'foodgoal') return state.foodGoal?.updatedAt;
   if (kind === 'burn') return state.burn[id]?.updatedAt;
+  if (kind === 'shop') return state.shop[id]?.updatedAt;
   if (kind === 'timer') return state.timer.updatedAt || undefined;
   return state.settings.updatedAt || undefined;
 }
@@ -749,6 +771,7 @@ function applyRemote(items: Remote[]) {
       if (r.kind === 'recipe') { const { [r.id]: _g, ...rest } = next.recipes; next = { ...next, recipes: rest }; }
       if (r.kind === 'foodgoal') next = { ...next, foodGoal: null };
       if (r.kind === 'burn') { const { [r.id]: _g, ...rest } = next.burn; next = { ...next, burn: rest }; }
+      if (r.kind === 'shop') { const { [r.id]: _g, ...rest } = next.shop; next = { ...next, shop: rest }; }
     } else if (r.data) {
       delete dead[key];
       const val = { ...r.data, updatedAt: r.updatedAt };
@@ -760,6 +783,7 @@ function applyRemote(items: Remote[]) {
       if (r.kind === 'recipe') next = { ...next, recipes: { ...next.recipes, [r.id]: { ...val, id: r.id, familyId: val.familyId || r.id, ingredients: Array.isArray(val.ingredients) ? val.ingredients : [] } } };
       if (r.kind === 'foodgoal') next = { ...next, foodGoal: val };
       if (r.kind === 'burn') next = { ...next, burn: { ...next.burn, [r.id]: { ...val, date: val.date || r.id } } };
+      if (r.kind === 'shop') next = { ...next, shop: { ...next.shop, [r.id]: { ...val, id: r.id } } };
       if (r.kind === 'timer') next = { ...next, timer: { ...emptyState().timer, ...val } };
       if (r.kind === 'settings') next = { ...next, settings: { ...emptyState().settings, ...val } };
     }

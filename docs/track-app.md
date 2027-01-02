@@ -45,6 +45,8 @@ It installs as an app named "Organizer" (Chrome/Edge: Install button in the card
 **Pomodoro ring.** `Ring` in TrackPage shows the focus block time left (block length from the Block setting; hidden when Block is Off). It is in the timer card and in the floating window.
 **Floating timer.** The PiP button in the timer card opens a Document Picture-in-Picture mini window (activity, time, pause/play; Chrome/Edge only). Once used, it also opens by itself when you leave the tab while tracking (browser permitting: needs the `enterpictureinpicture` media action or a user gesture) and closes when you return. Right-click the button to turn it off (`track_float` in localStorage).
 
+**Shopping trip.** A trip planned on the shopping list (`/app/shopping`) is one normal task whose id starts `shop_`. Its row links to the list (`TripLink`), and finishing the shopping ticks it. See `docs/shopping-app.md`.
+
 ## Data flow
 
 ```mermaid

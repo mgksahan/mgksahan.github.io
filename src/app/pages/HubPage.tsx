@@ -5,6 +5,7 @@ import { useAuth, type Section } from '../context/AuthContext';
 import { apiService } from '../../apiService';
 import { useTrack, useFood, startSync, toggleTaskDone, earnedPts, taskPts, type TrackState, type Cat, type Task, type Burn } from '../lib/trackStore';
 import { Glass, Label, Big, PanelHead, Ring, Spark, Bars, Meter, Delta, Empty, ACC, fade, num } from '../components/appkit';
+import { ShoppingStrip, TripLink } from '../components/shopkit';
 import { ThemeLink } from '../components/ThemeLink';
 import { useStrengthTrend, TREND_SESSIONS, type Dir, type LiftTrend, type StrengthTrend } from '../lib/liftTrend';
 import { computeTargets, sum, todayKey, addDays, ymd, parseYmd, activeFor, dayFraction, weighInsFromFitness, type Weigh } from '../lib/food';
@@ -118,6 +119,7 @@ function TaskRow({ t, today }: { t: Task; today: string }) {
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CATS[t.cat].dot}`} />
       <span className="text-zinc-200 truncate">{t.title}</span>
       <span className="ml-auto flex shrink-0 items-center gap-2">
+        <TripLink t={t} />
         <PtsBadge pts={taskPts(t)} />
         <span className={`w-[52px] text-right text-[11.5px] ${late ? 'text-rose-300' : isToday ? 'text-zinc-300' : 'text-zinc-500'}`} style={num}>{when}</span>
       </span>
@@ -592,6 +594,7 @@ function PhoneView({ d, now, can }: { d: HubData; now: number; can: Can }) {
           <Bars values={lastDays(7, d.today).map(k => d.food.burn[k]?.steps ?? 0)} color={ACC.body} height={20} />
         </Tile>
       </div>
+      {can('shopping') && <ShoppingStrip />}
       {can('organizer') && <Glass className="px-4 py-3">
         <div className="flex items-center"><Label>Up next</Label><Link to="/app/time" className="ml-auto text-[12px] text-zinc-500! no-underline">All tasks</Link></div>
         {d.next.length === 0
@@ -624,6 +627,7 @@ export function Hub({ name, can = () => true, owner }: { name?: string; can?: Ca
             <WeightHero d={d} />
             {can('organizer') && <FocusHero d={d} />}
           </div>
+          {can('shopping') && <ShoppingStrip />}
           <div className="grid grid-cols-3 2xl:grid-cols-4 gap-4 items-stretch">
             {can('organizer') && <OrganizerPanel d={d} now={now} />}
             {can('food') && <FoodPanel d={d} />}
@@ -636,12 +640,12 @@ export function Hub({ name, can = () => true, owner }: { name?: string; can?: Ca
   );
 }
 
-const HOME: Record<Section, string> = { food: '/app/food', organizer: '/app/time', gym: '/gym' };
+const HOME: Record<Section, string> = { food: '/app/food', organizer: '/app/time', gym: '/gym', shopping: '/app/shopping' };
 
 export function HubPage() {
   const { isAdmin, user, can, sections, logout } = useAuth();
   const only = sections.length === 1 ? sections[0] : null;
-  const hasOrganizer = can('organizer'), syncs = !only && (hasOrganizer || can('food'));
+  const hasOrganizer = can('organizer'), syncs = !only && (hasOrganizer || can('food') || can('shopping'));
   useEffect(() => { if (syncs) return startSync({ hasOrganizer }); }, [syncs, hasOrganizer]);
 
   if (only) return <Navigate to={HOME[only]} replace />;
