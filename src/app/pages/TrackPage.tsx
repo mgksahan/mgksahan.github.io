@@ -7,6 +7,7 @@ import { BoardTab } from './TrackBoard';
 import { RecurringTab } from './TrackRecurring';
 import { PtsBadge, PtsPicker } from './TrackPoints';
 import { ThemeLink } from '../components/ThemeLink';
+import { TripLink } from '../components/shopkit';
 import { ACC, Big, fade, num } from '../components/appkit';
 import {
   Cat, NEXT_CAT, MIN_ENTRY_MS, MIN_LISTED_MS, setActivityCat, Task, Entry, Segment, TrackState, useTrack, useTrackSync, startSync, syncNow,
@@ -601,6 +602,7 @@ function TaskRow({ t, totals, onToggle, onTrack, epic }: { t: Task; totals: Tota
           {!t.done && <button onClick={() => { const k = Object.keys(REPEATS) as Repeat[]; const i = t.repeat ? k.indexOf(t.repeat) : -1; setTaskRepeat(t, i + 1 < k.length ? k[i + 1] : undefined); }} title="Repeat: click to cycle (manage them in the Recurring tab). A new one is made each day it is due." className={`inline-flex items-center gap-1 text-xs hover:text-white! ${t.repeat ? 'text-cyan-300/80!' : 'text-zinc-500!'}`}><Repeat2 size={11} />{t.repeat ? REPEATS[t.repeat] : 'Repeat'}</button>}
           {t.done && t.repeat && <span className="inline-flex items-center gap-1 text-cyan-300/80"><Repeat2 size={11} />{REPEATS[t.repeat]}</span>}
           {logged > 0 && <span>{fmtDur(logged)} logged</span>}
+          <TripLink t={t} />
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0 max-sm:basis-full max-sm:pl-8">
@@ -929,6 +931,7 @@ function DayTask({ t, logged, onToggle, onTrack, epic }: { t: Task; logged: numb
           {t.repeat && <span className="inline-flex items-center gap-1 text-cyan-300/70"><Repeat2 size={10} />{REPEATS[t.repeat]}</span>}
           {t.missed && <span className="text-red-300/80">Not done</span>}
           {logged > 0 && <span>{fmtDur(logged)}</span>}
+          <TripLink t={t} />
           {!t.done && <button onClick={() => onTrack(t)} className={`${a} hover:text-cyan-300!`}>Track</button>}
           {!t.done && t.repeat && <button onClick={() => markNotDone(t)} className={`${a} hover:text-red-300!`}>Not done</button>}
         </div>

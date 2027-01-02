@@ -12,6 +12,7 @@ export const num = { fontVariantNumeric: 'tabular-nums' } as const;
 // `good` and `late` have a meaning, so they stay green and red whatever the section colours are.
 export const ACC = {
   org: 'var(--acc-org,#67e8f9)', food: 'var(--acc-food,#fcd34d)', body: 'var(--acc-body,#c4b5fd)', gym: 'var(--acc-gym,#6ee7b7)',
+  shop: 'var(--color-orange-300,#fdba74)',
   protein: 'var(--color-rose-300,#fda4af)', carbs: 'var(--color-sky-300,#7dd3fc)', fat: 'var(--color-orange-300,#fdba74)',
   good: 'var(--color-mint-300,#6ee7b7)', late: 'var(--color-rose-300,#fda4af)',
 };

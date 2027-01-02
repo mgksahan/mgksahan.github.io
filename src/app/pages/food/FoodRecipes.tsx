@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, Plus, Trash2, Search, Archive, ArchiveRestore, Pencil, Utensils } from 'lucide-react';
+import { ChevronLeft, Plus, Trash2, Search, Archive, ArchiveRestore, Pencil, ShoppingBasket, Utensils } from 'lucide-react';
 import { Meal, Portion, Recipe, RecipeIngredient, archiveRecipe, saveRecipe, saveRecipeVersion, uid, useRecipes } from '../../lib/trackStore';
 import { MEALS, MEAL_LABEL, Totals, familyOf, latestRecipes, portionEntry, portionFraction, recipeTotals, todayKey, versionsOf } from '../../lib/food';
 import { card, field, btnPrimary, btnGhost, label, tag, fmtN, fmtDay, h2Style, useIsDesktop } from './ui';
 import { Card } from './Card';
 import { useFoodLog } from './foodLog';
+import { RecipeToList, useCanShop } from '../../components/shopkit';
 import { ACC, Empty, num as tnum } from '../../components/appkit';
 
 // Recipes tab: batch recipes made of ingredients; log a portion of one as a normal food entry (a snapshot with recipeId).
@@ -99,6 +100,8 @@ function MacroCells({ t, title }: { t: Totals; title: string }) {
 }
 
 function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Record<string, Recipe>; day: string; setOpenId: (id: string | null) => void; onEdit: (mode: 'version' | 'fix') => void }) {
+  const [shopping, setShopping] = useState(false);
+  const canShop = useCanShop();
   const [logging, setLogging] = useState(false);
   const [logged, setLogged] = useState<string | null>(null);
   const versions = versionsOf(all, familyOf(r));
@@ -163,7 +166,9 @@ function RecipeDetail({ r, all, day, setOpenId, onEdit }: { r: Recipe; all: Reco
         </div>
       )}
 
+      {shopping && <RecipeToList r={r} onClose={() => setShopping(false)} />}
       <div className="flex flex-wrap gap-2">
+        {canShop && <button className={`${btnGhost} inline-flex items-center gap-1`} onClick={() => setShopping(true)}><ShoppingBasket size={13} />Add to shopping list</button>}
         <button className={`${btnGhost} inline-flex items-center gap-1`} onClick={() => onEdit('version')}><Pencil size={13} />Edit</button>
         <button className={btnGhost} onClick={() => onEdit('fix')} title="Change this version in place, e.g. a typo">Fix typo in this version</button>
         <button className={`${btnGhost} inline-flex items-center gap-1 ml-auto`} onClick={() => { archiveRecipe(familyOf(r), !r.archived); if (!r.archived) setOpenId(null); }}>

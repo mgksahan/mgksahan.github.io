@@ -12,6 +12,7 @@ import { TrendsView } from './FoodTrends';
 import { RecipesView } from './FoodRecipes';
 import { FriendDay } from './FriendDay';
 import { isNativeShell } from '../../lib/shell';
+import { ShoppingLink } from '../../components/shopkit';
 import { ThemeLink } from '../../components/ThemeLink';
 import { useFriendFoods, useFriends } from '../../lib/friends';
 import { ChatGptSetup, FoodFromLink } from './FoodFromLink';
@@ -95,6 +96,7 @@ export function FoodApp() {
         <div className="flex items-center gap-2 lg:gap-3 lg:ml-auto">
           {tab === 'today' && <DayStepper day={day} setDay={setDay} className="hidden lg:flex w-72" />}
           {signedIn && !friend && <SyncPill />}
+          <ShoppingLink />
           {signedIn && <FriendsLink waiting={people?.requests.length ?? 0} />}
           {signedIn && inRouter && <ThemeLink />}
         </div>

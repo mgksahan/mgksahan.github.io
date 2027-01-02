@@ -13,9 +13,11 @@ MyFitnessPal-style food log. Each person with the Food section on (`/app/people`
 | Trends | `FoodTrends.tsx` | 7 / 30 days: kcal eaten vs estimated burned per day (`BalanceChart`: burned = maintenance + exercise credit for that day; eaten bar green = deficit, rose = surplus; net kcal per day and over the range), protein line vs target, Renpho body weight (kg). One chart per measure, tap a day to read it. |
 | Goal | `FoodGoal.tsx` | Goal form (`foodgoal` fields) and the computed maintenance, method, kcal + protein targets, projected date. Notes that the base excludes exercise when burn data exists. |
 
+A recipe has "Add to shopping list" (`RecipeToList` in `components/shopkit.tsx`), and the header has a basket that opens the list; in the Android app that is the way to it. See `docs/shopping-app.md`.
+
 ## People and sections
 
-- Sections (`food`, `organizer`, `gym`) are switched on per person by the owner on `/app/people` (`PeoplePage.tsx`). `AuthContext` loads
+- Sections (`food`, `organizer`, `gym`, `shopping`) are switched on per person by the owner on `/app/people` (`PeoplePage.tsx`). `AuthContext` loads
   them from `GET /me`; `Gate.tsx` hides pages that are off. That is display only: the API checks every request.
 - With one section, `/app` goes straight to it and the "‹ Apps" link is hidden.
 - `claimDevice` (`lib/deviceData.ts`) clears this browser's saved data when a different account signs in.

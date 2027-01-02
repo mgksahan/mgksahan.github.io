@@ -11,8 +11,8 @@ interface User {
 }
 
 // The parts of the app the owner can switch on per person (admin page, /app/people)
-export type Section = 'food' | 'organizer' | 'gym';
-export const SECTIONS: Section[] = ['food', 'organizer', 'gym'];
+export type Section = 'food' | 'organizer' | 'gym' | 'shopping';
+export const SECTIONS: Section[] = ['food', 'organizer', 'gym', 'shopping'];
 // 'loading': asking the API what this person has. 'error': that failed and there is no earlier answer to use.
 type AccessState = 'loading' | 'ready' | 'error';
 
