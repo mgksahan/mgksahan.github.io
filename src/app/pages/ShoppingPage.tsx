@@ -100,8 +100,9 @@ export function ShoppingPage() {
             </Glass>
           )}
           {cart.length > 0 && (
-            <div className="sticky bottom-3 z-10" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
-              <button onClick={finish} className={`${shopBtn} w-full !py-3.5 !text-[15px] shadow-[0_10px_30px_-8px_var(--shade,rgba(0,0,0,0.8))]`}>Done shopping{open.length + elsewhere ? ` · ${open.length + elsewhere} stay${open.length + elsewhere === 1 ? 's' : ''} on the list` : ''}</button>
+            // Phone: always on screen. Fixed, not sticky: the site's body has overflow-x hidden, which stops sticky from working.
+            <div className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 lg:static lg:p-0" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+              <button onClick={finish} className={`${shopBtn} block w-full max-w-[544px] mx-auto lg:max-w-none !py-3.5 !text-[15px] shadow-[0_10px_30px_-8px_var(--shade,rgba(0,0,0,0.8))]`}>Done shopping{open.length + elsewhere ? ` · ${open.length + elsewhere} stay${open.length + elsewhere === 1 ? 's' : ''} on the list` : ''}</button>
             </div>
           )}
         </div>
@@ -113,6 +114,8 @@ export function ShoppingPage() {
           </div>
         )}
       </div>
+
+      {cart.length > 0 && <div aria-hidden className="h-16 shrink-0 lg:hidden" />}{/* room for the button over the end of the page */}
 
       {editing && shop[editing] && <EditItem key={editing} item={shop[editing]} products={products} stores={stores} onClose={() => setEditing(null)} />}
       {picking && <PickRecipe onClose={() => setPicking(false)} onPick={r => { setPicking(false); setRecipe(r); }} />}
