@@ -124,7 +124,7 @@ export function FoodApp() {
       {tab === 'goal' && inRouter && !isNativeShell() && (
         <Link to="/app/activity" className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-white! no-underline hover:bg-white/[0.06]">
           <HeartPulse size={17} className="shrink-0 text-zinc-400" aria-hidden />
-          <span className="min-w-0"><span className="block text-sm font-semibold">Connect iPhone</span><span className="block text-[12.5px] text-zinc-500">Count the active calories from Apple Health</span></span>
+          <span className="min-w-0"><span className="block text-sm font-semibold">Connect iPhone</span><span className="block text-[12.5px] text-zinc-500">Active calories and weight from Apple Health</span></span>
           <ChevronRight size={16} className="ml-auto shrink-0 text-zinc-600" aria-hidden />
         </Link>
       )}
